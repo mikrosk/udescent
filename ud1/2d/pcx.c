@@ -244,6 +244,8 @@ int pcx_write_bitmap( char * filename, grs_bitmap * bmp, ubyte * palette )
 
 }
 
+int pcx_encode_byte(ubyte byt, ubyte cnt, FILE * fid);
+
 // returns number of bytes written into outBuff, 0 if failed 
 int pcx_encode_line(ubyte *inBuff, int inLen, FILE * fp)
 {  
@@ -332,4 +334,3 @@ char *pcx_errormsg(int error_number)
 	return p;
 
 }
-

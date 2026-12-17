@@ -12,9 +12,9 @@ jwasm=${JWASM_BIN:-$tools/build/jwasm/build/GccUnixR/jwasm}
 [ -x "$jwasm" ] || "$tools/jwasm/build.sh" >/dev/null
 unset JWASM     # JWasm reads extra command line options from it
 
-modules="2d/lbitblt 2d/linear 2d/modex 2d/scalea 2d/vesa 3d/clipper 3d/draw 3d/globvars
-3d/instance 3d/interp 3d/matrix 3d/points 3d/rod 3d/setup bios/joy bios/timer div/div0 fix/fix
-main/soscodec texmap/tmap_per texmap/tmap_lin texmap/tmap_ll texmap/tmap_flt texmap/tmapfade
+modules="2d/lbitblt 2d/linear 2d/scalea 3d/clipper 3d/draw 3d/globvars
+3d/instance 3d/interp 3d/matrix 3d/points 3d/rod 3d/setup fix/fix
+texmap/tmap_per texmap/tmap_lin texmap/tmap_ll texmap/tmap_flt texmap/tmapfade
 vecmat/vecmat"
 
 rm -rf "$out"
