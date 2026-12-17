@@ -357,19 +357,6 @@ void _harderr(void *handler)
 	(void)handler;
 }
 
-/* Only "get DOS version" answers; other calls leave the registers unchanged */
-int int386(int intno, union REGS *in, union REGS *out)
-{
-	if (out != in)
-		*out = *in;
-	if (intno == 0x21 && in->h.ah == 0x30) {
-		out->h.al = 5;
-		out->h.ah = 0;
-	}
-	out->x.cflag = 0;
-	return out->x.eax;
-}
-
 void delay(unsigned ms)
 {
 	usleep(ms * 1000);
@@ -386,17 +373,6 @@ void _enable(void)
 int getch(void)
 {
 	return getchar();
-}
-
-unsigned int dpmi_virtual_memory = 0;
-unsigned int dpmi_available_memory = 16 * 1024 * 1024;
-unsigned int dpmi_physical_memory = 16 * 1024 * 1024;
-unsigned int dpmi_dos_memory = 640 * 1024;
-
-int dpmi_init(int verbose)
-{
-	(void)verbose;
-	return 1;
 }
 
 void dpmi_real_int386x(ubyte intno, dpmi_real_regs *rregs)
