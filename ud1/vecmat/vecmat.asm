@@ -390,8 +390,8 @@ vm_vec_scale2:	pushm	eax,edx
 	 mov	[edi].ofs,eax
 	endm
 
-	popm	eax,edx
-vmvs_out:	ret
+vmvs_out:	popm	eax,edx
+	ret
 
 ;compute the distance between two points. (does sub and mag)
 ;takes esi,edi=points, returns eax=dist
@@ -811,12 +811,12 @@ check_vec:	mov	eax,[esi].x
 check_4_down:	test	ebx,000f00000h
 	jz	check_2_down
 	add	cl,4
-	sar	ebx,4
+	shr	ebx,4
 	jmp	check_4_down
 check_2_down:	test	ebx,0fffc0000h
 	jz	not_2_down
 	add	cl,2
-	sar	ebx,2
+	shr	ebx,2
 	jmp	check_2_down
 not_2_down:
 	sar	[esi].x,cl

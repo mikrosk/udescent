@@ -61,6 +61,7 @@
 	public	asm_tmap_scanline_lin_
 
 	include	tmap_inc.asm
+num_iters	=	640	;spans as wide as the 640x480 mode
 
 _DATA	SEGMENT DWORD PUBLIC USE32 'DATA'
 

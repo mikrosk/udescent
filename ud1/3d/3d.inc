@@ -267,11 +267,15 @@ _TEXT	ends
 divcheck	macro	den,lbl
 	local	not_neg1,not_neg2
 	push	ecx
+	push	eax
 	mov	ecx,edx
 	or	ecx,ecx
 	jns	not_neg1
+	neg	eax	;negate all of edx:eax
+	adc	ecx,0
 	neg	ecx
 not_neg1:	shld	ecx,eax,1	;num * 2
+	pop	eax
 	cmp	ecx,den
 	pop	ecx
 	jae	lbl
