@@ -1030,7 +1030,7 @@ extern fix Render_zoom;							//the player's zoom factor
 
 extern vms_vector Viewer_eye;	//valid during render
 
-void render_mine(int start_seg_num,fix eye_offset);
+void render_mine(int start_seg_num);
 
 void draw_exit_model()
 {
@@ -1052,13 +1052,10 @@ fix satellite_size = i2f(400);
 #define SATELLITE_WIDTH		satellite_size
 #define SATELLITE_HEIGHT	((satellite_size*9)/4)		//((satellite_size*5)/2)
 
-void render_external_scene(fix eye_offset)
+void render_external_scene(void)
 {
 
 	Viewer_eye = Viewer->pos;
-
-	if (eye_offset)
-		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.rvec,eye_offset);
 
 	g3_set_view_matrix(&Viewer->pos,&Viewer->orient,Render_zoom);
 
@@ -1174,7 +1171,7 @@ void draw_stars()
 
 }
 
-void endlevel_render_mine(fix eye_offset)
+void endlevel_render_mine(void)
 {
 	int start_seg_num;
 
@@ -1182,9 +1179,6 @@ void endlevel_render_mine(fix eye_offset)
 
 	if (Viewer->type == OBJ_PLAYER )
 		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.fvec,(Viewer->size*3)/4);
-
-	if (eye_offset)
-		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.rvec,eye_offset);
 
 	#ifdef EDITOR
 	if (Function_mode==FMODE_EDITOR)
@@ -1213,18 +1207,18 @@ void endlevel_render_mine(fix eye_offset)
 	else
 		g3_set_view_matrix(&Viewer_eye,&Viewer->orient,Render_zoom);
 
-	render_mine(start_seg_num,eye_offset);
+	render_mine(start_seg_num);
 }
 
-void render_endlevel_frame(fix eye_offset)
+void render_endlevel_frame(void)
 {
 
 	g3_start_frame();
 
 	if (Endlevel_sequence < EL_OUTSIDE)
-		endlevel_render_mine(eye_offset);
+		endlevel_render_mine();
 	else
-		render_external_scene(eye_offset);
+		render_external_scene();
 
 	g3_end_frame();
 

@@ -171,7 +171,6 @@ static char rcsid[] = "$Id: credits.c 2.2 1995/06/14 17:26:08 john Exp $";
 
 #include "cfile.h"
 #include "compbit.h"
-#include "vfx.h"
 #include "songs.h"
 
 #define ROW_SPACING 11
@@ -240,7 +239,6 @@ void credits_show()
 	gr_set_current_canvas(NULL);
 	gr_bitmap(0,0,&backdrop);
 	gr_palette_fade_in( gr_palette, 32, 0 );
-	vfx_set_palette_sub( gr_palette );
 
 	//gr_clear_canvas(BM_XRGB(0,0,0));
 	key_flush();

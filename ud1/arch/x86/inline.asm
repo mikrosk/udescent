@@ -89,28 +89,6 @@ inlret	macro	value
 	jne	@gr_linear_rep_movsdm_faded_nextpixel
 	inlret
 
-; void gr_linear_rep_movsd_2x(ubyte * src, ubyte * dest, int num_dest_pixels )
-	inl	gr_linear_rep_movsd_2x, esi, edi, ecx
-	shr	ecx, 1
-	jnc	@gr_linear_rep_movsd_2x_nextpixel
-	mov	al, [esi]
-	mov	[edi], al
-	inc	esi
-	inc	edi
-	cmp	ecx, 0
-	je	@gr_linear_rep_movsd_2x_done
-@gr_linear_rep_movsd_2x_nextpixel:
-	mov	al, [esi]
-	mov	ah, al
-	mov	[edi], ax
-	inc	esi
-	inc	edi
-	inc	edi
-	dec	ecx
-	jne	@gr_linear_rep_movsd_2x_nextpixel
-@gr_linear_rep_movsd_2x_done:
-	inlret
-
 ; void modex_copy_column_m(ubyte * src, ubyte * dest, int num_pixels, int src_rowsize, int dest_rowsize )
 	inl	modex_copy_column_m, esi, edi, ecx, ebx, edx
 @modex_copy_column_m_nextpixel:
@@ -154,37 +132,6 @@ inlret	macro	value
 	dec	ebx
 	jne	@modex_copy_scanline_finishend
 @modex_copy_scanline_done2:
-	inlret
-
-; void modex_copy_scanline_2x( ubyte * src, ubyte * dest, int npixels )
-	inl	modex_copy_scanline_2x, esi, edi, ecx
-	mov	ebx, ecx
-	and	ebx, 11b
-	shr	ecx, 2
-	cmp	ecx, 0
-	je	@modex_copy_scanline_2x_no2group
-@modex_copy_scanline_2x_next4pixels:
-	mov	al, [esi+4]
-	mov	ah, [esi+6]
-	shl	eax, 16
-	mov	al, [esi]
-	mov	ah, [esi+2]
-	mov	[edi], eax
-	add	esi, 8
-	add	edi, 4
-	dec	ecx
-	jne	@modex_copy_scanline_2x_next4pixels
-@modex_copy_scanline_2x_no2group:
-	cmp	ebx, 0
-	je	@modex_copy_scanline_2x_done2
-@modex_copy_scanline_2x_finishend:
-	mov	al, [esi]
-	add	esi, 2
-	mov	[edi], al
-	inc	edi
-	dec	ebx
-	jne	@modex_copy_scanline_2x_finishend
-@modex_copy_scanline_2x_done2:
 	inlret
 
 ; 2d/bitmap.c

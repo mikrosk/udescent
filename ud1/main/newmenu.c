@@ -510,7 +510,6 @@ static char rcsid[] = "$Id: newmenu.c 2.8 1995/05/26 16:16:28 john Exp $";
 #include "multi.h"
 #include "endlevel.h"
 #include "screens.h"
-#include "vfx.h"
 #include "kconfig.h"
 #include "player.h"
 

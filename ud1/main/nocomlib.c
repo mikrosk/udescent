@@ -26,27 +26,12 @@ void SetDtr(PORT *port,int state)
 	return;
 }
 
-void SetRts(PORT *port,int state)
-{
-	return;
-}
-
 void UseRtsCts(PORT *port,int state)
 {
 	return;
 }
 
 void WriteChar(PORT *port,char ch)
-{
-	return;
-}
-
-void ClearRXBuffer(PORT *port)
-{
-	return;
-}
-
-void ReadBufferTimed(PORT *port, unsigned char *buf,int a, int b)
 {
 	return;
 }
@@ -124,14 +109,6 @@ void HMSendStringNoWait(PORT *port, char *pbuf,int a)
 	return;
 }
 void HMAnswer(PORT *port)
-{
-	return;
-}
-void ClearTXBuffer(PORT *port)
-{
-	return;
-}
-void WriteBuffer(PORT *port, char *pbuff, int len)
 {
 	return;
 }

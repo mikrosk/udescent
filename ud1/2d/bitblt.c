@@ -116,8 +116,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "rle.h"
 #include "mono.h"
 
-int gr_bitblt_dest_step_shift = 0;
-int gr_bitblt_double = 0;
 ubyte *gr_bitblt_fade_table=NULL;
 
 extern void gr_vesa_bitmap( grs_bitmap * source, grs_bitmap * dest, int x, int y );
@@ -172,29 +170,6 @@ void gr_linear_rep_movsdm_faded(ubyte * src, ubyte * dest, int num_pixels, ubyte
 	"jne	nextpixel";
 
 
-void gr_linear_rep_movsd_2x(ubyte * src, ubyte * dest, int num_dest_pixels );
-#pragma aux gr_linear_rep_movsd_2x parm [esi] [edi] [ecx] modify exact [ecx esi edi eax ebx] = \
-	"shr	ecx, 1"				\
-	"jnc	nextpixel"			\
-	"mov	al, [esi]"			\
-	"mov	[edi], al"			\
-	"inc	esi"					\
-	"inc	edi"					\
-	"cmp	ecx, 0"				\
-	"je	done"					\
-"nextpixel:"					\
-	"mov	al,[esi]"			\
-	"mov	ah, al"				\
-	"mov	[edi], ax"			\
-	"inc	esi"					\
-	"inc	edi"					\
-	"inc	edi"					\
-	"dec	ecx"					\
-	"jne	nextpixel"			\
-"done:"
-
-
-
 void modex_copy_column(ubyte * src, ubyte * dest, int num_pixels, int src_rowsize, int dest_rowsize );
 #pragma aux modex_copy_column parm [esi] [edi] [ecx] [ebx] [edx] modify exact [ecx esi edi] = \
 "nextpixel:"							\
@@ -227,16 +202,13 @@ void gr_ubitmap00( int x, int y, grs_bitmap *bm )
 	unsigned char * dest;
 	unsigned char * src;
 
-	dest_rowsize=grd_curcanv->cv_bitmap.bm_rowsize << gr_bitblt_dest_step_shift;
+	dest_rowsize=grd_curcanv->cv_bitmap.bm_rowsize;
 	dest = &(grd_curcanv->cv_bitmap.bm_data[ dest_rowsize*y+x ]);
 
 	src = bm->bm_data;
 
 	for (y1=0; y1 < bm->bm_h; y1++ )    {
-		if (gr_bitblt_double)
-			gr_linear_rep_movsd_2x( src, dest, bm->bm_w );
-		else
-			gr_linear_movsd( src, dest, bm->bm_w );
+		gr_linear_movsd( src, dest, bm->bm_w );
 		src += bm->bm_rowsize;
 		dest+= (int)(dest_rowsize);
 	}
@@ -250,7 +222,7 @@ void gr_ubitmap00m( int x, int y, grs_bitmap *bm )
 	unsigned char * dest;
 	unsigned char * src;
 
-	dest_rowsize=grd_curcanv->cv_bitmap.bm_rowsize << gr_bitblt_dest_step_shift;
+	dest_rowsize=grd_curcanv->cv_bitmap.bm_rowsize;
 	dest = &(grd_curcanv->cv_bitmap.bm_data[ dest_rowsize*y+x ]);
 
 	src = bm->bm_data;
@@ -316,35 +288,6 @@ void modex_copy_scanline( ubyte * src, ubyte * dest, int npixels );
 "		jne	finishend			"	\
 "done2:								";
 
-void modex_copy_scanline_2x( ubyte * src, ubyte * dest, int npixels );
-#pragma aux modex_copy_scanline_2x parm [esi] [edi] [ecx] modify exact [ecx esi edi eax ebx edx] = \
-"		mov	ebx, ecx				"	\
-"		and	ebx, 11b				"	\
-"		shr	ecx, 2				"	\
-"		cmp	ecx, 0				"	\
-"		je		no2group				"	\
-"next4pixels:						"	\
-"		mov	al, [esi+4]			"	\
-"		mov	ah, [esi+6]			"	\
-"		shl	eax, 16				"	\
-"		mov	al, [esi]			"	\
-"		mov	ah, [esi+2]			"	\
-"		mov	[edi], eax			"	\
-"		add	esi, 8				"	\
-"		add	edi, 4				"	\
-"		dec	ecx					"	\
-"		jne	next4pixels			"	\
-"no2group:							"	\
-"		cmp	ebx, 0				"	\
-"		je		done2					"	\
-"finishend:							"	\
-"		mov	al, [esi]			"	\
-"		add	esi, 2				"	\
-"		mov	[edi], al			"	\
-"		inc	edi					"	\
-"		dec	ebx					"	\
-"		jne	finishend			"	\
-"done2:								";
 
 
 
@@ -360,33 +303,18 @@ void gr_bm_ubitblt01(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * 
 	if ( w < 4 ) return;
 
 	sstep = src->bm_rowsize;
-	dstep = dest->bm_rowsize << gr_bitblt_dest_step_shift;
+	dstep = dest->bm_rowsize;
 
-	if (!gr_bitblt_double)	{
-		for (plane=0; plane<4; plane++ )	{
-			gr_modex_setplane( (plane+dx)&3 );
-			sbits = src->bm_data + (src->bm_rowsize * sy) + sx + plane;
-			dbits = &gr_video_memory[(dest->bm_rowsize * dy) + ((plane+dx)/4) ];
-			w1 = w >> 2;
-			if ( (w&3) > plane ) w1++;
-			for (y=dy; y < dy+h; y++ )		{
-				modex_copy_scanline( sbits, dbits, w1 );		
-				dbits += dstep;
-				sbits += sstep;
-			}
-		}
-	} else {
-		for (plane=0; plane<4; plane++ )	{
-			gr_modex_setplane( (plane+dx)&3 );
-			sbits = src->bm_data + (src->bm_rowsize * sy) + sx + plane/2;
-			dbits = &gr_video_memory[(dest->bm_rowsize * dy) + ((plane+dx)/4) ];
-			w1 = w >> 2;
-			if ( (w&3) > plane ) w1++;
-			for (y=dy; y < dy+h; y++ )		{
-				modex_copy_scanline_2x( sbits, dbits, w1 );		
-				dbits += dstep;
-				sbits += sstep;
-			}
+	for (plane=0; plane<4; plane++ )	{
+		gr_modex_setplane( (plane+dx)&3 );
+		sbits = src->bm_data + (src->bm_rowsize * sy) + sx + plane;
+		dbits = &gr_video_memory[(dest->bm_rowsize * dy) + ((plane+dx)/4) ];
+		w1 = w >> 2;
+		if ( (w&3) > plane ) w1++;
+		for (y=dy; y < dy+h; y++ )		{
+			modex_copy_scanline( sbits, dbits, w1 );		
+			dbits += dstep;
+			sbits += sstep;
 		}
 	}
 }
@@ -417,7 +345,7 @@ void gr_bm_ubitblt01m(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap *
 		//	sbits1 += src_bm_rowsize;
 		//	dbits1 += dest_bm_rowsize;
 		//	}
-		modex_copy_column_m(sbits, dbits, h, src->bm_rowsize, dest->bm_rowsize << gr_bitblt_dest_step_shift );
+		modex_copy_column_m(sbits, dbits, h, src->bm_rowsize, dest->bm_rowsize );
 
 		sbits++;
 		if ( (x&3)==3 )
@@ -567,7 +495,7 @@ void gr_bm_ubitblt02(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * 
 
 	sbpr = src->bm_rowsize;
 
-	dbpr = dest->bm_rowsize << gr_bitblt_dest_step_shift;
+	dbpr = dest->bm_rowsize;
 
 	VideoLocation = (unsigned int)dest->bm_data + (dest->bm_rowsize * dy) + dx;
 
@@ -584,10 +512,7 @@ void gr_bm_ubitblt02(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * 
 
 		if ( EndingOffset <= 0xFFFF )
 		{
-			if ( gr_bitblt_double )
-				gr_linear_rep_movsd_2x( (void *)sbits, (void *)(offset+0xA0000), w );
-			else
-				gr_linear_movsd( (void *)sbits, (void *)(offset+0xA0000), w );
+			gr_linear_movsd( (void *)sbits, (void *)(offset+0xA0000), w );
 
 			VideoLocation += dbpr;
 			sbits += sbpr;
@@ -596,18 +521,12 @@ void gr_bm_ubitblt02(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * 
 		{
 			BytesToMove = 0xFFFF-offset+1;
 
-			if ( gr_bitblt_double )
-				gr_linear_rep_movsd_2x( (void *)sbits, (void *)(offset+0xA0000), BytesToMove );
-			else
-				gr_linear_movsd( (void *)sbits, (void *)(offset+0xA0000), BytesToMove );
+			gr_linear_movsd( (void *)sbits, (void *)(offset+0xA0000), BytesToMove );
 
 			page++;
 			gr_vesa_setpage(page);
 
-			if ( gr_bitblt_double )
-				gr_linear_rep_movsd_2x( (void *)(sbits+BytesToMove/2), (void *)0xA0000, EndingOffset - 0xFFFF );
-			else
-				gr_linear_movsd( (void *)(sbits+BytesToMove), (void *)0xA0000, EndingOffset - 0xFFFF );
+			gr_linear_movsd( (void *)(sbits+BytesToMove), (void *)0xA0000, EndingOffset - 0xFFFF );
 
 			VideoLocation += dbpr;
 			sbits += sbpr;
@@ -668,14 +587,11 @@ void gr_bm_ubitblt00(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * 
 	sbits =   src->bm_data  + (src->bm_rowsize * sy) + sx;
 	dbits =   dest->bm_data + (dest->bm_rowsize * dy) + dx;
 
-	dstep = dest->bm_rowsize << gr_bitblt_dest_step_shift;
+	dstep = dest->bm_rowsize;
 
 	// No interlacing, copy the whole buffer.
 	for (i=0; i < h; i++ )    {
-		if (gr_bitblt_double)
-			gr_linear_rep_movsd_2x( sbits, dbits, w );
-		else
-			gr_linear_movsd( sbits, dbits, w );
+		gr_linear_movsd( sbits, dbits, w );
 		sbits += src->bm_rowsize;
 		dbits += dstep;
 	}
@@ -853,80 +769,6 @@ void gr_bm_ubitbltm(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * s
 
 }
 
-//-NOT-used // From linear to SVGA
-//-NOT-used void gr_bm_ubitblt02_2x(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * src, grs_bitmap * dest)
-//-NOT-used {
-//-NOT-used 	unsigned char * sbits;
-//-NOT-used 
-//-NOT-used 	unsigned int offset, EndingOffset, VideoLocation;
-//-NOT-used 
-//-NOT-used 	int sbpr, dbpr, y1, page, BytesToMove;
-//-NOT-used 
-//-NOT-used 	sbpr = src->bm_rowsize;
-//-NOT-used 
-//-NOT-used 	dbpr = dest->bm_rowsize << gr_bitblt_dest_step_shift;
-//-NOT-used 
-//-NOT-used 	VideoLocation = (unsigned int)dest->bm_data + (dest->bm_rowsize * dy) + dx;
-//-NOT-used 
-//-NOT-used 	sbits = src->bm_data + ( sbpr*sy ) + sx;
-//-NOT-used 
-//-NOT-used 	for (y1=0; y1 < h; y1++ )    {
-//-NOT-used 
-//-NOT-used 		page    = VideoLocation >> 16;
-//-NOT-used 		offset  = VideoLocation & 0xFFFF;
-//-NOT-used 
-//-NOT-used 		gr_vesa_setpage( page );
-//-NOT-used 
-//-NOT-used 		EndingOffset = offset+w-1;
-//-NOT-used 
-//-NOT-used 		if ( EndingOffset <= 0xFFFF )
-//-NOT-used 		{
-//-NOT-used 			gr_linear_rep_movsd_2x( (void *)sbits, (void *)(offset+0xA0000), w );
-//-NOT-used 
-//-NOT-used 			VideoLocation += dbpr;
-//-NOT-used 			sbits += sbpr;
-//-NOT-used 		}
-//-NOT-used 		else
-//-NOT-used 		{
-//-NOT-used 			BytesToMove = 0xFFFF-offset+1;
-//-NOT-used 
-//-NOT-used 			gr_linear_rep_movsd_2x( (void *)sbits, (void *)(offset+0xA0000), BytesToMove );
-//-NOT-used 
-//-NOT-used 			page++;
-//-NOT-used 			gr_vesa_setpage(page);
-//-NOT-used 
-//-NOT-used 			gr_linear_rep_movsd_2x( (void *)(sbits+BytesToMove/2), (void *)0xA0000, EndingOffset - 0xFFFF );
-//-NOT-used 
-//-NOT-used 			VideoLocation += dbpr;
-//-NOT-used 			sbits += sbpr;
-//-NOT-used 		}
-//-NOT-used 
-//-NOT-used 
-//-NOT-used 	}
-//-NOT-used }
-
-
-//-NOT-used // From Linear to Linear
-//-NOT-used void gr_bm_ubitblt00_2x(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * src, grs_bitmap * dest)
-//-NOT-used {
-//-NOT-used 	unsigned char * dbits;
-//-NOT-used 	unsigned char * sbits;
-//-NOT-used 	//int	src_bm_rowsize_2, dest_bm_rowsize_2;
-//-NOT-used 
-//-NOT-used 	int i;
-//-NOT-used 
-//-NOT-used 	sbits =   src->bm_data  + (src->bm_rowsize * sy) + sx;
-//-NOT-used 	dbits =   dest->bm_data + (dest->bm_rowsize * dy) + dx;
-//-NOT-used 
-//-NOT-used 	// No interlacing, copy the whole buffer.
-//-NOT-used 	for (i=0; i < h; i++ )    {
-//-NOT-used 		gr_linear_rep_movsd_2x( sbits, dbits, w );
-//-NOT-used 
-//-NOT-used 		sbits += src->bm_rowsize;
-//-NOT-used 		dbits += dest->bm_rowsize << gr_bitblt_dest_step_shift;
-//-NOT-used 	}
-//-NOT-used }
-
 void gr_bm_ubitblt00_rle(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * src, grs_bitmap * dest)
 {
 	unsigned char * dbits;
@@ -944,7 +786,7 @@ void gr_bm_ubitblt00_rle(int w, int h, int dx, int dy, int sx, int sy, grs_bitma
 	for (i=0; i < h; i++ )    {
 		gr_rle_expand_scanline( dbits, sbits, sx, sx+w-1 );
 		sbits += (int)src->bm_data[4+i+sy];
-		dbits += dest->bm_rowsize << gr_bitblt_dest_step_shift;
+		dbits += dest->bm_rowsize;
 	}
 }
 
@@ -965,7 +807,7 @@ void gr_bm_ubitblt00m_rle(int w, int h, int dx, int dy, int sx, int sy, grs_bitm
 	for (i=0; i < h; i++ )    {
 		gr_rle_expand_scanline_masked( dbits, sbits, sx, sx+w-1 );
 		sbits += (int)src->bm_data[4+i+sy];
-		dbits += dest->bm_rowsize << gr_bitblt_dest_step_shift;
+		dbits += dest->bm_rowsize;
 	}
 }
 

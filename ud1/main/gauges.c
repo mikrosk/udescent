@@ -873,7 +873,7 @@ void hud_show_homing_warning(void)
 	if (Players[Player_num].homing_object_dist >= 0) {
 
 		if (GameTime & 0x4000) {
-			//gr_set_current_canvas(&VR_render_sub_buffer[0]);	//render off-screen
+			//gr_set_current_canvas(&VR_render_sub_buffer);	//render off-screen
 			gr_set_curfont( GAME_FONT );
 			gr_set_fontcolor(gr_getcolor(0,31,0),-1 );
 			gr_printf(0x8000, grd_curcanv->cv_h-8,TXT_LOCK);
@@ -904,7 +904,7 @@ void hud_show_keys(void)
 
 void hud_show_energy(void)
 {
-	//gr_set_current_canvas(&VR_render_sub_buffer[0]);	//render off-screen
+	//gr_set_current_canvas(&VR_render_sub_buffer);	//render off-screen
 	gr_set_curfont( GAME_FONT );
 	gr_set_fontcolor(gr_getcolor(0,31,0),-1 );
 	if (Game_mode & GM_MULTI)
@@ -932,7 +932,7 @@ void hud_show_weapons(void)
 	int	y;
 	char	weapon_str[32], temp_str[10];
 
-//	gr_set_current_canvas(&VR_render_sub_buffer[0]);	//render off-screen
+//	gr_set_current_canvas(&VR_render_sub_buffer);	//render off-screen
 	gr_set_curfont( GAME_FONT );
 	gr_set_fontcolor(gr_getcolor(0,31,0),-1 );
 
@@ -1037,7 +1037,7 @@ void hud_show_cloak_invuln(void)
 
 void hud_show_shield(void)
 {
-//	gr_set_current_canvas(&VR_render_sub_buffer[0]);	//render off-screen
+//	gr_set_current_canvas(&VR_render_sub_buffer);	//render off-screen
 	gr_set_curfont( GAME_FONT );
 	gr_set_fontcolor(gr_getcolor(0,31,0),-1 );
 	if ( Players[Player_num].shields >= 0 )	{
@@ -1407,7 +1407,7 @@ void draw_player_ship(int cloak_state,int old_cloak_state,int x, int y)
 		}
 	}
 
-	gr_set_current_canvas(&VR_render_buffer[0]);
+	gr_set_current_canvas(&VR_render_buffer);
 	gr_ubitmap( x, y, bm);
 
 	Gr_scanline_darkening_level = cloak_fade_value;
@@ -1415,7 +1415,7 @@ void draw_player_ship(int cloak_state,int old_cloak_state,int x, int y)
 	Gr_scanline_darkening_level = GR_FADE_LEVELS;
 
 	gr_set_current_canvas(get_current_game_screen());
-	gr_bm_ubitbltm( bm->bm_w, bm->bm_h, x, y, x, y, &VR_render_buffer[0].cv_bitmap, &grd_curcanv->cv_bitmap);
+	gr_bm_ubitbltm( bm->bm_w, bm->bm_h, x, y, x, y, &VR_render_buffer.cv_bitmap, &grd_curcanv->cv_bitmap);
 
 }
 
@@ -1586,7 +1586,7 @@ int draw_weapon_box(int weapon_type,int weapon_num)
 {
 	int drew_flag=0;
 
-	gr_set_current_canvas(&VR_render_buffer[0]);
+	gr_set_current_canvas(&VR_render_buffer);
 	gr_set_curfont( GAME_FONT );
 
 	if (weapon_num != old_weapon[weapon_type][VR_current_page] && weapon_box_states[weapon_type] == WS_SET) {
@@ -1649,7 +1649,7 @@ void draw_weapon_boxes()
 	int drew;
 
 	drew = draw_weapon_box(0,Primary_weapon);
-	if (drew) copy_gauge_box(&gauge_boxes[boxofs+0],&VR_render_buffer[0].cv_bitmap);
+	if (drew) copy_gauge_box(&gauge_boxes[boxofs+0],&VR_render_buffer.cv_bitmap);
 
 	if (weapon_box_states[0] == WS_SET)
 		if (Players[Player_num].primary_ammo[Primary_weapon] != old_ammo_count[0][VR_current_page]) {
@@ -1665,7 +1665,7 @@ void draw_weapon_boxes()
 
 	if (!hostage_is_vclip_playing()) {
 		drew = draw_weapon_box(1,Secondary_weapon);
-		if (drew) copy_gauge_box(&gauge_boxes[boxofs+1],&VR_render_buffer[0].cv_bitmap);
+		if (drew) copy_gauge_box(&gauge_boxes[boxofs+1],&VR_render_buffer.cv_bitmap);
 
 		if (weapon_box_states[1] == WS_SET)
 			if (Players[Player_num].secondary_ammo[Secondary_weapon] != old_ammo_count[1][VR_current_page]) {
@@ -1819,7 +1819,7 @@ rgb player_rgb[] = {
 
 
 //draw the reticle
-void show_reticle(int force_big_one)
+void show_reticle(void)
 {
 	int x,y;
 	int laser_ready,missile_ready,laser_ammo,missile_ammo;
@@ -1851,7 +1851,7 @@ void show_reticle(int force_big_one)
 	Assert(secondary_bm_num <= 4);
 	Assert(cross_bm_num <= 1);
 
-	if (grd_curcanv->cv_bitmap.bm_w > 200 || force_big_one) {
+	if (grd_curcanv->cv_bitmap.bm_w > 200) {
 		PIGGY_PAGE_IN(Gauges[RETICLE_CROSS + cross_bm_num]);
 		gr_ubitmapm(x-4 ,y-2,&GameBitmaps[Gauges[RETICLE_CROSS + cross_bm_num].index]);
 		PIGGY_PAGE_IN(Gauges[RETICLE_PRIMARY + primary_bm_num]);
@@ -2097,8 +2097,8 @@ void draw_hud()
 			show_time();
 		#endif
 		#endif
-		if (Cockpit_mode != CM_LETTERBOX && (!Use_player_head_angles))
-			show_reticle(0);
+		if (Cockpit_mode != CM_LETTERBOX)
+			show_reticle();
 		HUD_render_message_frame();
 
 		if (Cockpit_mode!=CM_STATUS_BAR)

@@ -53,8 +53,8 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 extern int Endlevel_sequence;
 
 void start_endlevel_sequence(void);
-void render_external_scene(fix eye_offset);
-void render_endlevel_frame(fix eye_offset);
+void render_external_scene(void);
+void render_endlevel_frame(void);
 void do_endlevel_frame(void);
 void draw_exit_model(void);
 void init_endlevel(void);

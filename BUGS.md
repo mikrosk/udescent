@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-50 fixed, 285 open, 83 open and waiting for a decision.
+51 fixed, 284 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -150,7 +150,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0291 | `main/fvi.c` special_check_line_to_face | Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge | DXX-Rebirth | open |
 | C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | open |
 | C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | open |
-| B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | open |
+| B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | fixed |
 | C0819 | `main/game.c` ReadControls | Typing a cheat code reads one entry past cheat_enable_keys |  | open |
 | C0306 | `main/game.c` init_game | Wall explosion of the previous level continues in the loaded level, writes before Segments | DXX-Rebirth | open |
 | W10 | `main/game.c` toggle_cockpit | new_mode unset for an unknown cockpit mode |  | fixed |
@@ -2669,12 +2669,6 @@ Proposed repair:
 for (ii=0;ii<temp_n_segs && *n_segs<MAX_FVI_SEGS-1;)
 	seglist[(*n_segs)++] = temp_seglist[ii++];
 ```
-
-### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
-
-`main/game.c` ReadControls · source: D1X bugfix
-
-BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game (main/game.c:3651): done". MAP.md B22 (Main loop, HUD, original main/game.c:3651, D1X main/game.c:3749, confidence high): These keys change the stereo separation, balance and head tracking settings without checking that a headset mode is active (Shift+F5 to F7 do check), so an ordinary player only sees a meaningless message. Cosmetic. D1X removed the whole stereo block rather than fixing the check. Our tree: the stereo key block is gone from game.c, removed with the headset support.
 
 ### C0819. Typing a cheat code reads one entry past cheat_enable_keys
 
@@ -7619,6 +7613,14 @@ BUGS.md section 2 (faults of the original that DOS hid), row without a D1X numbe
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:691: object_create_egg returns an unset object number when nothing is contained. The fix initialises objnum to -1.
+
+### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
+
+`main/game.c` ReadControls · source: D1X bugfix
+
+Fixed by the commit "Remove VR headset and 3D glasses support".
+
+BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game (main/game.c:3651): done". MAP.md B22 (Main loop, HUD, original main/game.c:3651, D1X main/game.c:3749, confidence high): These keys change the stereo separation, balance and head tracking settings without checking that a headset mode is active (Shift+F5 to F7 do check), so an ordinary player only sees a meaningless message. Cosmetic. D1X removed the whole stereo block rather than fixing the check. Our tree: the stereo key block is gone from game.c, removed with the headset support.
 
 ### W10. new_mode unset for an unknown cockpit mode
 
