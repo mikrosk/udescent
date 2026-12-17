@@ -284,6 +284,12 @@ void gr_enable_default_palette_loading();
 void gr_disable_default_palette_loading();
 void gr_sync_display(void);
 
+// Shows the screen as drawn so far. The paced one is for loops that wait
+// for input: it shows at most once per 1/70 s unless showing waits for the
+// display anyway.
+void gr_show_screen(void);
+void gr_show_screen_paced(void);
+
 // These 4 functions actuall change screen colors.
 extern void gr_pal_fade_out(unsigned char * pal);
 extern void gr_pal_fade_in(unsigned char * pal);

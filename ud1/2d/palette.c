@@ -435,6 +435,7 @@ int gr_palette_fade_out(ubyte *pal, int nsteps, int allow_keys )
 			outp( 0x3c9, c );								
 		}
 	}
+	gr_show_screen();
 	gr_palette_faded_out = 1;
 	return 0;
 }
@@ -469,6 +470,7 @@ int gr_palette_fade_in(ubyte *pal, int nsteps, int allow_keys)
 			outp( 0x3c9, c );								
 		}
 	}
+	gr_show_screen();
 	gr_palette_faded_out = 0;
 	return 0;
 }

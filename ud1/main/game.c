@@ -1929,6 +1929,7 @@ void game_render_frame()
 	gr_palette_fade_in( gr_palette, 32, 0 );
 	start_time();
 
+	gr_show_screen();
 }
 
 void do_photos();
@@ -1982,6 +1983,7 @@ void save_screen_shot(int automap_flag)
 	gr_palette_read(pal);		//get actual palette from the hardware
 	pcx_write_bitmap(savename,&temp_canv->cv_bitmap,pal);
 
+	gr_show_screen();
 	while ( timer_get_fixed_seconds() < t1 );		// Wait so that messag stays up at least 1 second.
 
 	gr_set_current_canvas(screen_canv);
@@ -2343,6 +2345,7 @@ void show_boxed_message(char *msg)
 	gr_set_fontcolor( gr_getcolor(31, 31, 31), -1 );
 	gr_ustring( 0x8000, y, msg );
 
+	gr_show_screen();
 }
 
 void clear_boxed_message()

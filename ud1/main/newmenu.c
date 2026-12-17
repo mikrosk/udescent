@@ -1186,6 +1186,7 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 		//network_listen();
 	
 
+		gr_show_screen_paced();
 		k = key_inkey();
 
 		if (subfunction)
@@ -1713,6 +1714,7 @@ ReadFileNames:
 	while(!done)	{
 		ocitem = citem;
 		ofirst_item = first_item;
+		gr_show_screen_paced();
 		key = key_inkey();
 		switch(key)	{
 		case KEY_PRINT_SCREEN: 		save_screen_shot(0); break;
@@ -1977,6 +1979,7 @@ int newmenu_listbox1( char * title, int nitems, char * items[], int allow_abort_
 	while(!done)	{
 		ocitem = citem;
 		ofirst_item = first_item;
+		gr_show_screen_paced();
 		key = key_inkey();
 
 		if ( listbox_callback )

@@ -1781,6 +1781,7 @@ void show_order_form()
 			fix time_out_value = timer_get_approx_seconds()+i2f(60*5);
 			while(!done)	{
 				if ( timer_get_approx_seconds() > time_out_value ) done = 1;
+				gr_show_screen_paced();
 				if (key_inkey()) done = 1;
 			}
 		}

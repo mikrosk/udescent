@@ -225,6 +225,7 @@ int local_key_inkey(void)
 {
 	int	rval;
 
+	gr_show_screen_paced();
 	rval = key_inkey();
 
 	if ( rval==KEY_ALTED+KEY_F2 )	{
@@ -588,6 +589,7 @@ int show_char_delay(char the_char, int delay, int robot_num, int cursor_flag)
 			show_spinning_robot_frame(robot_num);
 		if (delay != 0)
 			show_bitmap_frame();
+		gr_show_screen_paced();
 
 		while (timer_get_fixed_seconds() < start_time + delay/2)
 			;

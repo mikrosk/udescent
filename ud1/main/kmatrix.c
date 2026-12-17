@@ -290,6 +290,7 @@ void kmatrix_view(int network)
 		for (i=0; i<3; i++ )	
 			if (mouse_button_down_count(i)>0) done=1;
 
+		gr_show_screen_paced();
 		k = key_inkey();
 		switch( k )	{
 			case KEY_ENTER:
