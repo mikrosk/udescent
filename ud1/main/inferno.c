@@ -804,155 +804,6 @@ int init_graphics()
 
 extern fix fixed_frametime;
 
-void check_dos_version()
-{
-	int major, minor;
-	union REGS regs;
-
-	memset(&regs,0,sizeof(regs));
-	regs.x.eax = 0x3000;							// Get MS-DOS Version Number
-   int386( 0x21, &regs, &regs );
-
-	major = regs.h.al;
-	minor = regs.h.ah;
-	
-	if ( major < 5 )	{
-		printf( "%s %d.%d\n%s", TXT_DOS_VERSION_1, major, minor, TXT_DOS_VERSION_2);
-		exit(1);
-	}
-	//printf( "\nUsing MS-DOS %d.%d...\n", major, minor );
-}
-
-void change_to_dir(char *cmd_line)
-{
-	char drive[_MAX_DRIVE], dir[_MAX_DIR], curdir[_MAX_DIR];
-	unsigned total, cur_drive;
-
-	_splitpath(cmd_line, drive, dir, NULL, NULL);
-	dir[strlen(dir) - 1] = '\0';
-	if (drive[0] != '\0') {
-		_dos_getdrive(&cur_drive);
-		if (cur_drive != (drive[0] - 'A' + 1))
-			_dos_setdrive(drive[0] - 'A' + 1, &total);
-	}
-	getcwd(curdir, _MAX_DIR);
-	if (stricmp(&(curdir[2]), dir))
-		chdir(dir);
-}
-
-void dos_check_file_handles(int num_required)
-{
-	int i, n;
-	FILE * fp[16];
-
-	if ( num_required > 16 )
-		num_required = 16;
-
-	n = 0;	
-	for (i=0; i<16; i++ )
-		fp[i] = NULL;
-	for (i=0; i<16; i++ )	{
-		fp[i] = fopen( "nul", "wb" );
-		if ( !fp[i] ) break;
-	}
-	n = i;
-	for (i=0; i<16; i++ )	{
-		if (fp[i])
-			fclose(fp[i]);
-	}
-	if ( n < num_required )	{
-		printf( "\n%s\n", TXT_NOT_ENOUGH_HANDLES );
-		printf( "------------------------\n" );
-		printf( "%d/%d %s\n", n, num_required, TXT_HANDLES_1 );
-		printf( "%s\n", TXT_HANDLES_2);
-		printf( "%s\n", TXT_HANDLES_3);
-		exit(1);
-	}
-}
-
-#define NEEDED_DOS_MEMORY   			( 300*1024)		// 300 K
-#define NEEDED_LINEAR_MEMORY 			(7680*1024)		// 7.5 MB
-#define LOW_PHYSICAL_MEMORY_CUTOFF	(5*1024*1024)	// 5.0 MB
-#define NEEDED_PHYSICAL_MEMORY		(2000*1024)		// 2000 KB
-
-extern int piggy_low_memory;
-
-void mem_int_to_string( int number, char *dest )
-{
-	int i,l,c;
-	char buffer[20],*p;
-
-	sprintf( buffer, "%d", number );
-
-	l = strlen(buffer);
-	if (l<=3) {
-		// Don't bother with less than 3 digits
-		sprintf( dest, "%d", number );
-		return;
-	}
-
-	c = 0;
-	p=dest;
-	for (i=l-1; i>=0; i-- )	{
-		if (c==3) {
-			*p++=',';
-			c = 0;
-		}
-		c++;
-		*p++ = buffer[i];
-	}
-	*p++ = '\0';
-	strrev(dest);
-}
-
-void check_memory()
-{
-	char text[32];
-
-	printf( "\n%s\n", TXT_AVAILABLE_MEMORY);
-	printf( "----------------\n" );
-	mem_int_to_string( dpmi_dos_memory/1024, text );
-	printf( "Conventional: %7s KB\n", text );
-	mem_int_to_string( dpmi_physical_memory/1024, text );
-	printf( "Extended:     %7s KB\n", text );
-	if ( dpmi_available_memory > dpmi_physical_memory )	{
-		mem_int_to_string( (dpmi_available_memory-dpmi_physical_memory)/1024, text );
-	} else {
-		mem_int_to_string( 0, text );
-	}
-	printf( "Virtual:      %7s KB\n", text );
-	printf( "\n" );
-
-	if ( dpmi_dos_memory < NEEDED_DOS_MEMORY )	{
-		printf( "%d %s\n", NEEDED_DOS_MEMORY - dpmi_dos_memory, TXT_MEMORY_CONFIG );
-		exit(1);
-	}
-
-	if ( dpmi_available_memory < NEEDED_LINEAR_MEMORY )	{
-		if ( dpmi_virtual_memory )	{
-			printf( "%d %s\n", NEEDED_LINEAR_MEMORY - dpmi_available_memory, TXT_RECONFIGURE_VMM );
-		} else {
-			printf( "%d %s\n", NEEDED_LINEAR_MEMORY - dpmi_available_memory, TXT_MORE_MEMORY );
-			printf( "%s\n", TXT_MORE_MEMORY_2);
-		}
-		exit(1);
-	}
-
-	if ( dpmi_physical_memory < NEEDED_PHYSICAL_MEMORY )	{
-		printf( "%d %s\n", NEEDED_PHYSICAL_MEMORY - dpmi_physical_memory, TXT_PHYSICAL_MEMORY );
-		if ( dpmi_virtual_memory )	{	
-			printf( "%s\n", TXT_PHYSICAL_MEMORY_2);
-		}
-		exit(1);
-	}
-
-	if ( dpmi_physical_memory < LOW_PHYSICAL_MEMORY_CUTOFF )	{
-		piggy_low_memory = 1;
-	}
-
-}
-
-
 int Inferno_verbose = 0;
 
 //NO_STACK_SIZE_CHECK uint * stack, *stack_ptr;
@@ -1029,14 +880,6 @@ int main(int argc,char **argv)
 	if ( FindArg( "-verbose" ) )
 		Inferno_verbose = 1;
 
-	//change_to_dir(argv[0]);
-
-	// Initialize DPMI before anything else!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-	// (To check memory size and availbabitliy and allocate some low DOS memory)
-	if (Inferno_verbose) printf( "%s... ", TXT_INITIALIZING_DPMI);
-	dpmi_init(Inferno_verbose);		// Before anything
-	if (Inferno_verbose) printf( "\n" );
-
 	if (Inferno_verbose) printf( "\n%s...", TXT_INITIALIZING_CRIT);
 	if (!dpmi_lock_region((void near *)descent_critical_error_handler,(char *)chandler_end - (char near *)descent_critical_error_handler))	{
 		Error( "Unable to lock critial error handler" );
@@ -1097,7 +940,6 @@ int main(int argc,char **argv)
 		getch();
 		printf( "\n" );
 		printf( "%s\n", TXT_COMMAND_LINE_9);
-		printf( "%s\n", TXT_COMMAND_LINE_10);
 		printf( "%s\n", TXT_COMMAND_LINE_11);
 		printf( "%s\n", TXT_COMMAND_LINE_12);
 		printf( "%s\n", TXT_COMMAND_LINE_14);
@@ -1106,7 +948,6 @@ int main(int argc,char **argv)
 		printf( "%s\n", TXT_COMMAND_LINE_17);
 		printf( "%s\n", TXT_COMMAND_LINE_18);
       printf( "  -DynamicSockets %s\n", TXT_SOCKET);
-      printf( "  -NoFileCheck    %s\n", TXT_NOFILECHECK);
 		printf( "  -NoDoubleBuffer %s\n", "Use only one page of video memory" );
 		set_exit_message("");
 		return(0);
@@ -1136,15 +977,6 @@ int main(int argc,char **argv)
 	#endif
 
 	Lighting_on = 1;
-
-	if ( !FindArg( "-nodoscheck" ))
-		check_dos_version();
-	
-	if ( !FindArg( "-nofilecheck" ))
-		dos_check_file_handles(5);
-
-	if ( !FindArg( "-nomemcheck" ))
-		check_memory();
 
 	strcpy(Menu_pcx_name, "menu.pcx");	//	Used to be menu2.pcx.
 

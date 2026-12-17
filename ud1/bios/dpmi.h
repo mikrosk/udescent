@@ -77,8 +77,6 @@ typedef struct dpmi_real_regs {
 #define DPMI_real_segment(P)	((((uint) (P)) >> 4) & 0xFFFF)
 #define DPMI_real_offset(P)	(((uint) (P)) & 0xF)
 
-// Initializes dpmi. Returns zero if failed.
-extern int dpmi_init(int verbose);
 // Returns a pointer to a temporary dos memory block. Size must be < 1024 bytes.
 extern void *dpmi_get_temp_low_buffer( int size );
 extern void *dpmi_real_malloc( int size, ushort *selector );
@@ -95,10 +93,5 @@ extern int dpmi_modify_selector_limit( ushort selector, int size  );
 
 // Sets the PM handler. Returns 0 if succssful
 extern int dpmi_set_pm_handler(unsigned intnum, void far * isr );
-
-extern unsigned int dpmi_virtual_memory;
-extern unsigned int dpmi_available_memory;
-extern unsigned int dpmi_physical_memory;
-extern unsigned int dpmi_dos_memory;
 
 #endif
