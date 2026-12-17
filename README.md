@@ -8,13 +8,14 @@ Known bugs are in [BUGS.md](BUGS.md).
 Debian, Ubuntu:
 
 ```
-sudo apt install gcc-multilib libx11-dev:i386 libxext-dev:i386 libasound2-dev:i386 freepats git curl
+sudo apt install g++-multilib cmake libx11-dev:i386 libxext-dev:i386 libasound2-dev:i386 fluid-soundfont-gm git
 ```
 
-Arch, Manjaro (the `lib32` packages need the multilib repository; for the music see [below](#music)):
+Arch, Manjaro (the `lib32` packages need the multilib repository):
 
 ```
-sudo pacman -S --needed base-devel lib32-gcc-libs lib32-glibc lib32-libx11 lib32-libxext lib32-alsa-lib git curl
+sudo pacman -S --needed base-devel cmake lib32-gcc-libs lib32-glibc lib32-libx11 lib32-libxext lib32-alsa-lib \
+    soundfont-fluid git
 ```
 
 Then:
@@ -28,18 +29,15 @@ The first build also downloads and builds JWasm. Run `ud1/udescent` from the dir
 
 ## Music
 
-The music is played with the instruments of Debian's `freepats` package, found through `/etc/timidity/freepats.cfg`. Without
-them there are only sound effects. SoundFonts (`.sf2`, such as Arch's `freepats-general-midi`) do not work.
-
-Where the package is not available, unpack it anywhere and set `TIMIDITY_CFG`:
+FluidSynth plays the music with the SoundFont named in `SDL_SOUNDFONTS`:
 
 ```
-mkdir freepats && cd freepats
-curl -LO https://deb.debian.org/debian/pool/main/f/freepats/freepats_20060219-4_all.deb
-bsdtar -xOf freepats_20060219-4_all.deb 'data.tar.*' | bsdtar -xf -
-sed "s#^dir .*#dir $PWD/usr/share/midi/freepats#" etc/timidity/freepats.cfg > freepats.cfg
-export TIMIDITY_CFG=$PWD/freepats.cfg
+export SDL_SOUNDFONTS=/usr/share/sounds/sf2/FluidR3_GM.sf2     # Debian, Ubuntu
+export SDL_SOUNDFONTS=/usr/share/soundfonts/FluidR3_GM.sf2     # Arch, Manjaro
 ```
+
+Any other General MIDI SoundFont does too, such as GeneralUser GS. Without one, the instruments of Debian's `freepats` package are
+used if they are installed, but many of those which Descent needs are missing there and their notes are silent.
 
 ## Game data
 

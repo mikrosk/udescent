@@ -1,0 +1,44 @@
+diff --git a/music.c b/music.c
+index 0369139..b0a633f 100644
+--- a/music.c
++++ b/music.c
+@@ -917,7 +917,7 @@ static int music_internal_play(Mix_Music *music, double position)
+ #endif
+ #ifdef USE_FLUIDSYNTH_MIDI
+ 		if (fluidsynth_ok ) {
+-			fluidsynth_start(music->data.fluidsynthmidi);
++			fluidsynth_start(music->data.fluidsynthmidi, music_loops);
+ 			goto skip;
+ 		}
+ #endif
+diff --git a/music_fluidsynth.c b/music_fluidsynth.c
+index 1c78bb5..9131af9 100644
+--- a/music_fluidsynth.c
++++ b/music_fluidsynth.c
+@@ -187,9 +187,11 @@ void fluidsynth_freesong(FluidSynthMidiSong *song)
+ 	SDL_free(song);
+ }
+ 
+-void fluidsynth_start(FluidSynthMidiSong *song)
++void fluidsynth_start(FluidSynthMidiSong *song, int loops)
+ {
+-	fluidsynth.fluid_player_set_loop(song->player, 1);
++	/* Before FluidSynth reports the end of a song, it waits for the notes to
++	 * fade out and two seconds more. It does not when it loops by itself. */
++	fluidsynth.fluid_player_set_loop(song->player, loops < 0 ? -1 : 1);
+ 	fluidsynth.fluid_player_play(song->player);
+ 	song->playing = 1;
+ }
+diff --git a/music_fluidsynth.h b/music_fluidsynth.h
+index d053bac..6091732 100644
+--- a/music_fluidsynth.h
++++ b/music_fluidsynth.h
+@@ -44,7 +44,7 @@ typedef struct {
+ int fluidsynth_init(SDL_AudioSpec *mixer);
+ FluidSynthMidiSong *fluidsynth_loadsong_RW(SDL_RWops *rw, int freerw);
+ void fluidsynth_freesong(FluidSynthMidiSong *song);
+-void fluidsynth_start(FluidSynthMidiSong *song);
++void fluidsynth_start(FluidSynthMidiSong *song, int loops);
+ void fluidsynth_stop(FluidSynthMidiSong *song);
+ int fluidsynth_active(FluidSynthMidiSong *song);
+ void fluidsynth_setvolume(FluidSynthMidiSong *song, int volume);
