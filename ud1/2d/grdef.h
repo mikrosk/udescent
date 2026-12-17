@@ -49,24 +49,11 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
  *
  */
 
-extern int  gr_modex_setmode(short mode);
-extern void gr_modex_setplane(short plane);
 extern void gr_modex_setstart(short x, short y, int wait_for_retrace);
-extern void gr_modex_uscanline( short x1, short x2, short y, unsigned char color );
 
 extern void gr_pal_setblock( int start, int n, unsigned char * palette );
 extern void gr_pal_getblock( int start, int n, unsigned char * palette );
 extern void gr_pal_setone( int index, unsigned char red, unsigned char green, unsigned char blue );
-
-extern int  gr_vesa_setmodea(int mode);
-extern int  gr_vesa_checkmode(int mode);
-extern void gr_vesa_setstart(short x, short y );
-extern void gr_vesa_setpage(int page);
-extern void gr_vesa_incpage();
-extern void gr_vesa_scanline(short x1, short x2, short y, unsigned char color );
-extern int  gr_vesa_setlogical(int pixels_per_scanline);
-extern void gr_vesa_bitblt( unsigned char * source_ptr, unsigned int vesa_address, int height, int width );
-extern void gr_vesa_pixel( unsigned char color, unsigned int offset );
 
 void gr_linear_movsb( void * source, void * dest, unsigned short nbytes);
 void gr_linear_movsw( void * source, void * dest, unsigned short nbytes);

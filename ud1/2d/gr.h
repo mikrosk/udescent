@@ -185,10 +185,7 @@ typedef struct _grs_font {
 } grs_font;
 
 #define BM_LINEAR   0
-#define BM_MODEX    1
-#define BM_SVGA     2
 #define BM_RGB15    3   //5 bits each r,g,b stored at 16 bits
-#define BM_SVGA15   4
 
 #define BM_FLAG_TRANSPARENT			1
 #define BM_FLAG_SUPER_TRANSPARENT	2
@@ -199,15 +196,13 @@ typedef struct _grs_font {
 typedef struct _grs_bitmap {
 	short       bm_x,bm_y;      // Offset from parent's origin
 	short       bm_w,bm_h;      // width,height
-	byte       	bm_type;        // 0=Linear, 1=ModeX, 2=SVGA
+	byte       	bm_type;        // 0=Linear
 	byte			bm_flags;		// bit 0 on means it has transparency.
 										// bit 1 on means it has supertransparency
 										// bit 2 on means it doesn't get passed through lighting.
 	short	    bm_rowsize;     // unsigned char offset to next row
 	unsigned char *      bm_data;	     // ptr to pixel data...
 								//   Linear = *parent+(rowsize*y+x)
-								//   ModeX = *parent+(rowsize*y+x/4)
-								//   SVGA = *parent+(rowsize*y+x)
 	unsigned short bm_selector;
 	ubyte			avg_color;		//	Average color of all pixels in texture map.
 	byte			unused;			//	to 4-byte align.
@@ -232,45 +227,13 @@ typedef struct _grs_screen {     // This is a video screen
 // Num Cols Rows Bpp Mode Pages Aspect
 // --- ---- ---- --- ---- ----- ------
 // 0   320  200  8   C    1.0   1.2:1
-// 1   320  200  8   U    4.0   1.2
-// 2   320  240  8   U    3.4   1.0
-// 3   360  200  8   U    3.6   1.4
-// 4   360  240  8   U    3.0   1.1
-// 5   376  282  8   U    2.5   1.0
 // 6   320  400  8   U    2.0   0.6
-// 7   320  480  8   U    1.7   0.5
-// 8   360  400  8   U    1.8   0.7
-// 9   360  480  8   U    1.5   0.6
-// 10  360  360  8   U    2.0   0.8
-// 11  376  308  8   U    2.3   0.9
-// 12  376  564  8   U    1.2   0.5
-// 13  640  400  8   V    4.1   1.2     (Assuming 1 Meg video RAM)
 // 14  640  480  8   V    3.4   1.0
-// 15  800  600  8   V    2.2   1.0
-// 16  1024 768  8   V    1.0   1.0
-// 17  640  480  15  V    1.0   1.0
-// 18  800  600  15  V    1.0   1.0
 
 #define SM_ORIGINAL		-1
 #define SM_320x200C     0
-#define SM_320x200U     1
-#define SM_320x240U     2
-#define SM_360x200U     3
-#define SM_360x240U     4
-#define SM_376x282U     5
 #define SM_320x400U     6
-#define SM_320x480U     7
-#define SM_360x400U     8
-#define SM_360x480U     9
-#define SM_360x360U     10
-#define SM_376x308U     11
-#define SM_376x564U     12
-#define SM_640x400V     13
 #define SM_640x480V     14
-#define SM_800x600V     15
-#define SM_1024x768V    16
-#define SM_640x480V15   17
-#define SM_800x600V15   18
 
 //=========================================================================
 // System functions:
@@ -488,8 +451,6 @@ extern void gr_set_current_canvas( grs_canvas *canv );
 #define FT_COLOR			1
 #define FT_PROPORTIONAL	2
 #define FT_KERNED			4
-
-extern void gr_vesa_update( grs_bitmap * source1, grs_bitmap * dest, grs_bitmap * source2 );
 
 // Special effects
 extern void gr_snow_out(int num_dots);
