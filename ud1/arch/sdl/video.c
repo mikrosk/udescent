@@ -19,7 +19,7 @@ char gr_pal_default[768];
 int gr_installed = 0;
 
 static SDL_Surface *screen;
-static int mode_w, mode_h;		/* size of the mode the game has set */
+static int mode_w;			/* width of the mode the game has set */
 static int screen_start;		/* offset of the shown page */
 
 static ubyte dac[768];
@@ -88,15 +88,13 @@ static void video_show(void)
 	if (SDL_MUSTLOCK(screen) && SDL_LockSurface(screen) < 0)
 		return;
 	src = video_memory + screen_start;
-	for (y = 0; y < screen->h; y++) {
+	for (y = 0; y < screen->h; y++, src += mode_w) {
 		dst = (ubyte *)screen->pixels + y * screen->pitch;
 		if (screen->w > mode_w)
 			for (x = 0; x < mode_w; x++, dst += 2)
 				dst[0] = dst[1] = src[x];
 		else
 			memcpy(dst, src, mode_w);
-		if (mode_h != 100 || (y & 1))
-			src += mode_w;
 	}
 #ifdef DEBUG
 	if (dump_dir)
@@ -128,16 +126,13 @@ void gr_sync_display()
 	sdl_pump_events();
 }
 
-/* The modes of the original's command line; 19 is 320x100 */
+/* 320x400 is the mode of the automap */
 static int mode_size(int mode, int *w, int *h)
 {
 	*w = 320;
 	switch (mode) {
-	case 19:		*h = 100; break;
 	case SM_320x200C:	*h = 200; break;
-	case SM_320x240U:	*h = 240; break;
 	case SM_320x400U:	*h = 400; break;
-	case SM_640x400V:	*w = 640; *h = 400; break;
 	case SM_640x480V:	*w = 640; *h = 480; break;
 	default:
 		return 0;
@@ -152,11 +147,9 @@ int gr_check_mode(int mode)
 	return mode_size(mode, &w, &h) ? 0 : 11;
 }
 
-/* 320x100 is shown with doubled lines, 320x400 with doubled columns */
+/* 320x400 is shown with doubled columns */
 static void set_window(int w, int h)
 {
-	if (h == 100)
-		h = 200;
 	if (h == 400)
 		w = 640;
 	if (screen && screen->w == w && screen->h == h)
@@ -179,7 +172,6 @@ int gr_set_mode(int mode)
 
 	set_window(w, h);
 	mode_w = w;
-	mode_h = h;
 	screen_start = 0;
 	memset(video_memory, 0, sizeof(video_memory));
 
