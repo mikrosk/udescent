@@ -350,7 +350,6 @@ static char rcsid[] = "$Id: game.c 2.36 1996/01/05 16:52:05 john Exp $";
 #include "kconfig.h"
 #include "mouse.h"
 #include "multi.h"
-#include "desc_id.h"
 #include "cntrlcen.h"
 #include "pcx.h"
 #include "dpmi.h"
@@ -3153,8 +3152,6 @@ extern	int	Do_appearance_effect;
 
 void GameLoop(int RenderFlag, int ReadControlsFlag )
 {
-	static int desc_dead_countdown=100;   /*  used if player shouldn't be playing */
-
 #ifndef	NDEBUG
 	//	Used to slow down frame rate for testing things.
 //	RenderFlag = 1; // DEBUG
@@ -3167,11 +3164,6 @@ void GameLoop(int RenderFlag, int ReadControlsFlag )
 	}
 #endif
 
-		if (desc_id_exit_num) {				 // are we supposed to be checking
-			if (!(--desc_dead_countdown))  // if so, at zero, then pull the plug
-				Error ("Loading overlay -- error number: %d\n", (int)desc_id_exit_num);
-		}
-				
 		#ifndef RELEASE
 		if (FindArg("-invulnerability"))
 			Players[Player_num].flags |= PLAYER_FLAGS_INVULNERABLE;
