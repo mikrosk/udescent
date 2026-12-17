@@ -407,6 +407,10 @@ void multi_new_game(void);
 void multi_sort_kill_list(void);
 int multi_choose_mission(int *anarchy_only);
 void multi_reset_stuff(void);
+void multi_reset_player_object(object *objp);
+void multi_save_game(ubyte slot, uint id, char *desc);
+void multi_restore_game(ubyte slot, uint id);
+void multi_set_robot_ai(void);
 
 void multi_send_data(char *buf, int len, int repeat);
 

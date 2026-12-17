@@ -411,7 +411,9 @@ int parse_body(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 	char ignore=0;
 	unsigned char *data_end;
 	int end_pos;
+#ifndef NDEBUG
 	int row_count=0;
+#endif
 
 	end_pos = ifile->position + len;
 	if (len&1)
@@ -592,7 +594,7 @@ void skip_chunk(FFILE *ifile,long len)
 {
 	//int c,i;
 	int ilen;
-	ilen = len+1 & ~1;
+	ilen = (len+1) & ~1;
 
 //printf( "Skipping %d chunk\n", ilen );
 
@@ -754,7 +756,7 @@ int convert_ilbm_to_pbm(iff_bitmap_header *bmheader)
 
 	for (y=0;y<bmheader->h;y++) {
 
-		rowptr = &bmheader->raw_data[y * bytes_per_row * bmheader->nplanes];
+		rowptr = (byte *)&bmheader->raw_data[y * bytes_per_row * bmheader->nplanes];
 
 		for (x=0,checkmask=0x80;x<bmheader->w;x++) {
 
@@ -776,7 +778,7 @@ int convert_ilbm_to_pbm(iff_bitmap_header *bmheader)
 	}
 
 	free(bmheader->raw_data);
-	bmheader->raw_data = new_data;
+	bmheader->raw_data = (ubyte *)new_data;
 
 	bmheader->type = TYPE_PBM;
 
@@ -846,7 +848,7 @@ int open_fake_file(char *ifilename,FFILE *ffile)
 	return ret;
 }
 
-close_fake_file(FFILE *f)
+void close_fake_file(FFILE *f)
 {
 	if (f->data)
 		free(f->data);
@@ -855,7 +857,7 @@ close_fake_file(FFILE *f)
 }
 
 //copy an iff header structure to a grs_bitmap structure
-copy_iff_to_grs(grs_bitmap *bm,iff_bitmap_header *bmheader)
+void copy_iff_to_grs(grs_bitmap *bm,iff_bitmap_header *bmheader)
 {
 	bm->bm_x = bm->bm_y = 0;
 	bm->bm_w = bmheader->w;
@@ -869,7 +871,7 @@ copy_iff_to_grs(grs_bitmap *bm,iff_bitmap_header *bmheader)
 
 //if bm->bm_data is set, use it (making sure w & h are correct), else
 //allocate the memory
-int iff_parse_bitmap(FFILE *ifile,grs_bitmap *bm,int bitmap_type,byte *palette,grs_bitmap *prev_bm)
+int iff_parse_bitmap(FFILE *ifile,grs_bitmap *bm,int bitmap_type,ubyte *palette,grs_bitmap *prev_bm)
 {
 	int ret;			//return code
 	iff_bitmap_header bmheader;
@@ -959,7 +961,7 @@ done:
 
 //like iff_read_bitmap(), but reads into a bitmap that already exists,
 //without allocating memory for the bitmap. 
-int iff_read_into_bitmap(char *ifilename,grs_bitmap *bm,byte *palette)
+int iff_read_into_bitmap(char *ifilename,grs_bitmap *bm,ubyte *palette)
 {
 	int ret;			//return code
 	FFILE ifile;
@@ -1039,7 +1041,7 @@ int write_pal(FILE *ofile,iff_bitmap_header *bitmap_header)
 int rle_span(ubyte *dest,ubyte *src,int len)
 {
 	int n,lit_cnt,rep_cnt;
-	ubyte last,*cnt_ptr,*dptr;
+	ubyte last,*cnt_ptr=NULL,*dptr;
 
 	dptr = dest;
 
@@ -1293,7 +1295,6 @@ int iff_read_animbrush(char *ifilename,grs_bitmap **bm_list,int max_bitmaps,int 
 {
 	int ret;			//return code
 	FFILE ifile;
-	iff_bitmap_header bmheader;
 	long sig,form_len;
 	long form_type;
 
@@ -1301,8 +1302,6 @@ int iff_read_animbrush(char *ifilename,grs_bitmap **bm_list,int max_bitmaps,int 
 
 	ret = open_fake_file(ifilename,&ifile);		//read in entire file
 	if (ret != IFF_NO_ERROR) goto done;
-
-	bmheader.raw_data = NULL;
 
 	sig=get_sig(&ifile);
 	form_len = get_long(&ifile);

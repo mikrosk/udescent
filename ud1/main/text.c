@@ -83,7 +83,7 @@ char *text;
 
 char *Text_string[N_TEXT_STRINGS];
 
-free_text()
+void free_text()
 {
 	free(text);
 }
@@ -173,7 +173,7 @@ void load_text()
 		}
 
 		//scan for special chars (like \n)
-		for (p=Text_string[i];p=strchr(p,'\\');) {
+		for (p=Text_string[i];(p=strchr(p,'\\'));) {
 			char newchar;
 
 			if (p[1] == 'n') newchar = '\n';

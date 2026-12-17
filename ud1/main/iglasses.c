@@ -75,6 +75,7 @@ static char rcsid[] = "$Id: iglasses.c 2.8 1995/03/30 16:36:31 mike Exp $";
 //#include "commlib.h" //nien - These aren't included -KRB
 //#include "fast.h"
 #include "timer.h"
+#include "nocomlib.h"
 
 int iglasses_headset_installed=0;
 
@@ -82,11 +83,6 @@ void iglasses_close_tracking();
 
 //*******************************************
 
-typedef struct  {
-	int status;
-	int count;
-	
-} PORT; //I added this it will compile, but I doubt it works. -KRB
 //*******************************************
 
 
@@ -231,6 +227,7 @@ void iglasses_close_tracking()	{
 //UNUSED 	return 1;
 //UNUSED }
 
+#undef M_PI
 #define M_PI 3.14159265358979323846264338327950288
 #define FBITS 16384.
 #define TO_RADIANS (M_PI/FBITS)

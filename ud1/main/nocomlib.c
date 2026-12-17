@@ -46,7 +46,7 @@ void ClearRXBuffer(PORT *port)
 	return;
 }
 
-void ReadBufferTimed(PORT *port, char *buf,int a, int b)
+void ReadBufferTimed(PORT *port, unsigned char *buf,int a, int b)
 {
 	return;
 }
@@ -56,7 +56,7 @@ int Change8259Priority(int a)
 	return 0;
 }
 
-int FastSetPortHardware(PORT *port,int IRQ, int baseaddr)
+int FastSetPortHardware(int port,int IRQ, int baseaddr)
 {
 	return 0;
 }
@@ -70,7 +70,7 @@ void FastSet16550UseTXFifos(int a)
 }
 
 
-FastSavePortParameters(PORT *port)
+void FastSavePortParameters(int port)
 {
 	return;
 }
@@ -103,11 +103,11 @@ int HMInputLine(PORT *port, int a, char *buf, int b)
 {
 	return 0;
 }
-void HMWaitForOK(int a, int b)
+void HMWaitForOK(int a, char *b)
 {
 	return;
 }
-HMSendString(PORT *port, char *msg)
+int HMSendString(PORT *port, char *msg)
 {
 	return;
 }

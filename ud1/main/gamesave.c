@@ -298,6 +298,7 @@ static char rcsid[] = "$Id: gamesave.c 2.2 1995/04/23 14:53:12 john Exp $";
 #endif
 #include "error.h"
 #include "object.h"
+#include "physics.h"
 #include "game.h"
 #include "screens.h"
 #include "wall.h"
@@ -575,8 +576,6 @@ int Gamesave_num_players=0;
 int N_save_pof_names=25;
 char Save_pof_names[MAX_POLYGON_MODELS][13];
 
-check_and_fix_matrix(vms_matrix *m);
-
 void verify_object( object * obj )	{
 
 	obj->lifeleft = IMMORTAL_TIME;		//all loaded object are immortal, for now
@@ -824,7 +823,7 @@ static void gs_write_angvec(vms_angvec *v,FILE *file)
 #endif
 
 //reads one object of the given version from the given file
-read_object(object *obj,CFILE *f,int version)
+void read_object(object *obj,CFILE *f,int version)
 {
 	obj->type				= read_byte(f);
 	obj->id					= read_byte(f);
@@ -1194,7 +1193,7 @@ write_object(object *obj,FILE *f)
 // If level != -1, it loads the filename with extension changed to .min
 // Otherwise it loads the appropriate level mine.
 // returns 0=everything ok, 1=old version, -1=error
-load_game_data(CFILE *LoadFile)
+int load_game_data(CFILE *LoadFile)
 {
 	int i,j;
 	int start_offset;
@@ -1588,7 +1587,13 @@ int load_level(char * filename_passed)
 	#endif
 	CFILE * LoadFile;
 	char filename[128];
-	int sig,version,minedata_offset,gamedata_offset,hostagetext_offset;
+	int sig,minedata_offset,gamedata_offset;
+	#if defined(HOSTAGE_FACES) || defined(EDITOR)
+	int version;
+	#endif
+	#ifdef HOSTAGE_FACES
+	int hostagetext_offset;
+	#endif
 	int mine_err,game_err;
 
 	#ifdef COMPACT_SEGS
@@ -1648,10 +1653,18 @@ int load_level(char * filename_passed)
 //	#endif
 
 	sig						= read_int(LoadFile);
+	#if defined(HOSTAGE_FACES) || defined(EDITOR)
 	version					= read_int(LoadFile);
+	#else
+	read_int(LoadFile);
+	#endif
 	minedata_offset		= read_int(LoadFile);
 	gamedata_offset		= read_int(LoadFile);
+	#ifdef HOSTAGE_FACES
 	hostagetext_offset	= read_int(LoadFile);
+	#else
+	read_int(LoadFile);
+	#endif
 
 	Assert(sig == 'PLVL');
 

@@ -166,7 +166,10 @@ static char rcsid[] = "$Id: aipath.c 2.0 1995/02/27 11:30:48 john Exp $";
 //	Length in segments of avoidance path
 #define	AVOID_SEG_LENGTH	7
 
-create_random_xlate(byte *xt)
+void ai_path_set_orient_and_vel(object *objp, vms_vector *goal_point);
+void maybe_ai_path_garbage_collect(void);
+
+void create_random_xlate(byte *xt)
 {
 	int	i;
 
@@ -845,11 +848,13 @@ void ai_follow_path(object *objp, int player_visibility)
 //--debug 01/17/95--			return;
 
 	if ((aip->hide_index == -1) || (aip->path_length == 0))
+	{
 		if (ailp->mode == AIM_RUN_FROM_OBJECT) {
 			create_n_segment_path(objp, 5, -1);
 			ailp->mode = AIM_RUN_FROM_OBJECT;
 		} else
 			create_path(objp);
+	}
 
 if ((aip->hide_index + aip->path_length > Point_segs_free_ptr - Point_segs) && (aip->path_length>0)) {
 	//Int3();	//	Contact Mike: Bad.  Path goes into what is believed to be free space.
@@ -952,11 +957,13 @@ if ((aip->hide_index + aip->path_length > Point_segs_free_ptr - Point_segs) && (
 	if (aip->cur_path_index < 0)
 		aip->cur_path_index = 0;
 	else if (aip->cur_path_index >= aip->path_length)
+	{
 		if (ailp->mode == AIM_RUN_FROM_OBJECT) {
 			create_n_segment_path(objp, AVOID_SEG_LENGTH, ConsoleObject->segnum);
 			ailp->mode = AIM_RUN_FROM_OBJECT;	//	It gets bashed in create_n_segment_path
 		} else
 			aip->cur_path_index = aip->path_length-1;
+	}
 
 	goal_point = Point_segs[aip->hide_index + aip->cur_path_index].point;
 
@@ -1164,7 +1171,7 @@ void ai_path_garbage_collect(void)
 		}
 	}
 
-	qsort(object_list, num_path_objects, sizeof(object_list[0]), path_index_compare);
+	qsort(object_list, num_path_objects, sizeof(object_list[0]), (int (*)(const void *, const void *))path_index_compare);
 
 	for (objind=0; objind < num_path_objects; objind++) {
 		object		*objp;
@@ -1258,7 +1265,7 @@ void attempt_to_resume_path(object *objp)
 	//int				objnum = objp-Objects;
 	ai_static		*aip = &objp->ctype.ai_info;
 //	int				goal_segnum, object_segnum,
-	int				abs_index, new_path_index;
+	int				new_path_index;
 
 	mprintf((0, "Object %i trying to resume path at index %i\n", objp-Objects, aip->cur_path_index));
 
@@ -1272,7 +1279,6 @@ void attempt_to_resume_path(object *objp)
 		}
 
 //	object_segnum = objp->segnum;
-	abs_index = aip->hide_index+aip->cur_path_index;
 //	goal_segnum = Point_segs[abs_index].segnum;
 
 //	if (object_segnum == goal_segnum)

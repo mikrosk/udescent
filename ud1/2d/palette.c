@@ -160,6 +160,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "mono.h"
 #include "fix.h"
 #include "key.h"
+#include "palette.h"
 
 extern int gr_installed;
 

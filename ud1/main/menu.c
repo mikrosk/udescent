@@ -580,7 +580,7 @@ void do_detail_level_menu_custom(void)
 	set_custom_detail_vars();
 }
 
-do_new_game_menu()
+void do_new_game_menu()
 {
 	int n_missions,new_level_num,player_highest_level;
 
@@ -633,7 +633,7 @@ try_again:
 
 		strcpy(num_text,"1");
 
-		choice = newmenu_do( NULL, TXT_SELECT_START_LEV, 2, &m, NULL );
+		choice = newmenu_do( NULL, TXT_SELECT_START_LEV, 2, m, NULL );
 
 		if (choice==-1 || m[1].text[0]==0)
 			return;
@@ -668,7 +668,7 @@ try_again:
 
 }
 
-do_load_game_menu()
+void do_load_game_menu()
 {
 	newmenu_item m[N_SAVE_SLOTS];
 	char *saved_text[N_SAVE_SLOTS];
@@ -708,7 +708,7 @@ do_load_game_menu()
 	}
 }
 
-do_save_game_menu()
+void do_save_game_menu()
 {
 	newmenu_item m[N_SAVE_SLOTS];
 	char *saved_text_ptrs[N_SAVE_SLOTS];

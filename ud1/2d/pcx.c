@@ -54,6 +54,8 @@ static char rcsid[] = "$Id: pcx.c 1.6 1995/03/01 15:38:12 john Exp $";
 #include "pcx.h"
 #include "cfile.h"
 
+int pcx_encode_line(ubyte *inBuff, int inLen, FILE * fp);
+
 /* PCX Header data type */
 typedef struct	{
 	ubyte		Manufacturer;

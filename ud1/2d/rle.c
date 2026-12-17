@@ -101,6 +101,7 @@ static char rcsid[] = "$Id: rle.c 1.19 1995/01/14 19:18:31 john Exp $";
 
 #include "gr.h"
 #include "grdef.h"
+#include "rle.h"
 #include "error.h"
 #include "key.h"
 
@@ -113,38 +114,38 @@ static char rcsid[] = "$Id: rle.c 1.19 1995/01/14 19:18:31 john Exp $";
 int gr_rle_decode_asm( ubyte * src, ubyte * dest );
 #pragma aux gr_rle_decode_asm parm [esi] [edi] value [edi] modify exact [eax ebx ecx edx esi edi] = \
 "  cld					"\
-"	xor	ecx, ecx		"\		
-"	cld					"\		
-"	jmp	NextByte		"\																						
-"							"\																				
-"Unique:					"\																				
+"	xor	ecx, ecx		"\
+"	cld					"\
+"	jmp	NextByte		"\
+"							"\
+"Unique:					"\
 "	mov	[edi],al		"\
-"	inc	edi			"\		
-"							"\																				
-"NextByte:				"\																			
-"	mov	al,[esi]		"\		
-"	inc	esi			"\		
-"							"\																		
+"	inc	edi			"\
+"							"\
+"NextByte:				"\
+"	mov	al,[esi]		"\
+"	inc	esi			"\
+"							"\
 "	mov	ah, al		"\
 "	and	ah, 0xE0    "\
 "  cmp	ah, 0xE0		"\
-"	jne   Unique		"\		
-"							"\																		
-"	mov	cl, al		"\		
-"	and	cl, 31  		"\		
+"	jne   Unique		"\
+"							"\
+"	mov	cl, al		"\
+"	and	cl, 31  		"\
 "	je		done			"\
-"							"\												
-"	mov	al,[esi]		"\		
-"	inc	esi			"\		
+"							"\
+"	mov	al,[esi]		"\
+"	inc	esi			"\
 "	mov	ah, al		"\
-"	shr	ecx,1			"\		
-"	rep	stosw			"\		
+"	shr	ecx,1			"\
+"	rep	stosw			"\
 "	jnc	NextByte		"\
 "	mov	[edi],al		"\
-"	inc	edi			"\		
+"	inc	edi			"\
 "							"\
-"	jmp	NextByte		"\	
-"							"\				
+"	jmp	NextByte		"\
+"							"\
 "done:					";
 
 void gr_rle_decode( ubyte * src, ubyte * dest )
@@ -161,7 +162,7 @@ void gr_rle_expand_scanline_masked( ubyte *dest, ubyte *src, int x1, int x2  )
 {
 	int i = 0;
 	ubyte count;
-	ubyte color;
+	ubyte color = 0;
 
 	if ( x2 < x1 ) return;
 
@@ -184,11 +185,11 @@ void gr_rle_expand_scanline_masked( ubyte *dest, ubyte *src, int x1, int x2  )
 	
 	if ( x1+count > x2 )	{
 		count = x2-x1+1;
-		if ( color != 255 )	rle_stosb( dest, count, color );
+		if ( color != 255 )	rle_stosb( (char *)dest, count, color );
 		return;
 	}
 
-	if ( color != 255 )	rle_stosb( dest, count, color );
+	if ( color != 255 )	rle_stosb( (char *)dest, count, color );
 	dest += count;
 	i += count;
 
@@ -204,12 +205,12 @@ void gr_rle_expand_scanline_masked( ubyte *dest, ubyte *src, int x1, int x2  )
 		}
 		// we know have '*count' pixels of 'color'.
 		if ( i+count <= x2 )	{
-			if ( color != 255 )rle_stosb( dest, count, color );
+			if ( color != 255 )rle_stosb( (char *)dest, count, color );
 			i += count;
 			dest += count;
 		} else {
 			count = x2-i+1;
-			if ( color != 255 )rle_stosb( dest, count, color );
+			if ( color != 255 )rle_stosb( (char *)dest, count, color );
 			i += count;
 			dest += count;
 		}
@@ -221,7 +222,7 @@ void gr_rle_expand_scanline( ubyte *dest, ubyte *src, int x1, int x2  )
 {
 	int i = 0;
 	ubyte count;
-	ubyte color;
+	ubyte color = 0;
 
 	if ( x2 < x1 ) return;
 
@@ -244,11 +245,11 @@ void gr_rle_expand_scanline( ubyte *dest, ubyte *src, int x1, int x2  )
 	
 	if ( x1+count > x2 )	{
 		count = x2-x1+1;
-		rle_stosb( dest, count, color );
+		rle_stosb( (char *)dest, count, color );
 		return;
 	}
 
-	rle_stosb( dest, count, color );
+	rle_stosb( (char *)dest, count, color );
 	dest += count;
 	i += count;
 
@@ -264,12 +265,12 @@ void gr_rle_expand_scanline( ubyte *dest, ubyte *src, int x1, int x2  )
 		}
 		// we know have '*count' pixels of 'color'.
 		if ( i+count <= x2 )	{
-			rle_stosb( dest, count, color );
+			rle_stosb( (char *)dest, count, color );
 			i += count;
 			dest += count;
 		} else {
 			count = x2-i+1;
-			rle_stosb( dest, count, color );
+			rle_stosb( (char *)dest, count, color );
 			i += count;
 			dest += count;
 		}
@@ -441,7 +442,7 @@ void rle_cache_init()
 	atexit( rle_cache_close );
 }
 
-void rle_cache_flush()
+void rle_cache_flush(void)
 {
 	int i;
 	for (i=0; i<MAX_CACHE_BITMAPS; i++ )	{
@@ -523,7 +524,7 @@ void gr_rle_expand_scanline_generic( grs_bitmap * dest, int dx, int dy, ubyte *s
 {
 	int i = 0, j;
 	int count;
-	ubyte color;
+	ubyte color = 0;
 
 	if ( x2 < x1 ) return;
 

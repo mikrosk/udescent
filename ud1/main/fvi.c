@@ -277,9 +277,9 @@ int find_plane_line_intersection(vms_vector *new_pnt,vms_vector *plane_pnt,vms_v
 	//check for various bad values
 
 	if ( (den==0) ||					//moving parallel to wall, so can't hit it
-		  (den>0) &&
+		  ((den>0) &&
 			( (num>den) ||				//frac greater than one
-		     (-num>>15)>=den) ||	//will overflow (large negative)
+		     (-num>>15)>=den)) ||	//will overflow (large negative)
 		  (den<0 && num<den))		//frac greater than one
 		return 0;
  
@@ -398,7 +398,7 @@ uint check_point_to_face(vms_vector *checkp,segment *sp, side *s,int facenum,int
 
 
 //check if a sphere intersects a face
-check_sphere_to_face(vms_vector *pnt,segment *sp, side *s,int facenum,int nv,fix rad,int *vertex_list)
+int check_sphere_to_face(vms_vector *pnt,segment *sp, side *s,int facenum,int nv,fix rad,int *vertex_list)
 {
 	vms_vector checkp=*pnt;
 	uint edgemask;
@@ -527,7 +527,7 @@ fix calc_det_value(vms_matrix *det)
 
 //computes the parameters of closest approach of two lines 
 //fill in two parameters, t0 & t1.  returns 0 if lines are parallel, else 1
-check_line_to_line(fix *t1,fix *t2,vms_vector *p1,vms_vector *v1,vms_vector *p2,vms_vector *v2)
+int check_line_to_line(fix *t1,fix *t2,vms_vector *p1,vms_vector *v1,vms_vector *p2,vms_vector *v2)
 {
 	vms_matrix det;
 	fix d,cross_mag2;		//mag squared cross product
@@ -884,7 +884,7 @@ int find_vector_intersection(fvi_query *fq,fvi_info *hit_data)
 	vms_vector hit_pnt;
 	int i;
 
-	Assert(fq->ignore_obj_list != -1);
+	Assert((int)fq->ignore_obj_list != -1);
 	Assert((fq->startseg <= Highest_segment_index) && (fq->startseg >= 0));
 
 	fvi_hit_seg = -1;
@@ -928,14 +928,13 @@ int find_vector_intersection(fvi_query *fq,fvi_info *hit_data)
 			hit_seg = fvi_hit_seg2;
 
 	if (hit_seg == -1) {
-		int new_hit_type;
 		int new_hit_seg2=-1;
 		vms_vector new_hit_pnt;
 
 		//because of code that deal with object with non-zero radius has
 		//problems, try using zero radius and see if we hit a wall
 
-		new_hit_type = fvi_sub(&new_hit_pnt,&new_hit_seg2,fq->p0,fq->startseg,fq->p1,0,fq->thisobjnum,fq->ignore_obj_list,fq->flags,hit_data->seglist,&hit_data->n_segs,-2);
+		fvi_sub(&new_hit_pnt,&new_hit_seg2,fq->p0,fq->startseg,fq->p1,0,fq->thisobjnum,fq->ignore_obj_list,fq->flags,hit_data->seglist,&hit_data->n_segs,-2);
 
 		if (new_hit_seg2 != -1) {
 			hit_seg = new_hit_seg2;
@@ -1007,7 +1006,7 @@ if (hit_seg!=-1 && fq->flags&FQ_GET_SEGLIST)
 //--unused-- 	return vm_vec_dist(v0,v1);
 //--unused-- }
 
-obj_in_list(int objnum,int *obj_list)
+int obj_in_list(int objnum,int *obj_list)
 {
 	int t;
 
@@ -1342,7 +1341,7 @@ quit_looking:
 
 //finds the uv coords of the given point on the given seg & side
 //fills in u & v
-find_hitpoint_uv(fix *u,fix *v,vms_vector *pnt,segment *seg,int sidenum,int facenum)
+void find_hitpoint_uv(fix *u,fix *v,vms_vector *pnt,segment *seg,int sidenum,int facenum)
 {
 	vms_vector_array *pnt_array;
 	vms_vector_array normal_array;

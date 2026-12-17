@@ -251,6 +251,7 @@ int Laser_create_new_easy( vms_vector * direction, vms_vector * position, int pa
 
 extern void create_smart_children(object *objp);
 extern int object_to_object_visibility(object *obj1, object *obj2, int trans_type);
+extern int find_homing_object_complete(vms_vector *curpos, object *tracker, int track_obj_type1, int track_obj_type2);
 
 extern int		Muzzle_queue_index;
 

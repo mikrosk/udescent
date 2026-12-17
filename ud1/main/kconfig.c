@@ -416,6 +416,15 @@ typedef struct kc_item {
 
 int Num_items=23;
 kc_item *All_items;
+void kc_drawitem( kc_item *item, int is_current );
+void kc_change_key( kc_item * item );
+void kc_change_mousebutton( kc_item * item );
+void kc_change_mouseaxis( kc_item * item );
+void kc_change_joybutton( kc_item * item );
+void kc_change_joyaxis( kc_item * item );
+void kc_change_invert( kc_item * item );
+int SenseGetData( int function, int cls, fix *yaw, fix *pitch, fix *roll, int *buttons );
+int SenseSetZero( int function, int cls );
 
 ubyte kconfig_settings[CONTROL_MAX_TYPES][MAX_CONTROLS];
 
@@ -934,7 +943,7 @@ void kc_drawitem( kc_item *item, int is_current )
 	gr_string( item->x, item->y, Text_string[item->text_num1] );
 
 	if (item->value==255) {
-		sprintf( btext, "" );
+		strcpy( btext, "" );
 	} else {
 		switch( item->type )	{
 			case BT_KEY:
@@ -1392,7 +1401,7 @@ extern int			VR_sensitivity;
 						
 int VR_sense_range[3] = { 25, 50, 75 };
 
-read_head_tracker()
+void read_head_tracker()
 {
 	fix yaw, pitch, roll;
 	int buttons;
@@ -1450,15 +1459,15 @@ void kconfig_init_external_controls(int intno, int address)
 
 	i = FindArg( "-xname" );
 	if ( i )	
-		kc_external_name = Args[i+1];
+		kc_external_name = (ubyte *)Args[i+1];
 	else
-		kc_external_name = "External Controller";
+		kc_external_name = (ubyte *)"External Controller";
 
 	i = FindArg( "-xver" );
 	if ( i )
 		kc_external_version = atoi(Args[i+1]);
 	
-	printf( "%s int: 0x%x, data: 0x%x, ver:%d\n", kc_external_name, kc_external_intno, kc_external_control, kc_external_version );
+	printf( "%s int: 0x%x, data: 0x%x, ver:%d\n", kc_external_name, kc_external_intno, (unsigned)kc_external_control, kc_external_version );
 
 }
 
@@ -2269,7 +2278,7 @@ void kconfig_sense_init()
 			printf("%s\n", TXT_VFX1_ERROR1);
 		}
 	} else {
-		printf( TXT_VFX1_ERROR2 );
+		printf( "%s", TXT_VFX1_ERROR2 );
 	}
 }
 

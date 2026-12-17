@@ -112,6 +112,10 @@ void multi_send_robot_explode(int objnum, int killer);
 void multi_send_create_robot(int robotcen, int objnum, int type);
 void multi_send_boss_actions(int bossobjnum, int action, int secondary, int objnum);
 int multi_send_robot_frame(int sent);
+int multi_add_controlled_robot(int objnum, int agitation);
+void multi_delete_controlled_robot(int objnum);
+void multi_send_release_robot(int objnum);
+void multi_send_robot_position_sub(int objnum);
 
 void multi_do_robot_explode(char *buf);
 void multi_do_robot_position(char *buf);

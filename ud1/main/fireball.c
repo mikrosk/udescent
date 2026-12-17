@@ -324,7 +324,6 @@ object *object_create_debris(object *parent, int subobj_num)
 {
 	int objnum;
 	object *obj;
-	polymodel *po;
 
 	Assert((parent->type == OBJ_ROBOT) || (parent->type == OBJ_PLAYER)  );
 
@@ -350,8 +349,6 @@ object *object_create_debris(object *parent, int subobj_num)
 	obj->rtype.pobj_info.tmap_override = parent->rtype.pobj_info.tmap_override;
 
 	//Set physics data for this object
-
-	po = &Polygon_models[obj->rtype.pobj_info.model_num];
 
 	obj->mtype.phys_info.velocity.x = RAND_MAX/2 - rand();
 	obj->mtype.phys_info.velocity.y = RAND_MAX/2 - rand();
@@ -691,12 +688,9 @@ int object_create_egg(object *objp)
 {
 	int		objnum;
 	object	*obj;
-	int		powerup_type, powerup_id, count;
+	int		count;
 	vms_vector	new_velocity, new_pos;
 	fix		old_mag;
-
-	powerup_type = objp->contains_type;
-	powerup_id = objp->contains_id;
 
 //	maybe_replace_powerup_with_energy(objp);
 
@@ -916,7 +910,7 @@ int get_explosion_vclip(object *obj,int stage)
 }
 
 //blow up a polygon model
-explode_model(object *obj)
+void explode_model(object *obj)
 {
 	Assert(obj->render_type == RT_POLYOBJ);
 
@@ -935,7 +929,7 @@ explode_model(object *obj)
 }
 
 //if the object has a destroyed model, switch to it.  Otherwise, delete it.
-maybe_delete_object(object *del_obj)
+void maybe_delete_object(object *del_obj)
 {
 	if (Dead_modelnums[del_obj->rtype.pobj_info.model_num] != -1) {
 		del_obj->rtype.pobj_info.model_num = Dead_modelnums[del_obj->rtype.pobj_info.model_num];

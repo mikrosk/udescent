@@ -50,5 +50,8 @@ extern void do_automap(int key_code);
 extern void automap_clear_visited();
 extern ubyte Automap_visited[MAX_SEGMENTS];
 extern void modex_print_message(int x, int y, char *str);
+extern void automap_build_edge_list(void);
+extern void adjust_segment_limit(int SegmentLimit);
+extern void draw_all_edges(void);
 
 #endif

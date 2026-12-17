@@ -345,7 +345,7 @@ void gr_ibitblt_do_asm(char *start_si, char *start_di, ubyte * code);
 void gr_ibitblt(grs_bitmap * source_bmp, grs_bitmap * dest_bmp, ubyte * mask )
 {
 	if (mask != NULL )
-		gr_ibitblt_do_asm( source_bmp->bm_data, dest_bmp->bm_data, mask );
+		gr_ibitblt_do_asm( (char *)source_bmp->bm_data, (char *)dest_bmp->bm_data, mask );
 }
 
 

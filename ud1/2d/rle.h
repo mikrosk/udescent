@@ -54,7 +54,8 @@ void gr_rle_expand_scanline_masked( ubyte *dest, ubyte *src, int x1, int x2  );
 void gr_rle_expand_scanline( ubyte *dest, ubyte *src, int x1, int x2  );
 
 grs_bitmap * rle_expand_texture( grs_bitmap * bmp );
+void rle_expand_texture_sub( grs_bitmap * bmp, grs_bitmap * rle_temp_bitmap_1 );
 
-rle_cache_flush();
+void rle_cache_flush(void);
 
 #endif

@@ -105,6 +105,12 @@ void com_endlevel(int *secret);
 void com_abort(void);
 void com_send_data(char *buf, int len, int repeat);
 int com_level_sync(void);
+void com_send_choice(int choice);
+void com_send_ptr(char *ptr, int len);
+void com_process_sync(char *buf, int len);
+void serial_sync_abort(int val);
+void serial_link_start(void);
+void add_phone_number(char *src, char *num);
 
 
 extern int com_port_num;

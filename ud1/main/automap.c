@@ -214,6 +214,7 @@ static char rcsid[] = "$Id: automap.c 2.2 1995/03/21 14:41:26 john Exp $";
 #include "text.h"
 #include "gauges.h"
 #include "powerup.h"
+#include "automap.h"
 #include "network.h" 
 
 #define EF_USED			1		// This edge is used
@@ -449,7 +450,7 @@ grs_canvas *print_to_canvas(char *s,grs_font *font, int fc, int bc)
 }
 
 //print to buffer, double heights, and blit bitmap to screen
-modex_printf(int x,int y,char *s,int fontnum)
+void modex_printf(int x,int y,char *s,int fontnum)
 {
 	grs_canvas *temp_canv;
 
@@ -460,7 +461,7 @@ modex_printf(int x,int y,char *s,int fontnum)
 	gr_free_canvas(temp_canv);
 }
 
-create_name_canv()
+void create_name_canv()
 {
 	char	name_level[128];
 
@@ -745,7 +746,7 @@ void adjust_segment_limit(int SegmentLimit)
 	
 }
 
-void draw_all_edges()	
+void draw_all_edges(void)
 {
 	g3s_codes cc;
 	int i,j,nbright;
@@ -1117,7 +1118,7 @@ void add_unknown_segment_edges(segment *seg)
 
 }
 
-void automap_build_edge_list()
+void automap_build_edge_list(void)
 {	
 	int	i,e1,e2,s;
 	Edge_info * e;

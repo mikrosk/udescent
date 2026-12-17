@@ -1756,7 +1756,7 @@ void check_joystick_calibration()	{
 void show_order_form()
 {
 	int pcx_error;
-	char title_pal[768];
+	ubyte title_pal[768];
 	char	exit_screen[16];
 
 	gr_set_current_canvas( NULL );

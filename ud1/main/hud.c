@@ -276,7 +276,9 @@ void HUD_init_message(char * format, ... )
 	char *last_message=NULL;
 
 	if ( (hud_last < 0) || (hud_last >= HUD_MAX_NUM))
+	{
 		Int3(); // Get Rob!!
+	}
 
 		va_start(args, format );
 		message = &HUD_messages[hud_last][0];

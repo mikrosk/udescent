@@ -150,7 +150,7 @@ int istok(char *buf,char *tok)
 }
 
 //adds a terminating 0 after a string at the first white space
-add_term(char *s)
+void add_term(char *s)
 {
 	while (*s && !isspace(*s)) s++;
 
@@ -189,7 +189,7 @@ char *get_parm_value(char *parm,FILE *f)
 		return NULL;
 }
 
-ml_sort_func(mle *e0,mle *e1)
+int ml_sort_func(mle *e0,mle *e1)
 {
 	return strcmp(e0->mission_name,e1->mission_name);
 
@@ -335,7 +335,7 @@ int build_mission_list(int anarchy_mode)
 #endif
 
 	if (count>1)
-		qsort(&Mission_list[1],count-1,sizeof(*Mission_list),ml_sort_func);
+		qsort(&Mission_list[1],count-1,sizeof(*Mission_list),(int (*)(const void *, const void *))ml_sort_func);
 
 	load_mission(0);			//set built-in mission as default
 
