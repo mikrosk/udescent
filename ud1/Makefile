@@ -41,7 +41,7 @@ CFLAGS := -std=gnu89 -funsigned-char -fno-strict-aliasing -fwrapv \
           -Wno-comment -Wno-unused-variable $(OPT) $(SANFLAGS) $(DEFS) \
           $(addprefix -I,$(INCDIRS)) -include arch/dos/watcom.h
 LDFLAGS := $(SANFLAGS)
-LIBS     = $(shell $(SDL_CONFIG) --libs) -lm
+LIBS     = $(shell $(SDL_CONFIG) --libs) -lSDL_mixer -lm
 SDL_CFLAGS = $(shell $(SDL_CONFIG) --cflags)
 
 GAME_SRCS := \
