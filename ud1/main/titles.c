@@ -179,8 +179,6 @@ static char rcsid[] = "$Id: titles.c 2.10 1995/06/15 12:14:16 john Exp $";
 #include "pcx.h"
 #include "mem.h"
 #include "joy.h"
-#include "arcade.h"
-#include "coindev.h"
 #include "mono.h"
 #include "gamefont.h"
 #include "cfile.h"
@@ -264,19 +262,6 @@ int show_title_screen( char * filename, int allow_keys )
 	while (1)	{
 		if ( local_key_inkey() && allow_keys ) break;
 		if ( timer_get_fixed_seconds() > timer ) break;
-
-		#ifdef ARCADE
-		{
-			int coins;
-			coins = coindev_count(0);
-			if (coins>0)	{
-				Arcade_timer = F1_0 * ARCADE_FIRST_SECONDS;		// Two minutes to play...
-				if (coins>1)
-					Arcade_timer += F1_0 * ARCADE_CONTINUE_SECONDS*(coins-1);		// Two minutes to play...
-				break;
-			}
-		}
-		#endif
 	}			
 	if (gr_palette_fade_out( New_pal, 32, allow_keys ))
 		return 1;

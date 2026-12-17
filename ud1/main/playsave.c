@@ -327,7 +327,7 @@ RetrySelection:
 	if ( control_choice < 0 )
 		return 0;
 
-	for (i=0;i<CONTROL_MAX_TYPES; i++ )
+	for (i=0;i<CONTROL_SAVED_TYPES; i++ )
 		for (j=0;j<MAX_CONTROLS; j++ )
 			kconfig_settings[i][j] = default_kconfig_settings[i][j];
 	kc_set_controls();
@@ -461,12 +461,15 @@ int read_player_file()
 
 	//read kconfig data
 	{
-		if (fread( kconfig_settings, MAX_CONTROLS*CONTROL_MAX_TYPES, 1, file )!=1)
+		if (fread( kconfig_settings, MAX_CONTROLS*CONTROL_SAVED_TYPES, 1, file )!=1)
 			errno_ret=errno;
 		else if (fread(&Config_control_type, sizeof(ubyte), 1, file )!=1)
 			errno_ret=errno;
 		else if (fread(&Config_joystick_sensitivity, sizeof(ubyte), 1, file )!=1)
 			errno_ret=errno;
+
+		if (Config_control_type >= CONTROL_MAX_TYPES)		// a pilot who used the Cyberman
+			Config_control_type = CONTROL_MOUSE;
 
 		if (errno_ret==EZERO)	{
 			kc_set_controls();
@@ -625,7 +628,7 @@ int write_player_file()
 
 	//write kconfig info
 	{
-		if (fwrite( kconfig_settings, MAX_CONTROLS*CONTROL_MAX_TYPES, 1, file )!=1)
+		if (fwrite( kconfig_settings, MAX_CONTROLS*CONTROL_SAVED_TYPES, 1, file )!=1)
 			errno_ret=errno;
 		else if (fwrite( &Config_control_type, sizeof(ubyte), 1, file )!=1)
 			errno_ret=errno;

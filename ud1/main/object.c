@@ -362,7 +362,6 @@ static char rcsid[] = "$Id: object.c 2.3 1995/06/15 12:30:51 john Exp $";
 #include "network.h"
 #include "newmenu.h"
 #include "gauges.h"
-#include "arcade.h"
 #include "multi.h"
 #include "menu.h"
 #include "args.h"
@@ -1705,17 +1704,15 @@ void dead_player_frame(void)
 			}
 
 				Player_exploded = 1;
-				if (!Arcade_mode) {
-					drop_player_eggs(ConsoleObject);
-					Player_eggs_dropped = 1;
-					#ifdef NETWORK
-					if (Game_mode & GM_MULTI)
-					{
-						multi_send_position(Players[Player_num].objnum);
-						multi_send_player_explode(MULTI_PLAYER_EXPLODE);
-					}
-					#endif
+				drop_player_eggs(ConsoleObject);
+				Player_eggs_dropped = 1;
+				#ifdef NETWORK
+				if (Game_mode & GM_MULTI)
+				{
+					multi_send_position(Players[Player_num].objnum);
+					multi_send_player_explode(MULTI_PLAYER_EXPLODE);
 				}
+				#endif
 
 				explode_badass_player(ConsoleObject);
 
@@ -1736,26 +1733,20 @@ void dead_player_frame(void)
 		}
 
 
-		if (!Arcade_mode) {
-			if (Death_sequence_aborted) { //time_dead > DEATH_SEQUENCE_LENGTH) {
-				if (!Player_eggs_dropped) {
-					drop_player_eggs(ConsoleObject);
-					Player_eggs_dropped = 1;
-					#ifdef NETWORK
-					if (Game_mode & GM_MULTI)
-					{
-						multi_send_position(Players[Player_num].objnum);
-						multi_send_player_explode(MULTI_PLAYER_EXPLODE);
-					}
-					#endif
+		if (Death_sequence_aborted) { //time_dead > DEATH_SEQUENCE_LENGTH) {
+			if (!Player_eggs_dropped) {
+				drop_player_eggs(ConsoleObject);
+				Player_eggs_dropped = 1;
+				#ifdef NETWORK
+				if (Game_mode & GM_MULTI)
+				{
+					multi_send_position(Players[Player_num].objnum);
+					multi_send_player_explode(MULTI_PLAYER_EXPLODE);
 				}
+				#endif
+			}
 
-				DoPlayerDead();		//kill_player();
-			}
-		} else {
-			if (Death_sequence_aborted || (time_dead > DEATH_SEQUENCE_LENGTH)) {
-				DoPlayerDead();		//kill_player();
-			}
+			DoPlayerDead();		//kill_player();
 		}
 	}
 }

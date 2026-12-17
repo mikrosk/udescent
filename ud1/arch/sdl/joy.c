@@ -26,7 +26,6 @@ typedef struct Button_info {
 
 typedef struct Joy_info {
 	ubyte			present_mask;
-	ubyte			slow_read;
 	int			max_timer;
 	Button_info	buttons[MAX_BUTTONS];
 	int			axis_min[4];
@@ -198,12 +197,6 @@ ubyte joy_read_raw_buttons()	{
 	return joy_sdl_buttons();
 }
 
-void joy_set_slow_reading(int flag)
-{
-	joystick.slow_read |= flag;
-	joy_set_cen();
-}
-
 ubyte joystick_read_raw_axis( ubyte mask, int * axis )
 {
 	ubyte read_masks;
@@ -244,7 +237,6 @@ int joy_init()
 	if ( !joy_installed )	{
 		joy_present = 0;
 		joy_installed = 1;
-		joystick.slow_read = 0;
 
 		sdl_init_subsystem(0);
 		if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) == 0 && SDL_NumJoysticks() > 0) {

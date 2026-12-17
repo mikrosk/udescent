@@ -147,7 +147,6 @@ static char rcsid[] = "$Id: hud.c 2.2 1995/03/30 16:36:40 mike Exp $";
 #include "gamefont.h"
 
 #include "wall.h"
-#include "arcade.h"
 #include "screens.h"
 #include "text.h"
 
@@ -321,7 +320,7 @@ void HUD_init_message(char * format, ... )
 
 void player_dead_message(void)
 {
-	if (!Arcade_mode && Player_exploded) { //(ConsoleObject->flags & OF_EXPLODING)) {
+	if (Player_exploded) { //(ConsoleObject->flags & OF_EXPLODING)) {
 		gr_set_curfont( Gamefonts[GFONT_SMALL] );    
 		if (HUD_color == -1)
 			HUD_color = BM_XRGB(0,28,0);

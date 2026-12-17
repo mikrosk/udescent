@@ -691,8 +691,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "modem.h"
 #include "gamefont.h"
 #include "kconfig.h"
-#include "arcade.h"
-#include "coindev.h"
 #include "mouse.h"
 #include "joy.h"
 #include "dpmi.h"
@@ -726,8 +724,6 @@ int WVIDEO_running=0;		//debugger can set to 1 if running
 #ifdef EDITOR
 int Inferno_is_800x600_available = 0;
 #endif
-
-//--unused-- int Cyberman_installed=0;			// SWIFT device present
 
 void install_int3_handler(void);
 
@@ -1139,7 +1135,6 @@ int main(int argc,char **argv)
 		printf( "%s\n", TXT_COMMAND_LINE_10);
 		printf( "%s\n", TXT_COMMAND_LINE_11);
 		printf( "%s\n", TXT_COMMAND_LINE_12);
-		printf( "%s\n", TXT_COMMAND_LINE_13);
 		printf( "%s\n", TXT_COMMAND_LINE_14);
 		printf( "%s\n", TXT_COMMAND_LINE_15);
 		printf( "%s\n", TXT_COMMAND_LINE_16);
@@ -1148,7 +1143,6 @@ int main(int argc,char **argv)
       printf( "  -DynamicSockets %s\n", TXT_SOCKET);
       printf( "  -NoFileCheck    %s\n", TXT_NOFILECHECK);
 		printf( "  -NoDoubleBuffer %s\n", "Use only one page of video memory" );
-		printf( "  -JoyNice        %s\n", "Joystick poller allows interrupts to occur" );
 		set_exit_message("");
 		return(0);
 	}
@@ -1224,32 +1218,13 @@ int main(int argc,char **argv)
 	key_init();
 	if (!FindArg( "-nomouse" ))	{
 		if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_4);
-		if (FindArg( "-nocyberman" ))
-			mouse_init(0);
-		else
-			mouse_init(1);
+		mouse_init();
 	} else {
 	 	if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_5);
 	}
 	if (!FindArg( "-nojoystick" ))	{
 		if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_6);
 		joy_init();
-		if ( FindArg( "-joyslow" ))	{
-			if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_7);
-			joy_set_slow_reading(JOY_SLOW_READINGS);
-		}
-		if ( FindArg( "-joypolled" ))	{
-			if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_8);
-			joy_set_slow_reading(JOY_POLLED_READINGS);
-		}
-		if ( FindArg( "-joybios" ))	{
-			if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_9);
-			joy_set_slow_reading(JOY_BIOS_READINGS);
-		}
-		if ( FindArg( "-joynice" ))	{
-			if (Inferno_verbose) printf( "\n%s", "Using nice joystick poller..." );
-			joy_set_slow_reading(JOY_FRIENDLY_READINGS);
-		}
 	} else {
 		if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_10);
 	}
@@ -1366,14 +1341,6 @@ int main(int argc,char **argv)
 		game_init_render_buffers(screen_mode, screen_width, screen_height, use_double_buffer, screen_compatible );
 	}
 
-#ifdef ARCADE
-	i = FindArg( "-arcade" );
-	if (i > 0 )	{
-		arcade_init();
-		coindev_init(0);
-	}
-#endif
-
 #ifdef NETWORK
 //	i = FindArg( "-rinvul" );
 //	if (i > 0) {
@@ -1384,11 +1351,6 @@ int main(int argc,char **argv)
 //	}
 	control_invul_time = 0;
 #endif
-
-	i = FindArg( "-xcontrol" );
-	if ( i > 0 )	{
-		kconfig_init_external_controls( strtol(Args[i+1], NULL, 0), strtol(Args[i+2], NULL, 0) );
-	}
 
 	if (Inferno_verbose) printf( "\n%s\n\n", TXT_INITIALIZING_GRAPHICS);
 	if ((t=gr_init( SM_ORIGINAL ))!=0)

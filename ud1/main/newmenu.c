@@ -1213,7 +1213,6 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 		 		if (joy_get_button_down_cnt(i)>0) done=1;
 			break;
 		case	CONTROL_MOUSE:
-		case	CONTROL_CYBERMAN:
 			for (i=0; i<3; i++ )	
 				if (mouse_button_down_count(i)>0) done=1;
 			break;

@@ -19,7 +19,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 //#define EDITOR			//Editor is OUT 
 //#define RELEASE			//This IS a release version 
-//#define ARCADE			//Arcade (ATW) code is OUT 
 //#define DEMO_ONLY		//Game is playable 
 //#define NDEBUG  1			//NDEBUG is ON 
 #define NMONO  			//NMONO is ON 

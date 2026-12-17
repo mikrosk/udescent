@@ -494,7 +494,7 @@ void joydefs_calibrate()
 }
 
 
-//char *control_text[CONTROL_MAX_TYPES] = { "Keyboard only", "Joystick", "Flightstick Pro", "Thrustmaster FCS", "Gravis Gamepad", "Mouse", "Cyberman" };
+//char *control_text[CONTROL_MAX_TYPES] = { "Keyboard only", "Joystick", "Flightstick Pro", "Thrustmaster FCS", "Gravis Gamepad", "Mouse" };
 
 void joydef_menuset_1(int nitems, newmenu_item * items, int *last_key, int citem )
 {
@@ -520,7 +520,6 @@ void joydef_menuset_1(int nitems, newmenu_item * items, int *last_key, int citem
 			case	CONTROL_THRUSTMASTER_FCS:
 			case	CONTROL_GRAVIS_GAMEPAD:
 	//		case	CONTROL_MOUSE:
-	//		case	CONTROL_CYBERMAN:
 				joydefs_calibrate_flag = 1;
 		}
 		kc_set_controls();
@@ -528,43 +527,29 @@ void joydef_menuset_1(int nitems, newmenu_item * items, int *last_key, int citem
 
 }
 
-extern ubyte kc_use_external_control;
-extern ubyte kc_enable_external_control;
-extern ubyte *kc_external_name;
-
 void joydefs_config()
 {
-	char xtext[128];
 	int i, old_masks, masks;
-	newmenu_item m[13];
-	int i1=9;
-	int nitems;
+	newmenu_item m[9];
+	int i1=8;
 
 	do {
-		nitems = 10;
 		m[0].type = NM_TYPE_RADIO; m[0].text = CONTROL_TEXT(0); m[0].value = 0; m[0].group = 0;
 		m[1].type = NM_TYPE_RADIO; m[1].text = CONTROL_TEXT(1); m[1].value = 0; m[1].group = 0;
 		m[2].type = NM_TYPE_RADIO; m[2].text = CONTROL_TEXT(2); m[2].value = 0; m[2].group = 0;
 		m[3].type = NM_TYPE_RADIO; m[3].text = CONTROL_TEXT(3); m[3].value = 0; m[3].group = 0;
 		m[4].type = NM_TYPE_RADIO; m[4].text = CONTROL_TEXT(4); m[4].value = 0; m[4].group = 0;
 		m[5].type = NM_TYPE_RADIO; m[5].text = CONTROL_TEXT(5); m[5].value = 0; m[5].group = 0;
-		m[6].type = NM_TYPE_RADIO; m[6].text = CONTROL_TEXT(6); m[6].value = 0; m[6].group = 0;
-		m[7].type = NM_TYPE_MENU; m[7].text=TXT_CUST_ABOVE;
-		m[8].type = NM_TYPE_TEXT; m[8].text="";
-		m[9].type = NM_TYPE_MENU; m[9].text=TXT_CUST_KEYBOARD;
+		m[6].type = NM_TYPE_MENU; m[6].text=TXT_CUST_ABOVE;
+		m[7].type = NM_TYPE_TEXT; m[7].text="";
+		m[8].type = NM_TYPE_MENU; m[8].text=TXT_CUST_KEYBOARD;
 	
-		if ( kc_use_external_control )	{
-			sprintf( xtext, "Enable %s", kc_external_name );
-			m[10].type = NM_TYPE_CHECK; m[10].text = xtext; m[10].value = kc_enable_external_control;
-			nitems = nitems + 1;
-		}
-		
 		m[Config_control_type].value = 1;
 	 
-		i1 = newmenu_do1( NULL, TXT_CONTROLS, nitems, m, joydef_menuset_1, i1 );
+		i1 = newmenu_do1( NULL, TXT_CONTROLS, 9, m, joydef_menuset_1, i1 );
 
 		switch(i1)	{
-		case 7: {
+		case 6: {
 				old_masks = 0;
 				for (i=0; i<4; i++ )		{
 					if (kconfig_is_axes_used(i))
@@ -598,14 +583,10 @@ void joydefs_config()
 				}
 			}
 			break;
-		case 9: 
+		case 8: 
 			kconfig(0, TXT_KEYBOARD); 
 			break;
 		} 
-
-		if ( kc_use_external_control )	{
-			kc_enable_external_control = m[10].value;
-		}
 
 	} while(i1>-1);
 
