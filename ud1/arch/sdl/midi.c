@@ -16,7 +16,6 @@
 #pragma pack(pop)
 
 int digi_midi_type					= 0;			// Midi driver type
-int digi_midi_port					= 0;			// Midi driver port
 int midi_volume						= 128/2;		// Max volume
 char digi_last_midi_song[16] = "";
 char digi_last_melodic_bank[16] = "";

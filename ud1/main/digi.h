@@ -141,11 +141,7 @@ typedef struct digi_sound 	{
 } digi_sound;
 
 extern int digi_driver_board;
-extern int digi_driver_port;
-extern int digi_driver_irq;
-extern int digi_driver_dma;
 extern int digi_midi_type;
-extern int digi_midi_port;
 
 extern int digi_get_settings();
 extern int digi_init();
