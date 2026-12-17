@@ -543,18 +543,8 @@ void set_highest_level(int levelnum)
 int get_highest_level(void)
 {
 	int i;
-	int highest_saturn_level = 0;
 	read_player_file();
-#ifndef DEST_SAT
-	if (strlen(Mission_list[Current_mission_num].filename)==0 )	{
-		for (i=0;i<n_highest_levels;i++)
-			if (!stricmp(highest_levels[i].shortname, "DESTSAT")) 	//	Destination Saturn.
-		 		highest_saturn_level = highest_levels[i].level_num; 
-	}
-#endif
    i = highest_levels[find_hli_entry()].level_num;
-	if ( highest_saturn_level > i )
-   	i = highest_saturn_level;
 	return i;
 }
 

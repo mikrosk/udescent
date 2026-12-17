@@ -733,7 +733,6 @@ extern char *Text_string[];
 #define TXT_PRESS_ANY_KEY2		Text_string[552]
 #define TXT_DEMO_SAVE_NOSPACE	Text_string[553]
 #define TXT_CNTRLCEN_INVUL		Text_string[554]
-#define TXT_NO_DESTSAT_LVL		Text_string[555]
 #define TXT_REACTOR_LIFE		Text_string[556]
 #define TXT_MINUTES_ABBREV		Text_string[557]
 #define TXT_CURRENT_IPX_SOCKET Text_string[558]

@@ -1733,15 +1733,11 @@ newmenu:
 	opt = 0;
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = level_text; opt++;
 	m[opt].type = NM_TYPE_INPUT; m[opt].text_len = 4; m[opt].text = level; opt++;
-#ifdef ROCKWELL_CODE
-	mode_opt = 0;
-#else
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = TXT_MODE;
 	mode_opt = opt; 
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = TXT_ANARCHY; m[opt].value=!(Game_mode & GM_MULTI_ROBOTS); m[opt].group = 0; opt++;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = TXT_ANARCHY_W_ROBOTS; m[opt].value=(!(Game_mode & GM_MULTI_COOP) && (Game_mode & GM_MULTI_ROBOTS)); m[opt].group = 0; opt++;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = TXT_COOPERATIVE; m[opt].value=(Game_mode & GM_MULTI_COOP);m[opt].group = 0; opt++;
-#endif
 	diff_opt = opt;
 	m[opt].type = NM_TYPE_SLIDER; m[opt].text = TXT_DIFFICULTY; m[opt].value = Player_default_difficulty; m[opt].min_value = 0; m[opt].max_value = (NDL-1); opt++;
 
@@ -1762,9 +1758,6 @@ newmenu:
 	choice = newmenu_do1(NULL, TXT_SERIAL_GAME_SETUP, opt, m, modem_game_param_poll, 1);
 	if (choice > -1) 
 	{
-#ifdef ROCKWELL_CODE
-		Game_mode |= (GM_MULTI_COOP | GM_MULTI_ROBOTS);
-#else
 		if (m[mode_opt].value)
 			Game_mode &= ~(GM_MULTI_COOP | GM_MULTI_ROBOTS);
 #ifdef SHAREWARE
@@ -1785,7 +1778,6 @@ newmenu:
 		else
 			Game_mode |= (GM_MULTI_COOP | GM_MULTI_ROBOTS);
 #endif
-#endif 	// ifdef ROCKWELL_CODE
 
 //		if (m[options_opt].value)
 //			Netgame.game_flags |= NETGAME_FLAG_SHOW_ID;

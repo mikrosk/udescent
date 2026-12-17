@@ -206,11 +206,9 @@ int build_mission_list(int anarchy_mode)
 
 	//fill in built-in level
 
-#ifndef DEST_SAT
 		strcpy(Mission_list[0].filename,"");		//no filename for builtin
 		strcpy(Mission_list[0].mission_name,"Descent: First Strike");
 		count = 1;
-#endif
 
 
 	//now search for levels on disk
@@ -361,18 +359,9 @@ int load_mission(int mission_num)
 
 	mprintf(( 0, "Loading mission %d\n", mission_num ));
 
-#ifndef DEST_SAT
 	if (mission_num == 0) {		//built-in mission
 		int i;
 
-#ifdef ROCKWELL_CODE
-		Last_level = 7;
-		Last_secret_level = 0;
-
-		//build level names
-		for (i=0;i<Last_level;i++)
-			sprintf(Level_names[i], "LEVEL%02d.RDL", i+1);
-#else
 		Last_level = BIM_LAST_LEVEL;
 		Last_secret_level = BIM_LAST_SECRET_LEVEL;
 
@@ -385,12 +374,10 @@ int load_mission(int mission_num)
 		Secret_level_table[0] = 10;
 		Secret_level_table[1] = 21;
 		Secret_level_table[2] = 24;
-#endif
 		strcpy(Briefing_text_filename,BIM_BRIEFING_FILE);
 		strcpy(Ending_text_filename,BIM_ENDING_FILE);
 		cfile_use_alternate_hogfile(NULL);		//disable alternate
 	} else 
-#endif
 	{		 //NOTE LINK TO ABOVE IF!!!!!
 			//read mission from file 
 		FILE *mfile;
@@ -425,13 +412,6 @@ int load_mission(int mission_num)
 		Briefing_text_filename[0] = 0;
 		Ending_text_filename[0] = 0;
 	
-#ifdef DEST_SAT
-		if (!stricmp(Mission_list[mission_num].filename, "DESTSAT")) {		//	Destination Saturn.
-			strcpy(Briefing_text_filename,"briefsat.tex");
-			strcpy(Ending_text_filename,"endsat.tex");
-		}
-#endif
-
 		while (mfgets(buf,80,mfile)) {
 
 			if (istok(buf,"name"))

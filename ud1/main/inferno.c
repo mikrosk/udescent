@@ -867,11 +867,7 @@ int main(int argc,char **argv)
 #ifdef REQUIRE_CD
 	else {		// NOTE ABOVE LINK!!!!!!!!!!!!!!!!!!
 		printf( "\n\n" );
-#ifdef DEST_SAT
-		printf("Couldn't find the 'Descent: Destination Saturn' CD-ROM.\n" );
-#else
 		printf("Couldn't find the Descent CD-ROM.\n" );
-#endif
 		printf("Please make sure that it is in your CD-ROM drive and\n" );
 		printf("that your CD-ROM drivers are loaded correctly.\n" );
 		exit(1);
@@ -915,19 +911,6 @@ int main(int argc,char **argv)
 	}
 
 	printf("\n%s\n", TXT_HELP);	
-
-	#ifdef PASSWORD
-	if ((t = FindArg("-pswd")) != 0) {
-		int	n;
-		byte	*pp = Side_to_verts;
-		int ch;
-		for (n=0; n<6; n++)
-			for (ch=0; ch<strlen(Args[t+1]); ch++)
-				*pp++ ^= Args[t+1][ch];
-	}
-	else 
-		Error("Invalid processor");		//missing password
-	#endif
 
 	if ( FindArg( "-autodemo" ))
 		Auto_demo = 1;
@@ -1212,13 +1195,11 @@ int main(int argc,char **argv)
 
 	WriteConfigFile();
 
-#ifndef ROCKWELL_CODE
 	#ifndef RELEASE
 	if (!FindArg( "-notitles" ))
 	#endif
 		//NOTE LINK TO ABOVE!!
 		show_order_form();
-#endif
 
 	#ifndef NDEBUG
 	if ( FindArg( "-showmeminfo" ) )
@@ -1273,11 +1254,7 @@ void show_order_form()
 #ifdef SHAREWARE
 	strcpy(exit_screen, "order01.pcx");
 #else
-	#ifdef DEST_SAT
-		strcpy(exit_screen, "order01.pcx");
-	#else
 		strcpy(exit_screen, "warning.pcx");
-	#endif
 #endif
 	if ((pcx_error=pcx_read_bitmap( exit_screen, &grd_curcanv->cv_bitmap, grd_curcanv->cv_bitmap.bm_type, title_pal ))==PCX_ERROR_NONE) {
 		gr_palette_fade_in( title_pal, 32, 0 );
@@ -1359,11 +1336,7 @@ int find_descent_cd()
 		if (cur_drive == device->dev_letr) {
 			if (!chdir("\\descent")) {
 				FILE * fp;
-#ifdef DEST_SAT
-				fp = fopen( "saturn.hog", "rb" );	
-#else
 				fp = fopen( "descent.hog", "rb" );	
-#endif
 				if ( fp )	{
 					int write_failed = 1;
 					fclose(fp);

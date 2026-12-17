@@ -1667,7 +1667,6 @@ void network_game_param_poll( int nitems, newmenu_item * menus, int * key, int c
 #ifdef SHAREWARE
 	return;
 #else
-#ifndef ROCKWELL_CODE
  	if (menus[opt_mode+2].value && !menus[opt_mode+6].value) { 
 		menus[opt_mode+6].value = 1;
 		menus[opt_mode+6].redraw = 1;
@@ -1678,7 +1677,6 @@ void network_game_param_poll( int nitems, newmenu_item * menus, int * key, int c
 			menus[opt_mode+7].redraw = 1;
 		}
 	}
-#endif
 	if ( last_cinvul != menus[opt_cinvul].value )	{
 		sprintf( menus[opt_cinvul].text, "%s: %d %s", TXT_REACTOR_LIFE, menus[opt_cinvul].value*5, TXT_MINUTES_ABBREV );
 		last_cinvul = menus[opt_cinvul].value;
@@ -1733,16 +1731,12 @@ int network_get_game_params( char * game_name, int *mode, int *game_flags, int *
 
 	m[opt].type = NM_TYPE_INPUT; m[opt].text = slevel; m[opt].text_len=4; opt++;
 
-#ifdef ROCKWELL_CODE	
-	opt_mode = 0;
-#else
 	opt_mode = opt;
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = TXT_MODE; opt++;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = TXT_ANARCHY; m[opt].value=1; m[opt].group=0; opt++;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = TXT_TEAM_ANARCHY; m[opt].value=0; m[opt].group=0; opt++;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = TXT_ANARCHY_W_ROBOTS; m[opt].value=0; m[opt].group=0; opt++;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = TXT_COOPERATIVE; m[opt].value=0; m[opt].group=0; opt++;
-#endif
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = TXT_OPTIONS; opt++;
 
 	opt_closed = opt;
@@ -1794,9 +1788,6 @@ menu:
 			sprintf(slevel, "1");
 			goto menu;
 		}
-#ifdef ROCKWELL_CODE	
-		*mode = NETGAME_COOPERATIVE;
-#else
 		if ( m[opt_mode+1].value )
 	 		*mode = NETGAME_ANARCHY;
 		else if (m[opt_mode+2].value) {
@@ -1812,7 +1803,6 @@ menu:
 		else if ( m[opt_mode+4].value ) 
 			*mode = NETGAME_COOPERATIVE;
 		else Int3(); // Invalid mode -- see Rob
-#endif	// ifdef ROCKWELL
 
 		if (m[opt_closed].value)
 			*game_flags |= NETGAME_FLAG_CLOSED;

@@ -811,8 +811,6 @@ int state_restore_all(int in_game)
 
 int state_restore_all_sub(char *filename, int multi)
 {
-	int ObjectStartLocation;
-	int BogusSaturnShit = 0;
 	int version,i, j, segnum;
 	object * obj;
 	FILE *fp;
@@ -924,8 +922,6 @@ int state_restore_all_sub(char *filename, int multi)
 	if ( !between_levels )	{
 		Do_appearance_effect = 0;			// Don't do this for middle o' game stuff.
 
-		ObjectStartLocation = ftell( fp );
-RetryObjectLoading:
 		//Clear out all the objects from the lvl file
 		for (segnum=0; segnum <= Highest_segment_index; segnum++)
 			Segments[segnum].objects = -1;
@@ -934,17 +930,7 @@ RetryObjectLoading:
 		//Read objects, and pop 'em into their respective segments.
 		fread( &i, sizeof(int), 1, fp );
 		Highest_object_index = i-1;
-		if ( !BogusSaturnShit )	
-			fread( Objects, sizeof(object)*i, 1, fp );
-		else {
-			ubyte tmp_object[sizeof(object)];
-			for (i=0; i<=Highest_object_index; i++ )	{
-				fread( tmp_object, sizeof(object)-3, 1, fp );
-				// Insert 3 bytes after the read in obj->rtype.pobj_info.alt_textures field.
-				memcpy( &Objects[i], tmp_object, sizeof(object)-3 );
-				Objects[i].rtype.pobj_info.alt_textures = -1;
-			}
-		}
+		fread( Objects, sizeof(object)*i, 1, fp );
 	
 		Object_next_signature = 0;
 		for (i=0; i<=Highest_object_index; i++ )	{
@@ -953,15 +939,6 @@ RetryObjectLoading:
 			segnum = obj->segnum;
 			obj->next = obj->prev = obj->segnum = -1;
 			if ( obj->type != OBJ_NONE )	{
-				// Check for a bogus Saturn version!!!!
-				if (!BogusSaturnShit )	{
-					if ( (segnum<0) || (segnum>Highest_segment_index) ) {
-						BogusSaturnShit = 1;
-						mprintf(( 1, "READING BOGUS SATURN VERSION OBJECTS!!! (Object:%d)\n", i ));
-						fseek( fp, ObjectStartLocation, SEEK_SET );
-						goto RetryObjectLoading;
-					}
-				}
 				obj_link(i,segnum);
 				if ( obj->signature > Object_next_signature )
 					Object_next_signature = obj->signature;
@@ -973,28 +950,8 @@ RetryObjectLoading:
 		//Restore wall info
 		fread( &i, sizeof(int), 1, fp );
 		Num_walls = i;
-		// Check for a bogus Saturn version!!!!
-		if (!BogusSaturnShit )	{
-			if ( (Num_walls<0) || (Num_walls>MAX_WALLS) ) {
-				BogusSaturnShit = 1;
-				mprintf(( 1, "READING BOGUS SATURN VERSION OBJECTS!!! (Num_walls)\n" ));
-				fseek( fp, ObjectStartLocation, SEEK_SET );
-				goto RetryObjectLoading;
-			}
-		}
 
 		fread( Walls, sizeof(wall)*Num_walls, 1, fp );
-		// Check for a bogus Saturn version!!!!
-		if (!BogusSaturnShit )	{
-			for (i=0; i<Num_walls; i++ )	{
-				if ( (Walls[i].segnum<0) || (Walls[i].segnum>Highest_segment_index) || (Walls[i].sidenum<-1) || (Walls[i].sidenum>5) ) {
-					BogusSaturnShit = 1;
-					mprintf(( 1, "READING BOGUS SATURN VERSION OBJECTS!!! (Wall %d)\n", i ));
-					fseek( fp, ObjectStartLocation, SEEK_SET );
-					goto RetryObjectLoading;
-				}
-			}
-		}
 	
 		//Restore door info
 		fread( &i, sizeof(int), 1, fp );
