@@ -37,9 +37,6 @@ static int	Digi_initialized 		= 0;
 static int	digi_atexit_called	= 0;			// Set to 1 if atexit(digi_close) was called
 
 int digi_driver_board				= 0;
-int digi_driver_port					= 0;
-int digi_driver_irq					= 0;
-int digi_driver_dma					= 0;
 static int digi_max_channels		= 8;
 static int digi_driver_rate		= 11025;			// rate of the sounds
 int digi_timer_rate					= 9943;			// rate for the timer to go off to handle the driver system (120 Hz)
@@ -334,7 +331,7 @@ int digi_init_digi()
 
 int digi_init()
 {
-	// Both devices are SDL; descent.cfg names DOS sound cards
+	// Both devices are SDL
 	digi_driver_board = 1;
 	digi_midi_type = 1;
 

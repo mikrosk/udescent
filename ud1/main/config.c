@@ -103,14 +103,8 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 static char rcsid[] = "$Id: config.c 2.2 1995/03/27 09:42:59 john Exp $";
 #pragma on (unreferenced)
 
-static char *digi_dev_str = "DigiDeviceID";
-static char *digi_port_str = "DigiPort";
-static char *digi_irq_str = "DigiIrq";
-static char *digi_dma_str = "DigiDma";
 static char *digi_volume_str = "DigiVolume";
 static char *midi_volume_str = "MidiVolume";
-static char *midi_dev_str = "MidiDeviceID";
-static char *midi_port_str = "MidiPort";
 static char *detail_level_str = "DetailLevel";
 static char *gamma_level_str = "GammaLevel";
 static char *stereo_rev_str = "StereoReverse";
@@ -123,9 +117,6 @@ static char *last_mission_str = "LastMission";
 
 char config_last_player[CALLSIGN_LEN+1] = "";
 char config_last_mission[MISSION_NAME_LEN+1] = "";
-
-int Config_digi_type = 0;
-int Config_midi_type = 0;
 
 extern byte	Object_complexity, Object_detail, Wall_detail, Wall_render_depth, Debris_amount, SoundChannels;
 
@@ -149,14 +140,6 @@ int ReadConfigFile()
 	joy_axis_center[0] = joy_axis_center[1] = joy_axis_center[2] = joy_axis_center[3] = 0;
 	joy_set_cal_vals(joy_axis_min, joy_axis_center, joy_axis_max);
 
-	digi_driver_board = 0;
-	digi_driver_port = 0;
-	digi_driver_irq = 0;
-	digi_driver_dma = 0;
-
-	digi_midi_type = 0;
-	digi_midi_port = 0;
-
 	Config_digi_volume = 4;
 	Config_midi_volume = 4;
 	Config_control_type = 0;
@@ -175,20 +158,8 @@ int ReadConfigFile()
 		if (*ptr != '\0') {
 			token = strtok(ptr, "=");
 			value = strtok(NULL, "=");
-			if (!strcmp(token, digi_dev_str))
-				digi_driver_board = strtol(value, NULL, 16);
-			else if (!strcmp(token, digi_port_str))
-				digi_driver_port = strtol(value, NULL, 16);
-			else if (!strcmp(token, digi_irq_str))
-				digi_driver_irq = strtol(value, NULL, 10);
-			else if (!strcmp(token, digi_dma_str))
-				digi_driver_dma = strtol(value, NULL, 10);
-			else if (!strcmp(token, digi_volume_str))
+			if (!strcmp(token, digi_volume_str))
 				Config_digi_volume = strtol(value, NULL, 10);
-			else if (!strcmp(token, midi_dev_str))
-				digi_midi_type = strtol(value, NULL, 16);
-			else if (!strcmp(token, midi_port_str))
-				digi_midi_port = strtol(value, NULL, 16);
 			else if (!strcmp(token, midi_volume_str))
 				Config_midi_volume = strtol(value, NULL, 10);
 			else if (!strcmp(token, stereo_rev_str))
@@ -257,18 +228,6 @@ int ReadConfigFile()
 
 	joy_set_cal_vals(joy_axis_min, joy_axis_center, joy_axis_max);
 	digi_set_volume( (Config_digi_volume*32768)/8, (Config_midi_volume*128)/8 );
-/*
-	printf( "DigiDeviceID: 0x%x\n", digi_driver_board );
-	printf( "DigiPort: 0x%x\n", digi_driver_port		);
-	printf( "DigiIrq: 0x%x\n",  digi_driver_irq		);
-	printf( "DigiDma: 0x%x\n",	digi_driver_dma	);
-	printf( "MidiDeviceID: 0x%x\n", digi_midi_type	);
-	printf( "MidiPort: 0x%x\n", digi_midi_port		);
-  	key_getch();
-*/
-
-	Config_midi_type = digi_midi_type;
-	Config_digi_type = digi_driver_board;
 
 	return 0;
 }
@@ -288,19 +247,7 @@ int WriteConfigFile()
 	if (infile == NULL) {
 		return 1;
 	}
-	sprintf (str, "%s=0x%x\n", digi_dev_str, Config_digi_type);
-	fputs(str, infile);
-	sprintf (str, "%s=0x%x\n", digi_port_str, digi_driver_port);
-	fputs(str, infile);
-	sprintf (str, "%s=%d\n", digi_irq_str, digi_driver_irq);
-	fputs(str, infile);
-	sprintf (str, "%s=%d\n", digi_dma_str, digi_driver_dma);
-	fputs(str, infile);
 	sprintf (str, "%s=%d\n", digi_volume_str, Config_digi_volume);
-	fputs(str, infile);
-	sprintf (str, "%s=0x%x\n", midi_dev_str, Config_midi_type);
-	fputs(str, infile);
-	sprintf (str, "%s=0x%x\n", midi_port_str, digi_midi_port);
 	fputs(str, infile);
 	sprintf (str, "%s=%d\n", midi_volume_str, Config_midi_volume);
 	fputs(str, infile);
