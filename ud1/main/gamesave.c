@@ -1446,9 +1446,9 @@ int load_game_data(CFILE *LoadFile)
 					 	Error( "Error reading ControlCenterTriggers in gamesave.c", i);
 				} else {
 					ControlCenterTriggers.num_links = read_short( LoadFile );
-					for (j=0; j<MAX_WALLS_PER_LINK; j++ );
+					for (j=0; j<MAX_WALLS_PER_LINK; j++ )
 						ControlCenterTriggers.seg[j] = read_short( LoadFile );
-					for (j=0; j<MAX_WALLS_PER_LINK; j++ );
+					for (j=0; j<MAX_WALLS_PER_LINK; j++ )
 						ControlCenterTriggers.side[j] = read_short( LoadFile );
 				}
 		}

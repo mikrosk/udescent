@@ -119,7 +119,7 @@ void iglasses_init_tracking(int serial_port)
 	printf( "%s\n", TXT_PRESS_ESC_TO_ABORT);
 	Iport = PortOpenGreenleafFast(serial_port-1, 9600, 'N', 8, 1 );
 	if ( !Iport )	{
-		printf( "%s\n", TXT_SERIAL_FAILURE, Iport->status );
+		printf( "%s\n", TXT_SERIAL_FAILURE );
 		return;
 	}
 	
@@ -345,7 +345,7 @@ void initHistory(filter * f)
 	}
 	f->hCurrent = f->history;
 	f->hEnd     = &f->history[f->len-1];
-	f->hRestart = &f->history[-1];
+	f->hRestart = f->history;
 } 
 
 void initFIR(filter * f) 
@@ -371,8 +371,9 @@ fix filterFIR(filter * f,fix newval)
 	// Compute FIR filter
 	sum = 0;
 	while (1) {
-		sum += fixmul( (*currp--), (*weightp++) );
+		sum += fixmul( *currp, (*weightp++) );
     	if (currp == f->hRestart) currp = f->hEnd;
+    	else currp--;
     	if (currp == last) break;
 	} /* while */
 	return sum/f->len;

@@ -442,6 +442,11 @@ void get_pnt(vms_vector *p,int i,int j)
 {
 	p->x = GRID_SCALE*i;
 	p->z = GRID_SCALE*j;
+	// Neighbours of the last row lie outside the height map
+	if (i >= grid_w)
+		i = grid_w-1;
+	if (i == grid_w-1 && j >= grid_h)
+		j = grid_h-1;
 	p->y = HEIGHT(i,j)*HEIGHT_SCALE;
 }
 

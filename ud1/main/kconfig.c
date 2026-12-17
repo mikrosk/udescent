@@ -934,7 +934,7 @@ void kconfig_sub(kc_item * items,int nitems, char * title)
 void kc_drawitem( kc_item *item, int is_current )
 {
 	int x, w, h, aw;
-	char btext[10];
+	char btext[16];
 
 	if (is_current)
 		gr_set_fontcolor( BM_XRGB(20,20,29), -1 );
@@ -947,23 +947,24 @@ void kc_drawitem( kc_item *item, int is_current )
 	} else {
 		switch( item->type )	{
 			case BT_KEY:
-				strncpy( btext, key_text[item->value], 10 ); break;
+				strncpy( btext, key_text[item->value], sizeof(btext)-1 ); break;
 			case BT_MOUSE_BUTTON:
-				strncpy( btext, Text_string[mousebutton_text[item->value]], 10 ); break;
+				strncpy( btext, Text_string[mousebutton_text[item->value]], sizeof(btext)-1 ); break;
 			case BT_MOUSE_AXIS:
-				strncpy( btext, Text_string[mouseaxis_text[item->value]], 10 ); break;
+				strncpy( btext, Text_string[mouseaxis_text[item->value]], sizeof(btext)-1 ); break;
 			case BT_JOY_BUTTON:
 				if ( joybutton_text[item->value] !=-1 )
-					strncpy( btext, Text_string[ joybutton_text[item->value]  ], 10 );
+					strncpy( btext, Text_string[ joybutton_text[item->value]  ], sizeof(btext)-1 );
 				else
 					sprintf( btext, "BTN%d", item->value );
 				break;
 			case BT_JOY_AXIS:
-				strncpy( btext, Text_string[joyaxis_text[item->value]], 10 ); break;
+				strncpy( btext, Text_string[joyaxis_text[item->value]], sizeof(btext)-1 ); break;
 			case BT_INVERT:
-				strncpy( btext, Text_string[invert_text[item->value]], 10 ); break;
+				strncpy( btext, Text_string[invert_text[item->value]], sizeof(btext)-1 ); break;
 		}
 	}
+	btext[sizeof(btext)-1] = 0;
 	gr_get_string_size(btext, &w, &h, &aw  );
 
 	if (is_current)

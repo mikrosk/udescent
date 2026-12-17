@@ -794,6 +794,8 @@ void toggle_cockpit()
 			return;			//do nothing
 			break;
 
+		default:
+			return;
 	}
 
 	select_cockpit(new_mode);
@@ -1259,8 +1261,9 @@ void calc_frame_time()
 	_last_frametime = last_frametime;
 	#endif
 
-	timer_value = timer_get_fixed_seconds();
-	FrameTime = timer_value - last_timer_value;
+	// Frames shorter than the 1/150 s limit below would run the game clock ahead of real time
+	while ((FrameTime = (timer_value = timer_get_fixed_seconds()) - last_timer_value) >= 0 && FrameTime < F1_0/150)
+		delay(1);
 
 	#if defined(TIMER_TEST) && !defined(NDEBUG)
 	_timer_value = timer_value;
@@ -1527,7 +1530,7 @@ void game_draw_hud_stuff()
 
 		gr_set_curfont( GAME_FONT );
 		gr_set_fontcolor( gr_getcolor(0, 31, 0), -1 );
-		if (Cruise_speed > 0)
+		if (Cruise_speed > 0) {
 			if (Cockpit_mode==CM_FULL_SCREEN) {
 				if (Game_mode & GM_MULTI)
 					y -= 64;
@@ -1544,6 +1547,7 @@ void game_draw_hud_stuff()
 			}
 
 			gr_printf( x, y, "%s %2d%%", TXT_CRUISE, f2i(Cruise_speed) );
+		}
 
 	}
 

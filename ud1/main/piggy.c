@@ -529,6 +529,7 @@ int piggy_register_sound( digi_sound * snd, char * name, int in_file )
 	Assert( Num_sound_files < MAX_SOUND_FILES );
 
 	strncpy( AllSounds[Num_sound_files].name, name, 12 );
+	AllSounds[Num_sound_files].name[12] = 0;
 	hashtable_insert( &AllDigiSndNames, AllSounds[Num_sound_files].name, Num_sound_files );
 	GameSounds[Num_sound_files] = *snd;
 	if ( !in_file )	{
@@ -858,10 +859,9 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 
 	if ( GameBitmapOffset[i] == 0 ) return;		// A read-from-disk bitmap!!!
 
-	if ( piggy_low_memory )	{
-		org_i = i;
+	org_i = i;
+	if ( piggy_low_memory )
 		i = GameBitmapXlat[i];		// Xlat for low-memory settings!
-	}
 	bmp = &GameBitmaps[i];
 	
 	if ( bmp->bm_flags & BM_FLAG_PAGED_OUT )	{

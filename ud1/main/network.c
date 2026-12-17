@@ -1071,6 +1071,7 @@ network_dump_player(ubyte * server, ubyte *node, int why)
 
 	sequence_packet temp;
 
+	memset(&temp, 0, sizeof(temp));
 	temp.type = PID_DUMP;
 	memcpy(temp.player.callsign, Players[Player_num].callsign, CALLSIGN_LEN+1);
 	temp.player.connected = why;
@@ -1131,6 +1132,7 @@ network_send_endlevel_sub(int player_num)
 	int i;
 
 	// Send an endlevel packet for a player
+	memset(&end, 0, sizeof(end));
 	end.type 		= PID_ENDLEVEL;
 	end.player_num = player_num;
 	end.connected	= Players[player_num].connected;

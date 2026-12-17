@@ -462,6 +462,7 @@ void scores_maybe_add_player(int abort_flag)
 			m[1].type = NM_TYPE_INPUT; m[1].text = text1; m[1].text_len = COOL_MESSAGE_LEN-5;
 			newmenu_do( TXT_HIGH_SCORE, TXT_YOU_PLACED_1ST, 2, m, NULL );
 			strncpy( Scores.cool_saying, text1, COOL_MESSAGE_LEN );
+			Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
 			if (strlen(Scores.cool_saying)<1)
 				sprintf( Scores.cool_saying, "No Comment" );
 		} else {

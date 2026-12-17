@@ -890,7 +890,7 @@ void check_dos_version()
 	minor = regs.h.ah;
 	
 	if ( major < 5 )	{
-		printf( "%s %d.d\n%s", TXT_DOS_VERSION_1, major, minor, TXT_DOS_VERSION_2);
+		printf( "%s %d.%d\n%s", TXT_DOS_VERSION_1, major, minor, TXT_DOS_VERSION_2);
 		exit(1);
 	}
 	//printf( "\nUsing MS-DOS %d.%d...\n", major, minor );

@@ -230,8 +230,9 @@ object *object_create_explosion_sub(object *objp, short segnum, vms_vector * pos
 								vforce2 = vforce;
 								if (parent > -1 ) {
 									killer = &Objects[parent];
-									if (killer != ConsoleObject)		// if someone else whacks you, cut force by 2x
+									if (killer != ConsoleObject) {		// if someone else whacks you, cut force by 2x
 										vforce2.x /= 2;	vforce2.y /= 2;	vforce2.z /= 2;
+									}
 								}
 								vforce2.x /= 2;	vforce2.y /= 2;	vforce2.z /= 2;
 
@@ -387,10 +388,11 @@ int door_is_openable_by_player(segment *segp, int sidenum)
 	int	wall_num, wall_type;
 
 	wall_num = segp->sides[sidenum].wall_num;
-	wall_type = Walls[wall_num].type;
 
 	if (wall_num == -1)
 		return 0;						//	no wall here.
+
+	wall_type = Walls[wall_num].type;
 
 	//	Can't open locked doors.
 	if (((wall_type == WALL_DOOR) && (Walls[wall_num].flags & WALL_DOOR_LOCKED)) || (wall_type == WALL_CLOSED))
@@ -686,7 +688,7 @@ void maybe_replace_powerup_with_energy(object *del_obj)
 //	Returns created object number.
 int object_create_egg(object *objp)
 {
-	int		objnum;
+	int		objnum = -1;
 	object	*obj;
 	int		count;
 	vms_vector	new_velocity, new_pos;

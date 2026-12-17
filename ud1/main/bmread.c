@@ -494,7 +494,7 @@ int bm_init_use_tbl()
 		}
 
 		arg = strtok( inputline, space );
-		if (arg[0] == '@') {
+		if (arg && arg[0] == '@') {
 			arg++;
 			Registered_only = 1;
 		} else
@@ -1736,7 +1736,7 @@ void bm_read_weapon(int unused_flag)
 			grs_bitmap *bm;
 
 			bm = load_polymodel_bitmap(arg);
-			if (! lighted)
+			if (bm && ! lighted)
 				bm->bm_flags |= BM_FLAG_NO_LIGHTING;
 
 			lighted = 1;			//default for next bitmap is lighted

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-0 fixed, 335 open, 83 open and waiting for a decision.
+36 fixed, 299 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -60,12 +60,12 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G21 | `fix/fix.asm` fix_atan2 | C atan2 uses floating point instead of the original integer square root and divide | D1X bugfix | open, see REVIEW.md |
 | G23 | `fix/fix.asm` long_sqrt | C square roots are one unit smaller for values just below a perfect square | D1X bugfix | open, see REVIEW.md |
 | C0088 | `iff/iff.c` get_word | IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow | DXX-Rebirth | open |
-| W13 | `iff/iff.c` parse_body | Size unset for a picture that is neither PBM nor ILBM |  | open |
+| W13 | `iff/iff.c` parse_body | Size unset for a picture that is neither PBM nor ILBM |  | fixed |
 | C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | open |
 | C0085 | `iff/iff.c` parse_body | Damaged IFF picture reads past the file buffer and writes past the bitmap | DXX-Rebirth | open |
 | C0091 | `iff/iff.c` iff_parse_ilbm_pbm | IFF with a CMAP chunk over 768 bytes overwrites the stack | DXX-Rebirth | open |
 | C0090 | `iff/iff.c` iff_parse_bitmap | IFF picture without CMAP chunk gets random colours | Chocolate Descent | open |
-| H22 | `iff/iff.c` iff_parse_bitmap | IFF reader passes an uninitialised width and height to the parser | D1X bugfix | open |
+| H22 | `iff/iff.c` iff_parse_bitmap | IFF reader passes an uninitialised width and height to the parser | D1X bugfix | fixed |
 | C0123 | `main/ai.c` init_ai_object | Robots reusing an object slot inherit the previous robot's AI timers and joint goals | DXX-Rebirth | open |
 | C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | open |
 | C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | open |
@@ -96,7 +96,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0163 | `main/bm.c` bm_read_all | Robot table indices from the pig are used unchecked | DXX-Rebirth | open, see REVIEW.md |
 | C0161 | `main/bm.c` bm_read_all | Damaged pig with too many polygon models overflows Polygon_models[85] | Chocolate Descent | open |
 | C0162 | `main/bm.c` bm_read_all | Reactor gun count from the pig not limited to the 4 gun arrays | DXX-Rebirth | open |
-| H01 | `main/bmread.c` bm_init_use_tbl | Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models) | D1X bugfix | open |
+| H01 | `main/bmread.c` bm_init_use_tbl | Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models) | D1X bugfix | fixed |
 | H02 | `main/bmread.c` | Average texture colour read pixels as signed characters | D1X bugfix | left as is, see REVIEW.md |
 | C0168 | `main/cntrlcen.c` init_controlcen_for_level | Level without reactor and boss writes shields into Objects[-1] | Chocolate Descent | open |
 | C0207 | `main/collide.c` scrape_object_on_wall | Lava scrape push and kicks applied per call, stronger at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
@@ -120,19 +120,19 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0223 | `main/effects.c` do_special_effects | Effect clip with frame time 0 in the pig freezes the game in an endless loop | DXX-Rebirth | open |
 | C0238 | `main/endlevel.c` start_endlevel_sequence | Demo recorded leaving a level in rear view keeps rear view on in the next level | DXX-Rebirth | open |
 | C0239 | `main/endlevel.c` start_endlevel_sequence | Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel | DXX-Rebirth | open |
-| W15 | `main/endlevel.c` do_endlevel_flythrough | entry_side unset on the first segment of the exit flythrough |  | open |
+| W15 | `main/endlevel.c` do_endlevel_flythrough | entry_side unset on the first segment of the exit flythrough |  | fixed |
 | C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | open |
 | C0232 | `main/endlevel.c` load_endlevel_data | Empty decoded line in a level .txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
 | C0234 | `main/endlevel.c` load_endlevel_data | Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit | DXX-Rebirth | open |
 | C0236 | `main/endlevel.c` load_endlevel_data | Incomplete .END/.TXB file still enables the exit sequence with null bitmaps | Chocolate Descent | open |
-| W09 | `main/endlevel.c` load_endlevel_data | exit_side unset when the level has no exit side |  | open |
+| W09 | `main/endlevel.c` load_endlevel_data | exit_side unset when the level has no exit side |  | fixed |
 | C0258 | `main/fireball.c` object_create_explosion_sub | Exploding wall reads Objects[-1] to decide whether robots are damaged | DXX-Rebirth | open |
-| W01 | `main/fireball.c` object_create_explosion_sub | Explosion spin force: y and z of the player's own blasts halved once too often |  | open |
-| S01 | `main/fireball.c` door_is_openable_by_player | Reads Walls[-1] when a side has no wall |  | open |
+| W01 | `main/fireball.c` object_create_explosion_sub | Explosion spin force: y and z of the player's own blasts halved once too often |  | fixed |
+| S01 | `main/fireball.c` door_is_openable_by_player | Reads Walls[-1] when a side has no wall |  | fixed |
 | C0262 | `main/fireball.c` pick_connected_segment | Net drop path search follows an openable wall without a child segment | DXX-Rebirth | open |
 | C0244 | `main/fireball.c` choose_drop_segment | Net powerup drop reads Segments[-1].special when no segment is found | DXX-Rebirth, DXX-Redux | open |
 | C0261 | `main/fireball.c` object_nearby_aux | Robot dropping a weapon at the exit walks the object list of Segments[-2] |  | open |
-| W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | open |
+| W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | fixed |
 | C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | open |
 | C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | open |
 | C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | open |
@@ -153,11 +153,11 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | open |
 | C0819 | `main/game.c` ReadControls | Typing a cheat code reads one entry past cheat_enable_keys |  | open |
 | C0306 | `main/game.c` init_game | Wall explosion of the previous level continues in the loaded level, writes before Segments | DXX-Rebirth | open |
-| W10 | `main/game.c` toggle_cockpit | new_mode unset for an unknown cockpit mode |  | open |
+| W10 | `main/game.c` toggle_cockpit | new_mode unset for an unknown cockpit mode |  | fixed |
 | G13 | `main/game.c` calc_frame_time | Frame rate limited to 80 by default | D1X bugfix | open, see REVIEW.md |
-| H07 | `main/game.c` calc_frame_time | Game runs too fast above 150 frames per second | D1X bugfix | open |
+| H07 | `main/game.c` calc_frame_time | Game runs too fast above 150 frames per second | D1X bugfix | fixed |
 | G12 | `main/game.c` calc_frame_time | Upper limit of 1/5 second per frame removed | D1X bugfix | open, see REVIEW.md |
-| W03 | `main/game.c` game_draw_hud_stuff | "CRUISE 0%" is drawn also when not cruising |  | open |
+| W03 | `main/game.c` game_draw_hud_stuff | "CRUISE 0%" is drawn also when not cruising |  | fixed |
 | B21 | `main/game.c` save_screen_shot | Screenshots overwrite those taken in an earlier session | D1X bugfix | open, see REVIEW.md |
 | C0298 | `main/game.c` do_invulnerable_stuff | Demo playback ends invulnerability 15 s early with an extra 'off' sound | DXX-Redux | open, see REVIEW.md |
 | C0297 | `main/game.c` check_rear_view | Demo rear view switched off at once after the viewer once held the rear-view key | DXX-Rebirth | open |
@@ -188,7 +188,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0354 | `main/gamesave.c` load_game_data | Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered | DXX-Rebirth | open |
 | C0335 | `main/gamesave.c` load_game_data | Reactor and wall trigger link counts and segment/side values are not checked | DXX-Rebirth | open |
 | C0355 | `main/gamesave.c` load_game_data | Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays | DXX-Rebirth | open |
-| P01 | `main/gamesave.c` load_game_data | Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly |  | open |
+| P01 | `main/gamesave.c` load_game_data | Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly |  | fixed |
 | C0347 | `main/gamesave.c` load_game_data | Object with negative segment number in a level writes Segments[-1] | DXX-Rebirth | open |
 | C0364 | `main/gamesave.c` load_game_data | Object with negative segment in a level is linked into Segments[negative] | DXX-Rebirth | open |
 | C0351 | `main/gamesave.c` load_game_data | Muzzle flash fired before a level change lights spots of the new level | DXX-Rebirth | open |
@@ -201,7 +201,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0383 | `main/gameseq.c` gameseq_init_network_players | Level with more than 8 player starts writes past Player_init and Players | DXX-Rebirth | open |
 | C0385 | `main/gameseq.c` init_player_stats_level | After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time | DXX-Rebirth | open |
 | C0394 | `main/gameseq.c` set_sound_sources | Overlay texture number from the level file indexes TmapInfo out of bounds | DXX-Rebirth | open |
-| W14 | `main/gameseq.c` | strncpy leaves a text unterminated when it fills the buffer |  | open |
+| W14 | `main/gameseq.c` | strncpy leaves a text unterminated when it fills the buffer |  | fixed |
 | C0396 | `main/gameseq.c` DoPlayerDead | Anarchy player dying in the mine on the last level enters the high score list | DXX-Rebirth | open |
 | C0691 | `main/gameseq.c` DoPlayerDead | Anarchy game ending after death in the mine enters the high score table | DXX-Rebirth | open |
 | C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | open |
@@ -216,9 +216,9 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0400 | `main/gauges.c` draw_gauges | Cloak 'about to end' redraw test is not wrap safe | DXX-Rebirth | listed as BUGS.md section 3, row main/game.c, Game |
 | C0412 | `main/hud.c` HUD_render_message_frame | HUD message text containing '%' is re-used as printf format: garbage or crash | DXX-Rebirth | open |
 | C0414 | `main/hud.c` HUD_init_message | Repeated HUD message deletes the oldest of three shown messages | DXX-Rebirth | open |
-| P03 | `main/iglasses.c` initHistory | Pointer to history[-1] in the i-glasses head tracking filter |  | open |
-| W06 | `main/iglasses.c` iglasses_init_tracking | Reads Iport->status while Iport is null |  | open |
-| W05 | `main/inferno.c` check_dos_version | DOS version text printed with "%d.d" instead of "%d.%d" |  | open |
+| P03 | `main/iglasses.c` initHistory | Pointer to history[-1] in the i-glasses head tracking filter |  | fixed |
+| W06 | `main/iglasses.c` iglasses_init_tracking | Reads Iport->status while Iport is null |  | fixed |
+| W05 | `main/inferno.c` check_dos_version | DOS version text printed with "%d.d" instead of "%d.%d" |  | fixed |
 | C0417 | `main/inferno.c` main | '-socket' as last command line argument crashes at start-up | DXX-Rebirth | open |
 | H19 | `main/kconfig.c` kconfig_sub | Score table and controls screens draw a background one pixel too large | D1X bugfix | left as is, see REVIEW.md |
 | C0426 | `main/kconfig.c` kc_drawitem | Controls screen reads past label tables for bad pilot file bindings, may crash | DXX-Rebirth | open |
@@ -228,7 +228,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0424 | `main/kconfig.c` controls_read_all | Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps | DXX-Rebirth | open |
 | C0421 | `main/kconfig.c` controls_read_all | Damaged pilot file control bindings index mouse and axis arrays out of range | DXX-Rebirth | open |
 | C0423 | `main/kconfig.c` controls_read_all | Cruise control speed ramps per frame: much faster at high frame rate | DXX-Rebirth | open |
-| H04 | `main/kmatrix.c` kmatrix_view | Score table between levels can close at once because of an unset variable | D1X bugfix | open |
+| H04 | `main/kmatrix.c` kmatrix_view | Score table between levels can close at once because of an unset variable | D1X bugfix | fixed |
 | G02 | `main/laser.c` Laser_create_new | Multiplayer: overcharged fusion does up to double damage for D1X players | D1X bugfix | open, see REVIEW.md |
 | C0442 | `main/laser.c` Laser_create_new | Game hangs when a smart blob reuses the dead boss's object slot | Chocolate Descent, DXX-Rebirth | open |
 | C0449 | `main/laser.c` Laser_create_new | Robot homing missiles target object 0 and search for its type | DXX-Rebirth | open |
@@ -268,8 +268,8 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G09 | `main/multi.c` multi_do_frame | Game no longer returns to the menu after a lost opponent or consistency error | D1X bugfix | open, see REVIEW.md |
 | B16 | `main/multi.c` multi_leave_game | Shift-ESC (quit to DOS) only returns to the main menu in a multiplayer game | D1X bugfix | open, see REVIEW.md |
 | G11 | `main/multi.c` multi_menu_poll | Menus stay open in multiplayer after your ship has exploded | D1X bugfix | open, see REVIEW.md |
-| W17 | `main/multi.c` multi_message_feedback | Loops over the players to search the two team names, reads past team_name |  | open |
-| W18 | `main/multi.c` multi_message_feedback | Player names copied into the 200 byte feedback_result without a bound |  | open |
+| W17 | `main/multi.c` multi_message_feedback | Loops over the players to search the two team names, reads past team_name |  | fixed |
+| W18 | `main/multi.c` multi_message_feedback | Player names copied into the 200 byte feedback_result without a bound |  | fixed |
 | C0528 | `main/multi.c` multi_message_feedback | Message feedback line with '%' in a name is used as printf format | DXX-Rebirth | open |
 | C0543 | `main/multi.c` multi_send_macro | Taunt macro without terminator from the pilot file overflows Network_message | DXX-Rebirth | open |
 | C0530 | `main/multi.c` multi_message_input_sub | Splitting an over-long chat line copies between overlapping parts with strcpy | DXX-Rebirth | open |
@@ -299,7 +299,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0557 | `main/multibot.c` multi_robot_request_change | Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays | DXX-Rebirth | open |
 | B18 | `main/network.c` can_join_netgame | Rejoining a full open game is refused even though the slot is your own | D1X bugfix | open, see REVIEW.md |
 | C0559 | `main/network.c` network_send_game_list_request | Game list request and quit-joining packets send 3 uninitialised stack bytes | DXX-Rebirth | open |
-| H05 | `main/network.c` network_send_endlevel_sub | Uninitialised stack bytes are sent in end-of-level and refusal packets | D1X bugfix | open |
+| H05 | `main/network.c` network_send_endlevel_sub | Uninitialised stack bytes are sent in end-of-level and refusal packets | D1X bugfix | fixed |
 | B15 | `main/network.c` network_read_endlevel_packet | Ship of a player who left stays frozen if his quit message is lost | D1X bugfix | open, see REVIEW.md |
 | G10 | `main/network.c` network_get_game_params | Host may start robot or co-op games on missions marked 'anarchy only' | D1X bugfix | open, see REVIEW.md |
 | B14 | `main/network.c` network_send_sync | Levels with too few multiplayer start points put ships in wrong or stale places | D1X bugfix | open, see REVIEW.md |
@@ -332,9 +332,9 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0599 | `main/newdemo.c` newdemo_start_recording | Starting demo recording in an unwritable directory crashes | DXX-Rebirth | open |
 | C0584 | `main/newdemo.c` newdemo_start_playback | Demo plays in rear view when the game was quit or the last demo ended in rear view | DXX-Rebirth | open |
 | C0601 | `main/newdemo.c` newdemo_start_playback | Demo that fails in its first two frames longjmps to a dead or unset jump buffer | DXX-Rebirth | open |
-| S02 | `main/newmenu.c` draw_item | Slider text: sprintf from and into the same buffer, 4 times |  | open |
+| S02 | `main/newmenu.c` draw_item | Slider text: sprintf from and into the same buffer, 4 times |  | fixed |
 | C0608 | `main/newmenu.c` nm_messagebox | Message box text formatted into a 300 byte stack buffer without a bound | DXX-Rebirth | listed as MAP.md D11 |
-| W08 | `main/nocomlib.c` HMSendString | HMSendString returns nothing, modem.c uses the result |  | open |
+| W08 | `main/nocomlib.c` HMSendString | HMSendString returns nothing, modem.c uses the result |  | fixed |
 | C0820 | `main/object.c` draw_object_blob | A 0x0 bitmap in the pig makes drawing an object blob divide by zero |  | open |
 | C0613 | `main/object.c` draw_polygon_object | Texture override number from a level, demo or savegame indexes Textures[] unchecked | DXX-Rebirth | open |
 | C0616 | `main/object.c` draw_polygon_object | alt_textures from a savegame indexes multi_player_textures out of bounds | DXX-Rebirth | open, see REVIEW.md |
@@ -343,16 +343,16 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0618 | `main/object.c` free_object_slots | Object table near full: fewer debris, fireballs and shots freed than needed | DXX-Rebirth | open |
 | G06 | `main/object.c` object_move_all | Destroyed objects still move for one frame while the player is dead | D1X bugfix | open, see REVIEW.md |
 | C0633 | `main/paging.c` paging_touch_side | Level texture number above 799 read past Textures[] already while paging | DXX-Rebirth | open |
-| W12 | `main/physics.c` do_physics_align_object | best_side unset with broken level data |  | open |
-| W19 | `main/piggy.c` piggy_register_sound | strncpy leaves the name of a sound unterminated when it fills 12 bytes |  | open |
+| W12 | `main/physics.c` do_physics_align_object | best_side unset with broken level data |  | fixed |
+| W19 | `main/piggy.c` piggy_register_sound | strncpy leaves the name of a sound unterminated when it fills 12 bytes |  | fixed |
 | C0654 | `main/piggy.c` piggy_init | Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later | DXX-Rebirth | open |
 | C0653 | `main/piggy.c` piggy_init | Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables | DXX-Rebirth | open |
 | C0658 | `main/piggy.c` piggy_is_needed | AltSounds values 250 to 254 read past Sounds[] with -lowmem | DXX-Rebirth | open |
 | C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | open |
 | C0650 | `main/piggy.c` piggy_bitmap_page_in | Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache | DXX-Rebirth | open |
-| H12 | `main/playsave.c` read_player_file | Pilot file opened with a name padded by spaces | D1X bugfix | open |
+| H12 | `main/playsave.c` read_player_file | Pilot file opened with a name padded by spaces | D1X bugfix | fixed |
 | C0660 | `main/playsave.c` read_player_file | Highest-level count in a pilot file overflows highest_levels[] | DXX-Rebirth | open |
-| H18 | `main/playsave.c` read_player_file | Builds without network support skip the wrong length in pilot files | D1X bugfix | open |
+| H18 | `main/playsave.c` read_player_file | Builds without network support skip the wrong length in pilot files | D1X bugfix | fixed |
 | C0663 | `main/polyobj.c` draw_polygon_model | Level object with a negative or too large model number crashes the renderer | DXX-Rebirth | open |
 | C0674 | `main/powerup.c` do_powerup_frame | Powerup with a bad vclip from the level file hangs the game or reads past its frames | DXX-Rebirth | open |
 | B09 | `main/powerup.c` pick_up_vulcan_ammo | First vulcan ammo pickup blocked firing for a second without changing weapon | D1X bugfix | open, see REVIEW.md |
@@ -360,13 +360,13 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0683 | `main/render.c` render_face | Level side with texture number past the table draws with out of range Textures index | DXX-Rebirth | open |
 | D02 | `main/render.c` rotate_list | Reads a short at an odd address: faults on a 68000, fine on 68020+ |  | open, see REVIEW.md |
 | C0688 | `main/render.c` rotate_list | After 32767 rendered frames the vertex rotation cache never hits again | DXX-Rebirth | open |
-| H09 | `main/render.c` build_object_lists | Object sorting uses an inconsistent compare function | D1X bugfix | open |
+| H09 | `main/render.c` build_object_lists | Object sorting uses an inconsistent compare function | D1X bugfix | fixed |
 | H08 | `main/render.c` render_mine | Segments are drawn more than once if char is signed | D1X bugfix | left as is, see REVIEW.md |
 | C0690 | `main/robot.c` calc_gun_point | Gun position walk trusts submodel numbers from the pig: overrun or endless loop | DXX-Rebirth | open |
 | C0692 | `main/scores.c` scores_read | High score file without string terminators is printed past the end of Scores | DXX-Rebirth | open |
 | C0695 | `main/songs.c` songs_init | descent.sng with more than 27 entries writes past Songs[] | Chocolate Descent, DXX-Rebirth | open |
-| H16 | `main/songs.c` songs_init | Unlimited string reads when parsing the song list | D1X bugfix | open |
-| H17 | `main/songs.c` songs_play_level_song | Level music assumes the song list always holds 22 level songs | D1X bugfix | open |
+| H16 | `main/songs.c` songs_init | Unlimited string reads when parsing the song list | D1X bugfix | fixed |
+| H17 | `main/songs.c` songs_play_level_song | Level music assumes the song list always holds 22 level songs | D1X bugfix | fixed |
 | C0707 | `main/state.c` state_get_save_file | Savegame description without terminator overruns the stack when that slot is saved over | DXX-Rebirth | open |
 | C0120 | `main/state.c` state_save_all_sub | Loading a game saved with the lunacy cheat on turns the difficulty into Insane |  | open |
 | C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | open |
@@ -383,21 +383,21 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0728 | `main/switch.c` check_trigger | One-shot trigger clears a bit in memory before Triggers[] in custom levels | DXX-Rebirth | open |
 | C0737 | `main/terrain.c` load_terrain | Terrain height map larger than 64 overflows save_row[] | DXX-Rebirth | open |
 | C0736 | `main/terrain.c` load_terrain | Non-square terrain height map wider than tall corrupts the heap | DXX-Rebirth | open |
-| H10 | `main/terrain.c` get_pnt | Exit sequence terrain lighting reads past the end of the height map | D1X bugfix | open |
+| H10 | `main/terrain.c` get_pnt | Exit sequence terrain lighting reads past the end of the height map | D1X bugfix | fixed |
 | C0735 | `main/terrain.c` get_avg_light | Terrain vertex light averages two wrong triangles |  | open |
 | C0733 | `main/terrain.c` build_light_table | Exit sequence terrain edges drawn with random brightness | DXX-Rebirth | open |
-| H15 | `main/text.c` load_text | Text file buffer has no terminator and can be overrun by one byte | D1X bugfix | open |
-| S03 | `main/text.c` load_text | Overlapping strcpy when expanding escape sequences |  | open |
-| W16 | `main/titles.c` show_bitmap_frame | bitmap_canv unset for an unknown Animating_bitmap_type |  | open |
+| H15 | `main/text.c` load_text | Text file buffer has no terminator and can be overrun by one byte | D1X bugfix | fixed |
+| S03 | `main/text.c` load_text | Overlapping strcpy when expanding escape sequences |  | fixed |
+| W16 | `main/titles.c` show_bitmap_frame | bitmap_canv unset for an unknown Animating_bitmap_type |  | fixed |
 | C0757 | `main/titles.c` show_spinning_robot_frame | Briefing $R robot number of 30 or more reads past Robot_info | DXX-Rebirth | open |
-| H14 | `main/titles.c` load_briefing_screen | Missing briefing picture calls printf with a null format string | D1X bugfix | open |
+| H14 | `main/titles.c` load_briefing_screen | Missing briefing picture calls printf with a null format string | D1X bugfix | fixed |
 | C0742 | `main/titles.c` get_message_num | Briefing parser loops skip to newline without an end test and run off the text | DXX-Rebirth | open |
 | C0759 | `main/titles.c` title_save_game | Each Alt-F2 save from a briefing leaks a full-screen canvas |  | open |
 | C0743 | `main/titles.c` get_message_name | Long $N/$O/$B name in a briefing overflows the 32 byte name buffers | DXX-Rebirth | open |
 | C0752 | `main/titles.c` show_briefing_message | Briefing $C colour outside 1..2 reads past the two-entry colour tables | DXX-Rebirth, Chocolate Descent | listed as MAP.md F81 |
 | C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | open |
 | C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | open |
-| H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | open |
+| H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | fixed |
 | C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | open |
 | C0764 | `main/wall.c` check_transparency | Level side texture number of 800 or more read out of Textures[] | DXX-Rebirth | open |
 | C0248 | `main/wall.c` wall_damage | Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1] | DXX-Rebirth | open |
@@ -413,7 +413,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G05 | `main/weapon.c` auto_select_weapon | Automatic weapon choice follows a priority list and prefers the vulcan when out of energy | D1X bugfix | open, see REVIEW.md |
 | G15 | `main/weapon.c` auto_select_weapon | Different weapon is chosen when the current one runs out | D1X bugfix | open, see REVIEW.md |
 | C0787 | `main/weapon.c` pick_up_secondary | Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash | DXX-Rebirth | open |
-| W07 | `mem/mem.c` mem_malloc | Memory statistic reads before the allocated block, so it is garbage |  | open |
+| W07 | `mem/mem.c` mem_malloc | Memory statistic reads before the allocated block, so it is garbage |  | fixed |
 | C0021 | `texmap/ntmap.c` draw_tmap | Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays | Chocolate Descent | open |
 | A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | open |
 | C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | open |
@@ -1181,12 +1181,6 @@ Proposed repair:
 /* parse_bmhd: if (bmheader->w <= 0 || bmheader->h <= 0) return IFF_CORRUPT; */
 ```
 
-### W13. Size unset for a picture that is neither PBM nor ILBM
-
-`iff/iff.c` parse_body, line 429
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): iff/iff.c:410: size unset for a picture that is neither PBM nor ILBM. The fix returns IFF_CORRUPT for other types.
-
 ### C0093. ILBM picture with a width not divisible by 8 overflows the bitmap buffer
 
 `iff/iff.c` parse_body, line 433 · memory or data corruption · third-party levels or missions
@@ -1287,12 +1281,6 @@ Proposed repair:
 	memset(&bmheader, 0, sizeof(bmheader));
 	bmheader.raw_data = bm->bm_data;
 ```
-
-### H22. IFF reader passes an uninitialised width and height to the parser
-
-`iff/iff.c` iff_parse_bitmap, line 897 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and height passed on unset". MAP.md H22 "IFF reader passes an uninitialised width and height to the parser" (Engine, original iff/iff.c:879, D1X iff/iff.c:874, confidence high): Width and height are only set when a bitmap buffer is supplied, but are always copied later. The copies are only compared when a buffer exists, so the result is correct; it only upsets memory checkers. The fix sets them to 0 when no buffer is supplied.
 
 ### C0123. Robots reusing an object slot inherit the previous robot's AI timers and joint goals
 
@@ -1912,12 +1900,6 @@ if (N_controlcen_guns < 0 || N_controlcen_guns > MAX_CONTROLCEN_GUNS)
 	N_controlcen_guns = MAX_CONTROLCEN_GUNS;
 ```
 
-### H01. Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models)
-
-`main/bmread.c` bm_init_use_tbl · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H01: "Null pointers on blank lines and unlit weapon models". MAP.md H01 "Null pointers used while reading bitmaps.tbl" (Gameplay, original main/bmread.c:497, D1X main/bmread.c:524, confidence high): A blank line, or an unlit animated texture on a weapon model, makes the parser use a null pointer. DOS lets this pass because address 0 is accessible; elsewhere it crashes. Only in builds that parse bitmaps.tbl (editor, shareware). Fixed in bm_init_use_tbl and bm_read_weapon. The file no longer exists: main/bmread.c was removed later with the level editor (commit "Remove the rest of the level editor").
-
 ### C0168. Level without reactor and boss writes shields into Objects[-1]
 
 `main/cntrlcen.c` init_controlcen_for_level, line 388 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 1e653e5c2](https://github.com/InsanityBringer/ChocolateDescent/commit/1e653e5c2bc9e30ba780d2c5f67a6d3fc0acd789)
@@ -2233,12 +2215,6 @@ while (segnum >= 0 && tunnel_length <= Highest_segment_index) {
 if (segnum != -2 || tunnel_length == 0) { PlayerFinishedLevel(0); return; }
 ```
 
-### W15. entry_side unset on the first segment of the exit flythrough
-
-`main/endlevel.c` do_endlevel_flythrough, line 1319
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/endlevel.c:1322: entry_side unset on the first segment of the exit flythrough. The fix takes the side opposite the exit side on the first segment.
-
 ### C0225. Every exit flythrough reads Segments[-2] and wild vertices in the exit segment
 
 `main/endlevel.c` do_endlevel_flythrough, line 1376 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth eac771f01](https://github.com/dxx-rebirth/dxx-rebirth/commit/eac771f01e254353a4fcce4af67597d38d1948f7), [Chocolate Descent f3dbcf452](https://github.com/InsanityBringer/ChocolateDescent/commit/f3dbcf45285ab0f4b008d59ea3c2e26968951068)
@@ -2331,12 +2307,6 @@ if (var != NUM_VARS) {		//incomplete file, no exit sequence
 }
 ```
 
-### W09. exit_side unset when the level has no exit side
-
-`main/endlevel.c` load_endlevel_data, line 1683
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/endlevel.c:1696: exit_side unset when the level has no exit side. The fix leaves load_endlevel_data (no exit sequence) when no exit segment is found, where the original only had Assert(exit_segnum!=-1).
-
 ### C0258. Exploding wall reads Objects[-1] to decide whether robots are damaged
 
 `main/fireball.c` object_create_explosion_sub, line 184 · minor · normal play, 1.5 data · source: [DXX-Rebirth 22316fa5d](https://github.com/dxx-rebirth/dxx-rebirth/commit/22316fa5d6dbe232e22b88aa941a37c1ee029674), [DXX-Rebirth bfeddc350](https://github.com/dxx-rebirth/dxx-rebirth/commit/bfeddc35014ecde01d2e3ee3e3589669e704b6f0)
@@ -2352,18 +2322,6 @@ Proposed repair:
 ```c
 if ( (obj0p->type == OBJ_CNTRLCEN) || (obj0p->type==OBJ_PLAYER) || ((obj0p->type==OBJ_ROBOT) && ((parent < 0) || (Objects[parent].type != OBJ_ROBOT) || (Objects[parent].id != obj0p->id)))) {
 ```
-
-### W01. Explosion spin force: y and z of the player's own blasts halved once too often
-
-`main/fireball.c` object_create_explosion_sub, line 233
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:235: spin force of an explosion: y and z of the player's own blasts halved once too often (only x was under the condition). The fix puts the three divisions in braces.
-
-### S01. Reads Walls[-1] when a side has no wall
-
-`main/fireball.c` door_is_openable_by_player, line 395
-
-BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/fireball.c reads Walls[-1] when a side has no wall. The wall type was read before the test for wall_num == -1; the fix reads it after the test. BUGS.md has no ID for this row; S01 is made up.
 
 ### C0262. Net drop path search follows an openable wall without a child segment
 
@@ -2425,12 +2383,6 @@ if (IS_CHILD(seg2))
 	if (object_nearby_aux(seg2, object_type, object_id, depth-1))
 		return 1;
 ```
-
-### W02. object_create_egg returns an unset object number when nothing is contained
-
-`main/fireball.c` object_create_egg, line 691
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:691: object_create_egg returns an unset object number when nothing is contained. The fix initialises objnum to -1.
 
 ### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
 
@@ -2810,24 +2762,6 @@ In gamesave.c load_level(), which every level start and savegame restore goes th
 	init_exploding_walls();	//forget wall explosions of the previous level
 (with an extern declaration of init_exploding_walls from fireball.c)
 ```
-
-### W10. new_mode unset for an unknown cockpit mode
-
-`main/game.c` toggle_cockpit, line 730
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/game.c:758: new_mode unset for an unknown cockpit mode. The fix returns in a default case.
-
-### H07. Game runs too fast above 150 frames per second
-
-`main/game.c` calc_frame_time, line 1075 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H07: "Game runs too fast above 150 frames per second". MAP.md H07 "Game runs too fast above 150 frames per second" (Main loop, HUD, original main/game.c:1288, D1X main/game.c:1558, confidence high, checked): The original raises any frame time below 1/150 s to 1/150 s but does not wait, so on a machine drawing faster than that the game clock runs ahead of real time. Out of reach for most 1995 hardware at normal settings, certain on a modern one. D1X removes the lower limit and waits until 1/maxfps has passed. The Mac release has the same construction with a limit of 1/60 s. Our fix keeps the limit and waits (delay(1)) until at least 1/150 s has passed, so our tree has a 150 fps limit (see G13).
-
-### W03. "CRUISE 0%" is drawn also when not cruising
-
-`main/game.c` game_draw_hud_stuff, line 1339
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/game.c:1532: "CRUISE 0%" is drawn also when not cruising (only the position code was under "if (Cruise_speed > 0)"). The fix puts the gr_printf under the condition too.
 
 ### C0297. Demo rear view switched off at once after the viewer once held the rear-view key
 
@@ -3414,12 +3348,6 @@ for (j=0; j<ControlCenterTriggers.num_links; j++)
 	}
 ```
 
-### P01. Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly
-
-`main/gamesave.c` load_game_data, line 1070
-
-BUGS.md section 3, found while porting: main/gamesave.c:1451, 1453: stray ";" after two for loops: reactor triggers of level files whose record is not 42 bytes long are read wrongly and one value is written past the array. The fix removes the two semicolons.
-
 ### C0347. Object with negative segment number in a level writes Segments[-1]
 
 `main/gamesave.c` load_game_data, line 1111 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 148c0f44c](https://github.com/dxx-rebirth/dxx-rebirth/commit/148c0f44c8579efe5babcde15b0e144e6b96eaad)
@@ -3713,12 +3641,6 @@ Proposed repair:
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
 ```
-
-### W14. strncpy leaves a text unterminated when it fills the buffer
-
-`main/gameseq.c`, line 801
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): gameseq, mission, newdemo: strncpy leaves a text unterminated when it fills the buffer (also scores.c, kconfig.c). Fixed in main/gameseq.c (callsign copies at lines 801, 830 and in RegisterPlayer), main/mission.c (build_mission_list, names that do not fit are skipped), main/newdemo.c (newdemo_stop_playback), main/scores.c (scores_maybe_add_player) and main/kconfig.c (kc_drawitem).
 
 ### C0396. Anarchy player dying in the mine on the last level enters the high score list
 
@@ -4017,24 +3939,6 @@ if ( temp==hud_first )	{
 }
 ```
 
-### P03. Pointer to history[-1] in the i-glasses head tracking filter
-
-`main/iglasses.c` initHistory
-
-BUGS.md section 3, found while porting: main/iglasses.c:350: pointer to history[-1]. The fix points hRestart at history[0] and makes filterFIR wrap from the first entry to the last instead of stepping to history[-1]. The file no longer exists: it was removed later (commit "Remove VR headset and 3D glasses support").
-
-### W06. Reads Iport->status while Iport is null
-
-`main/iglasses.c` iglasses_init_tracking
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/iglasses.c:124: reads Iport->status while Iport is null (in the error message for a failed port open). The fix drops the argument. The file no longer exists (removed later by commit "Remove VR headset and 3D glasses support").
-
-### W05. DOS version text printed with "%d.d" instead of "%d.%d"
-
-`main/inferno.c` check_dos_version
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/inferno.c:895: the DOS version text is printed with "%d.d" instead of "%d.%d". Fixed; the function check_dos_version no longer exists in inferno.c (removed later by commit "Remove the DOS start-up checks").
-
 ### C0417. '-socket' as last command line argument crashes at start-up
 
 `main/inferno.c` main, line 914 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -4190,12 +4094,6 @@ if ( kc_keyboard[39].value < 255 ) Cruise_speed += speed_factor*key_down_time(kc
 if ( kc_keyboard[40].value < 255 ) Cruise_speed -= speed_factor*key_down_time(kc_keyboard[40].value)*80;
 if ( kc_keyboard[41].value < 255 ) Cruise_speed -= speed_factor*key_down_time(kc_keyboard[41].value)*80;
 ```
-
-### H04. Score table between levels can close at once because of an unset variable
-
-`main/kmatrix.c` kmatrix_view, line 275 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H04: "Unset variable can close the score table at once". MAP.md H04 "Score table between levels can close at once because of an unset variable" (Network, original main/kmatrix.c:275 (unset), 319 (test), D1X main/kmatrix.c:308, confidence high): kmatrix_view passes the address of 'key' to the polling function, which writes it only when everyone is ready, and then tests key < -1. With a negative leftover value on the stack the score table closes after the first pass. Whether it happened with the Watcom build depends on stack contents and was not tested. The fix initialises key to 0.
 
 ### C0442. Game hangs when a smart blob reuses the dead boss's object slot
 
@@ -4822,18 +4720,6 @@ Proposed repair:
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
 ```
-
-### W17. Loops over the players to search the two team names, reads past team_name
-
-`main/multi.c` multi_message_feedback, line 976
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/multi.c:982: loops over the players to search the two team names, reads past team_name. The fix loops over the 2 teams.
-
-### W18. Player names copied into the 200 byte feedback_result without a bound
-
-`main/multi.c` multi_message_feedback, line 998
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/multi.c:1004: player names are copied into the 200 byte feedback_result without a bound. The fix limits each name to CALLSIGN_LEN.
 
 ### C0528. Message feedback line with '%' in a name is used as printf format
 
@@ -5486,12 +5372,6 @@ memset(&me, 0, sizeof(sequence_packet));
 /* same in network_wait_for_sync before me.type = PID_QUIT_JOINING */
 ```
 
-### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
-
-`main/network.c` network_send_endlevel_sub, line 1135 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H05: "Sends uninitialised bytes in two packets". MAP.md H05 "Uninitialised stack bytes are sent in end-of-level and refusal packets" (Network, original main/network.c:1132 and 1074, D1X main/network.c:1285, confidence high): Only the sender's own row of the 8x8 kill table is filled, the remaining time is left unset for players no longer in the mine, and the refusal packet has no sender address. Receivers do not use these fields. D1X clears or fills them. The fix clears both packets with memset (network_send_endlevel_sub, network_dump_player at network.c:1074).
-
 ### C0575. Demo playback percentage wrong for demo files above about 43 MB
 
 `main/newdemo.c` newdemo_get_percent_done, line 857 · minor · long session · source: [DXX-Rebirth, since its first commit](https://github.com/dxx-rebirth/dxx-rebirth/blob/5bdea2b5a41e71a9e5315ed559f1b2021e1c0a98/main/newdemo.c)
@@ -6073,18 +5953,6 @@ static int nd_starting = 0;
 	longjmp(LeaveGame,0);
 ```
 
-### S02. Slider text: sprintf from and into the same buffer, 4 times
-
-`main/newmenu.c` draw_item, line 814
-
-BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/newmenu.c builds the slider text with sprintf from and into the same buffer, 4 times (draw_item and newmenu_do3). The fix uses strcat. BUGS.md has no ID for this row; S02 is made up.
-
-### W08. HMSendString returns nothing, modem.c uses the result
-
-`main/nocomlib.c` HMSendString, line 97
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/nocomlib.c:112: HMSendString returns nothing, modem.c uses the result. The fix returns 1 (no modem).
-
 ### C0820. A 0x0 bitmap in the pig makes drawing an object blob divide by zero
 
 `main/object.c` draw_object_blob · crash or hang · damaged or hostile file
@@ -6216,18 +6084,6 @@ if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
 ```
 
-### W12. best_side unset with broken level data
-
-`main/physics.c` do_physics_align_object, line 319
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/physics.c:321: best_side unset with broken level data. The fix initialises it to -1 and returns when no side normal is usable.
-
-### W19. strncpy leaves the name of a sound unterminated when it fills 12 bytes
-
-`main/piggy.c` piggy_register_sound, line 480
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/piggy.c:531: strncpy leaves the name of a sound unterminated when it fills 12 bytes. The fix terminates it.
-
 ### C0654. Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later
 
 `main/piggy.c` piggy_init, line 616 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 6d8cc7ff3](https://github.com/dxx-rebirth/dxx-rebirth/commit/6d8cc7ff302c4a1e570acc18d1318ba46f37b69e)
@@ -6344,12 +6200,6 @@ if ( zsize < 4 || zsize >= Piggy_bitmap_cache_size )
 	Error( "Bad bitmap size %d in pig file\n", zsize );
 ```
 
-### H12. Pilot file opened with a name padded by spaces
-
-`main/playsave.c` read_player_file, line 374 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H12: "Pilot file name padded with spaces". MAP.md H12 "Pilot file opened with a name padded by spaces" (Menus, controls, original main/playsave.c:374, D1X main/playsave.c:1235, confidence high, checked): read_player_file() builds the name with "%8s.plr", so a pilot called BOB is opened as "     BOB.plr" although it was written as "BOB.plr". The released DOS game loads its pilots, so DOS evidently drops the leading spaces (not tested here); on other systems every callsign shorter than 8 letters fails to load. The fix uses "%s.plr".
-
 ### C0660. Highest-level count in a pilot file overflows highest_levels[]
 
 `main/playsave.c` read_player_file, line 428 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
@@ -6372,12 +6222,6 @@ if (n_highest_levels < 0 || n_highest_levels > MAX_MISSIONS) {
 	return -1;
 }
 ```
-
-### H18. Builds without network support skip the wrong length in pilot files
-
-`main/playsave.c` read_player_file, line 458 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H18: "Builds without NETWORK skip the wrong length". MAP.md H18 "Builds without network support skip the wrong length in pilot files" (Menus, controls, original main/playsave.c:458, D1X main/playsave.c:1325, confidence high): Without NETWORK the four taunt messages are skipped with 48*len instead of 4*len, so the control settings are read from past the end of the file. The released game was built with network support, so players never saw this. The fix skips 4*len.
 
 ### C0663. Level object with a negative or too large model number crashes the renderer
 
@@ -6494,12 +6338,6 @@ Proposed repair:
 	}
 ```
 
-### H09. Object sorting uses an inconsistent compare function
-
-`main/render.c` build_object_lists, line 1439 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H09: "Object sorting with a compare function qsort cannot work with". MAP.md H09 "Object sorting uses an inconsistent compare function" (Main loop, HUD, original main/render.c:1514, D1X main/render.c:1590, confidence high, checked): The comparison puts shots and explosions in front of any object they overlap and otherwise sorts by distance, which can give contradictory results for three objects; Watcom's qsort tolerates that, others can read outside the list. D1X simply disabled the overlap rule, so in D1X a shot or explosion overlapping a robot can be drawn behind it, unlike in the original. For a port, keep the rule but use a sort that tolerates it, such as an insertion sort. The Mac release still has the original function. Our fix keeps the rule and replaces qsort with an insertion sort.
-
 ### C0690. Gun position walk trusts submodel numbers from the pig: overrun or endless loop
 
 `main/robot.c` calc_gun_point, line 196 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0faa33d3d](https://github.com/dxx-rebirth/dxx-rebirth/commit/0faa33d3df9a5abe31260ea7936abfe3b56c7d9d)
@@ -6576,18 +6414,6 @@ Proposed repair:
 ```c
 	while (i < MAX_SONGS && cfgets(inputline, 80, fp )) {
 ```
-
-### H16. Unlimited string reads when parsing the song list
-
-`main/songs.c` songs_init, line 76 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H16: "Unlimited string reads from the song list". MAP.md H16 "Unlimited string reads when parsing the song list" (Menus, controls, original main/songs.c:75, D1X main/songs.c:95, confidence high, checked): songs_init() reads three names per line with %s into 16-byte fields. A hand-edited descent.sng with a longer name overwrites the next fields or entries. Stock names fit. D1X limits each field to 15 characters. Our fix does the same (%15s).
-
-### H17. Level music assumes the song list always holds 22 level songs
-
-`main/songs.c` songs_play_level_song, line 100 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H17: "Always expects 22 level songs". MAP.md H17 "Level music assumes the song list always holds 22 level songs" (Menus, controls, original main/songs.c:99, D1X main/songs.c:101, confidence low): The song number is taken modulo a fixed 22. With a shorter descent.sng the original asks for an empty file name and later levels have no music; D1X cycles through the songs actually listed. I could not check whether any registered data set ships a short list, so it may never occur with stock data. D1X divides by zero instead if the list has only the five non-level songs. Our fix cycles through the listed level songs and keeps 22 when the list has no level song, so it does not divide by zero.
 
 ### C0707. Savegame description without terminator overruns the stack when that slot is saved over
 
@@ -6971,12 +6797,6 @@ if (grid_w != grid_h)
 	Error("Terrain height map %s is not square",filename);
 ```
 
-### H10. Exit sequence terrain lighting reads past the end of the height map
-
-`main/terrain.c` get_pnt, line 445 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H10: "Reads past the end of the height map in the exit sequence". MAP.md H10 "Exit sequence terrain lighting reads past the end of the height map" (Main loop, HUD, original main/terrain.c:440, D1X main/terrain.c:447, confidence high, partly): The light table looks at neighbouring cells, so for the last row it reads up to one row beyond the allocated height data. Under DOS this only gives random heights at the edge, which can also shift the overall terrain brightness because minimum and maximum are taken from the same values; elsewhere it can crash. D1X clamps the row, and the column on the last row. Our fix clamps the same way in get_pnt.
-
 ### C0735. Terrain vertex light averages two wrong triangles
 
 `main/terrain.c` get_avg_light, line 481 · minor · normal play, 1.5 data
@@ -7014,24 +6834,6 @@ light_array = (ubyte *)malloc(grid_w*grid_h+(sizeof(ubyte))); //my hack -KRB
 memset(light_array, 0, grid_w*grid_h);
 ```
 
-### H15. Text file buffer has no terminator and can be overrun by one byte
-
-`main/text.c` load_text, line 126 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H15: "Text buffer one byte short, no terminator". MAP.md H15 "Text file buffer has no terminator and can be overrun by one byte" (Menus, controls, original main/text.c:140, D1X main/text.c:139, confidence high, checked): load_text() allocates exactly the file length. For a plain descent.tex it also stores the end-of-file marker, one byte past the buffer when the file has no CR characters, and the search for the next line runs off the end if the last newline is missing. The shareware descent.txb files I checked end in a newline, so stock data does not trigger it. D1X allocates one more byte and terminates the text. Our fix does the same.
-
-### S03. Overlapping strcpy when expanding escape sequences
-
-`main/text.c` load_text, line 188
-
-BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/text.c expands escape sequences with an overlapping strcpy(p+1,p+2). The fix uses memmove. BUGS.md has no ID for this row; S03 is made up.
-
-### W16. bitmap_canv unset for an unknown Animating_bitmap_type
-
-`main/titles.c` show_bitmap_frame, line 425
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/titles.c:441: bitmap_canv unset for an unknown Animating_bitmap_type. The fix returns in the default case.
-
 ### C0757. Briefing $R robot number of 30 or more reads past Robot_info
 
 `main/titles.c` show_spinning_robot_frame, line 522 · crash or hang · third-party levels or missions · source: DXX-Rebirth, current code
@@ -7052,12 +6854,6 @@ robot_num = get_message_num(&message);
 if (robot_num >= N_robot_types || Robot_info[robot_num].model_num == -1)
 	robot_num = -1;
 ```
-
-### H14. Missing briefing picture calls printf with a null format string
-
-`main/titles.c` load_briefing_screen, line 608 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H14: "printf with a null format string". MAP.md H14 "Missing briefing picture calls printf with a null format string" (Menus, controls, original main/titles.c:623, D1X main/titles.c:665, confidence high, checked): A debug line written as printf(0, ...) instead of mprintf((0, ...)) runs when a briefing PCX cannot be loaded. DOS prints whatever is at address 0; elsewhere it crashes. Only reachable with missing or broken data files. D1X commented it out. The fix turns it into mprintf((0, ...)).
 
 ### C0742. Briefing parser loops skip to newline without an end test and run off the text
 
@@ -7186,12 +6982,6 @@ get_briefing_message: if (screen_num != cur_screen) return NULL; before return t
 show_briefing_text: if (message_ptr == NULL) return 0;
 show_briefing_message, after ch = *message++;: if (ch == 0) break;
 ```
-
-### H13. Briefing file name without an extension writes through a null pointer
-
-`main/titles.c` load_screen_text, line 958 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H13: "Briefing name without extension writes through a null pointer". MAP.md H13 "Briefing file name without an extension writes through a null pointer" (Menus, controls, original main/titles.c:971, D1X main/titles.c:1047, confidence high, checked): load_screen_text() cuts the name at strrchr(name,'.') without checking the result. A third-party .msn file may name its briefing without an extension; the original then stores a zero byte at address 0, which DOS lets pass and protected systems turn into a crash. The fix checks the pointer.
 
 ### C0760. Weapon vclip with play_time 0 in damaged data hangs the renderer
 
@@ -7455,12 +7245,6 @@ Proposed repair:
 ```c
 if (num_picked_up>1) {
 ```
-
-### W07. Memory statistic reads before the allocated block, so it is garbage
-
-`mem/mem.c` mem_malloc, line 457
-
-BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): mem/mem.c:462: reads before the allocated block, the statistic is garbage. The fix counts blocks instead of reading a size from in front of the block.
 
 ### C0021. Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays
 
@@ -7775,6 +7559,294 @@ BUGS.md A05 (vecmat/vecmat.asm:382) is the same bug as MAP.md B24 "Scaling a vec
 BUGS.md A08 (vecmat/vecmat.asm, vm_vec_perp): vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000. The scaling loop in check_vec shifted the value with sar, which never clears the sign bit; the fix uses shr.
 
 ## Fixed
+
+### W13. Size unset for a picture that is neither PBM nor ILBM
+
+`iff/iff.c` parse_body, line 429
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): iff/iff.c:410: size unset for a picture that is neither PBM nor ILBM. The fix returns IFF_CORRUPT for other types.
+
+### H22. IFF reader passes an uninitialised width and height to the parser
+
+`iff/iff.c` iff_parse_bitmap, line 897 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and height passed on unset". MAP.md H22 "IFF reader passes an uninitialised width and height to the parser" (Engine, original iff/iff.c:879, D1X iff/iff.c:874, confidence high): Width and height are only set when a bitmap buffer is supplied, but are always copied later. The copies are only compared when a buffer exists, so the result is correct; it only upsets memory checkers. The fix sets them to 0 when no buffer is supplied.
+
+### H01. Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models)
+
+`main/bmread.c` bm_init_use_tbl · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H01: "Null pointers on blank lines and unlit weapon models". MAP.md H01 "Null pointers used while reading bitmaps.tbl" (Gameplay, original main/bmread.c:497, D1X main/bmread.c:524, confidence high): A blank line, or an unlit animated texture on a weapon model, makes the parser use a null pointer. DOS lets this pass because address 0 is accessible; elsewhere it crashes. Only in builds that parse bitmaps.tbl (editor, shareware). Fixed in bm_init_use_tbl and bm_read_weapon. The file no longer exists: main/bmread.c was removed later with the level editor (commit "Remove the rest of the level editor").
+
+### W15. entry_side unset on the first segment of the exit flythrough
+
+`main/endlevel.c` do_endlevel_flythrough, line 1319
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/endlevel.c:1322: entry_side unset on the first segment of the exit flythrough. The fix takes the side opposite the exit side on the first segment.
+
+### W09. exit_side unset when the level has no exit side
+
+`main/endlevel.c` load_endlevel_data, line 1683
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/endlevel.c:1696: exit_side unset when the level has no exit side. The fix leaves load_endlevel_data (no exit sequence) when no exit segment is found, where the original only had Assert(exit_segnum!=-1).
+
+### W01. Explosion spin force: y and z of the player's own blasts halved once too often
+
+`main/fireball.c` object_create_explosion_sub, line 233
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:235: spin force of an explosion: y and z of the player's own blasts halved once too often (only x was under the condition). The fix puts the three divisions in braces.
+
+### S01. Reads Walls[-1] when a side has no wall
+
+`main/fireball.c` door_is_openable_by_player, line 395
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/fireball.c reads Walls[-1] when a side has no wall. The wall type was read before the test for wall_num == -1; the fix reads it after the test. BUGS.md has no ID for this row; S01 is made up.
+
+### W02. object_create_egg returns an unset object number when nothing is contained
+
+`main/fireball.c` object_create_egg, line 691
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:691: object_create_egg returns an unset object number when nothing is contained. The fix initialises objnum to -1.
+
+### W10. new_mode unset for an unknown cockpit mode
+
+`main/game.c` toggle_cockpit, line 730
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/game.c:758: new_mode unset for an unknown cockpit mode. The fix returns in a default case.
+
+### H07. Game runs too fast above 150 frames per second
+
+`main/game.c` calc_frame_time, line 1075 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H07: "Game runs too fast above 150 frames per second". MAP.md H07 "Game runs too fast above 150 frames per second" (Main loop, HUD, original main/game.c:1288, D1X main/game.c:1558, confidence high, checked): The original raises any frame time below 1/150 s to 1/150 s but does not wait, so on a machine drawing faster than that the game clock runs ahead of real time. Out of reach for most 1995 hardware at normal settings, certain on a modern one. D1X removes the lower limit and waits until 1/maxfps has passed. The Mac release has the same construction with a limit of 1/60 s. Our fix keeps the limit and waits (delay(1)) until at least 1/150 s has passed, so our tree has a 150 fps limit (see G13).
+
+### W03. "CRUISE 0%" is drawn also when not cruising
+
+`main/game.c` game_draw_hud_stuff, line 1339
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/game.c:1532: "CRUISE 0%" is drawn also when not cruising (only the position code was under "if (Cruise_speed > 0)"). The fix puts the gr_printf under the condition too.
+
+### P01. Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly
+
+`main/gamesave.c` load_game_data, line 1070
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found while porting: main/gamesave.c:1451, 1453: stray ";" after two for loops: reactor triggers of level files whose record is not 42 bytes long are read wrongly and one value is written past the array. The fix removes the two semicolons.
+
+### W14. strncpy leaves a text unterminated when it fills the buffer
+
+`main/gameseq.c`, line 801
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): gameseq, mission, newdemo: strncpy leaves a text unterminated when it fills the buffer (also scores.c, kconfig.c). Fixed in main/gameseq.c (callsign copies at lines 801, 830 and in RegisterPlayer), main/mission.c (build_mission_list, names that do not fit are skipped), main/newdemo.c (newdemo_stop_playback), main/scores.c (scores_maybe_add_player) and main/kconfig.c (kc_drawitem).
+
+### P03. Pointer to history[-1] in the i-glasses head tracking filter
+
+`main/iglasses.c` initHistory
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found while porting: main/iglasses.c:350: pointer to history[-1]. The fix points hRestart at history[0] and makes filterFIR wrap from the first entry to the last instead of stepping to history[-1]. The file no longer exists: it was removed later (commit "Remove VR headset and 3D glasses support").
+
+### W06. Reads Iport->status while Iport is null
+
+`main/iglasses.c` iglasses_init_tracking
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/iglasses.c:124: reads Iport->status while Iport is null (in the error message for a failed port open). The fix drops the argument. The file no longer exists (removed later by commit "Remove VR headset and 3D glasses support").
+
+### W05. DOS version text printed with "%d.d" instead of "%d.%d"
+
+`main/inferno.c` check_dos_version
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/inferno.c:895: the DOS version text is printed with "%d.d" instead of "%d.%d". Fixed; the function check_dos_version no longer exists in inferno.c (removed later by commit "Remove the DOS start-up checks").
+
+### H04. Score table between levels can close at once because of an unset variable
+
+`main/kmatrix.c` kmatrix_view, line 275 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H04: "Unset variable can close the score table at once". MAP.md H04 "Score table between levels can close at once because of an unset variable" (Network, original main/kmatrix.c:275 (unset), 319 (test), D1X main/kmatrix.c:308, confidence high): kmatrix_view passes the address of 'key' to the polling function, which writes it only when everyone is ready, and then tests key < -1. With a negative leftover value on the stack the score table closes after the first pass. Whether it happened with the Watcom build depends on stack contents and was not tested. The fix initialises key to 0.
+
+### W17. Loops over the players to search the two team names, reads past team_name
+
+`main/multi.c` multi_message_feedback, line 976
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/multi.c:982: loops over the players to search the two team names, reads past team_name. The fix loops over the 2 teams.
+
+### W18. Player names copied into the 200 byte feedback_result without a bound
+
+`main/multi.c` multi_message_feedback, line 998
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/multi.c:1004: player names are copied into the 200 byte feedback_result without a bound. The fix limits each name to CALLSIGN_LEN.
+
+### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
+
+`main/network.c` network_send_endlevel_sub, line 1135 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H05: "Sends uninitialised bytes in two packets". MAP.md H05 "Uninitialised stack bytes are sent in end-of-level and refusal packets" (Network, original main/network.c:1132 and 1074, D1X main/network.c:1285, confidence high): Only the sender's own row of the 8x8 kill table is filled, the remaining time is left unset for players no longer in the mine, and the refusal packet has no sender address. Receivers do not use these fields. D1X clears or fills them. The fix clears both packets with memset (network_send_endlevel_sub, network_dump_player at network.c:1074).
+
+### S02. Slider text: sprintf from and into the same buffer, 4 times
+
+`main/newmenu.c` draw_item, line 814
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/newmenu.c builds the slider text with sprintf from and into the same buffer, 4 times (draw_item and newmenu_do3). The fix uses strcat. BUGS.md has no ID for this row; S02 is made up.
+
+### W08. HMSendString returns nothing, modem.c uses the result
+
+`main/nocomlib.c` HMSendString, line 97
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/nocomlib.c:112: HMSendString returns nothing, modem.c uses the result. The fix returns 1 (no modem).
+
+### W12. best_side unset with broken level data
+
+`main/physics.c` do_physics_align_object, line 319
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/physics.c:321: best_side unset with broken level data. The fix initialises it to -1 and returns when no side normal is usable.
+
+### W19. strncpy leaves the name of a sound unterminated when it fills 12 bytes
+
+`main/piggy.c` piggy_register_sound, line 480
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/piggy.c:531: strncpy leaves the name of a sound unterminated when it fills 12 bytes. The fix terminates it.
+
+### H12. Pilot file opened with a name padded by spaces
+
+`main/playsave.c` read_player_file, line 374 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H12: "Pilot file name padded with spaces". MAP.md H12 "Pilot file opened with a name padded by spaces" (Menus, controls, original main/playsave.c:374, D1X main/playsave.c:1235, confidence high, checked): read_player_file() builds the name with "%8s.plr", so a pilot called BOB is opened as "     BOB.plr" although it was written as "BOB.plr". The released DOS game loads its pilots, so DOS evidently drops the leading spaces (not tested here); on other systems every callsign shorter than 8 letters fails to load. The fix uses "%s.plr".
+
+### H18. Builds without network support skip the wrong length in pilot files
+
+`main/playsave.c` read_player_file, line 458 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H18: "Builds without NETWORK skip the wrong length". MAP.md H18 "Builds without network support skip the wrong length in pilot files" (Menus, controls, original main/playsave.c:458, D1X main/playsave.c:1325, confidence high): Without NETWORK the four taunt messages are skipped with 48*len instead of 4*len, so the control settings are read from past the end of the file. The released game was built with network support, so players never saw this. The fix skips 4*len.
+
+### H09. Object sorting uses an inconsistent compare function
+
+`main/render.c` build_object_lists, line 1439 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H09: "Object sorting with a compare function qsort cannot work with". MAP.md H09 "Object sorting uses an inconsistent compare function" (Main loop, HUD, original main/render.c:1514, D1X main/render.c:1590, confidence high, checked): The comparison puts shots and explosions in front of any object they overlap and otherwise sorts by distance, which can give contradictory results for three objects; Watcom's qsort tolerates that, others can read outside the list. D1X simply disabled the overlap rule, so in D1X a shot or explosion overlapping a robot can be drawn behind it, unlike in the original. For a port, keep the rule but use a sort that tolerates it, such as an insertion sort. The Mac release still has the original function. Our fix keeps the rule and replaces qsort with an insertion sort.
+
+### H16. Unlimited string reads when parsing the song list
+
+`main/songs.c` songs_init, line 76 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H16: "Unlimited string reads from the song list". MAP.md H16 "Unlimited string reads when parsing the song list" (Menus, controls, original main/songs.c:75, D1X main/songs.c:95, confidence high, checked): songs_init() reads three names per line with %s into 16-byte fields. A hand-edited descent.sng with a longer name overwrites the next fields or entries. Stock names fit. D1X limits each field to 15 characters. Our fix does the same (%15s).
+
+### H17. Level music assumes the song list always holds 22 level songs
+
+`main/songs.c` songs_play_level_song, line 100 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H17: "Always expects 22 level songs". MAP.md H17 "Level music assumes the song list always holds 22 level songs" (Menus, controls, original main/songs.c:99, D1X main/songs.c:101, confidence low): The song number is taken modulo a fixed 22. With a shorter descent.sng the original asks for an empty file name and later levels have no music; D1X cycles through the songs actually listed. I could not check whether any registered data set ships a short list, so it may never occur with stock data. D1X divides by zero instead if the list has only the five non-level songs. Our fix cycles through the listed level songs and keeps 22 when the list has no level song, so it does not divide by zero.
+
+### H10. Exit sequence terrain lighting reads past the end of the height map
+
+`main/terrain.c` get_pnt, line 445 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H10: "Reads past the end of the height map in the exit sequence". MAP.md H10 "Exit sequence terrain lighting reads past the end of the height map" (Main loop, HUD, original main/terrain.c:440, D1X main/terrain.c:447, confidence high, partly): The light table looks at neighbouring cells, so for the last row it reads up to one row beyond the allocated height data. Under DOS this only gives random heights at the edge, which can also shift the overall terrain brightness because minimum and maximum are taken from the same values; elsewhere it can crash. D1X clamps the row, and the column on the last row. Our fix clamps the same way in get_pnt.
+
+### H15. Text file buffer has no terminator and can be overrun by one byte
+
+`main/text.c` load_text, line 126 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H15: "Text buffer one byte short, no terminator". MAP.md H15 "Text file buffer has no terminator and can be overrun by one byte" (Menus, controls, original main/text.c:140, D1X main/text.c:139, confidence high, checked): load_text() allocates exactly the file length. For a plain descent.tex it also stores the end-of-file marker, one byte past the buffer when the file has no CR characters, and the search for the next line runs off the end if the last newline is missing. The shareware descent.txb files I checked end in a newline, so stock data does not trigger it. D1X allocates one more byte and terminates the text. Our fix does the same.
+
+### S03. Overlapping strcpy when expanding escape sequences
+
+`main/text.c` load_text, line 188
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/text.c expands escape sequences with an overlapping strcpy(p+1,p+2). The fix uses memmove. BUGS.md has no ID for this row; S03 is made up.
+
+### W16. bitmap_canv unset for an unknown Animating_bitmap_type
+
+`main/titles.c` show_bitmap_frame, line 425
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/titles.c:441: bitmap_canv unset for an unknown Animating_bitmap_type. The fix returns in the default case.
+
+### H14. Missing briefing picture calls printf with a null format string
+
+`main/titles.c` load_briefing_screen, line 608 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H14: "printf with a null format string". MAP.md H14 "Missing briefing picture calls printf with a null format string" (Menus, controls, original main/titles.c:623, D1X main/titles.c:665, confidence high, checked): A debug line written as printf(0, ...) instead of mprintf((0, ...)) runs when a briefing PCX cannot be loaded. DOS prints whatever is at address 0; elsewhere it crashes. Only reachable with missing or broken data files. D1X commented it out. The fix turns it into mprintf((0, ...)).
+
+### H13. Briefing file name without an extension writes through a null pointer
+
+`main/titles.c` load_screen_text, line 958 · source: D1X bugfix
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H13: "Briefing name without extension writes through a null pointer". MAP.md H13 "Briefing file name without an extension writes through a null pointer" (Menus, controls, original main/titles.c:971, D1X main/titles.c:1047, confidence high, checked): load_screen_text() cuts the name at strrchr(name,'.') without checking the result. A third-party .msn file may name its briefing without an extension; the original then stores a zero byte at address 0, which DOS lets pass and protected systems turn into a crash. The fix checks the pointer.
+
+### W07. Memory statistic reads before the allocated block, so it is garbage
+
+`mem/mem.c` mem_malloc, line 457
+
+Fixed by the commit "Fix faults of the original which DOS hid".
+
+BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): mem/mem.c:462: reads before the allocated block, the statistic is garbage. The fix counts blocks instead of reading a size from in front of the block.
 
 ## Also found in the other ports
 

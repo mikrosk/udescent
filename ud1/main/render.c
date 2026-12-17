@@ -1641,9 +1641,18 @@ void build_object_lists(int n_segs)
 					}
 
 
-			//now call qsort
+			// sort_func is not transitive, which qsort does not allow
+			{
+				int si, sj;
+				sort_item tmp;
 
-			qsort(sort_list,n_sort_items,sizeof(*sort_list),sort_func);
+				for (si = 1; si < n_sort_items; si++) {
+					tmp = sort_list[si];
+					for (sj = si; sj > 0 && sort_func(&sort_list[sj-1], &tmp) > 0; sj--)
+						sort_list[sj] = sort_list[sj-1];
+					sort_list[sj] = tmp;
+				}
+			}
 
 			//now copy back into list
 

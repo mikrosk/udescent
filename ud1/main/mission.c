@@ -226,7 +226,10 @@ int build_mission_list(int anarchy_mode)
 				continue;
 			*t = 0;			//kill extension
 
-			strncpy( Mission_list[count].filename, temp, 9 );
+			if (strlen(temp) >= sizeof(Mission_list[count].filename))
+				continue;	//not a DOS name, does not fit
+
+			strcpy( Mission_list[count].filename, temp );
 			Mission_list[count].anarchy_only_flag = is_anarchy = 0;
 
 			mfile = fopen(find.name,"rt");
