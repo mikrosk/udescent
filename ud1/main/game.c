@@ -911,10 +911,7 @@ void game_init_render_buffers(int screen_mode, int render_w, int render_h, int u
 		Game_window_w 		= render_w;
 		Game_window_h		= render_h;
 
-		if ( render_h < 200 )
-			VR_offscreen_buffer = gr_create_canvas( render_w, 200 );
-		else
-			VR_offscreen_buffer = gr_create_canvas( render_w, render_h );
+		VR_offscreen_buffer = gr_create_canvas( render_w, render_h );
 		gr_init_sub_canvas( &VR_render_buffer, VR_offscreen_buffer, 0, 0, render_w, render_h );
 		game_init_render_sub_buffers( 0, 0, render_w, render_h );
 	}
@@ -950,12 +947,8 @@ int set_screen_mode(int sm)
 		break;
 	case SCREEN_GAME:
 		if (grd_curscreen->sc_mode != VR_screen_mode)	
-			if (gr_set_mode(VR_screen_mode))	{
-				if ( VR_screen_mode != SM_640x480V )	
-					Error("Cannot set screen mode for game!");
-				else
-					Error( "Cannot set screen mode for game!\nMake sure that you have a VESA driver loaded\nthat can display 640x480 in 256 colors.\n" );
-			}
+			if (gr_set_mode(VR_screen_mode))
+				Error("Cannot set screen mode for game!");
 
 		if ( max_window_h == 0 )	{
 			max_window_h = grd_curscreen->sc_h - GameBitmaps[cockpit_bitmap[CM_STATUS_BAR].index].bm_h;

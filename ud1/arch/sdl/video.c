@@ -22,8 +22,8 @@
  * The game draws straight into the SDL surface when SDL gives a software
  * surface that needs no locking. Otherwise it draws into video_memory: in
  * the 320x200 mode through the shadow surface, which is blitted to the
- * hardware surface, and in all other modes, where showing copies the page
- * the game has selected.
+ * hardware surface, and in the modes it flips pages in (320x400, 640x480),
+ * where showing copies the page the game has selected.
  */
 static ubyte video_memory[VIDEO_MEMORY_SIZE];
 unsigned char *gr_video_memory = video_memory;
@@ -33,7 +33,7 @@ int gr_installed = 0;
 
 static SDL_Surface *screen;
 static SDL_Surface *shadow;		/* video_memory as a surface, in front of a hardware screen */
-static int mode_w, mode_h;		/* size of the mode the game has set */
+static int mode_w;			/* width of the mode the game has set */
 static int paged;			/* the game draws pages into video_memory */
 static int screen_start;		/* offset of the shown page in video_memory */
 
@@ -122,21 +122,19 @@ static int shown_this_period(void) { return 0; }
 static void wait_period(void) {}
 #endif
 
-/* Copies the shown page into the screen surface, with doubled columns if that is twice as wide, 320x100 with doubled lines */
+/* Copies the shown page into the screen surface, with doubled columns if that is twice as wide */
 static void copy_page(void)
 {
 	ubyte *src = video_memory + screen_start, *dst;
 	int x, y;
 
-	for (y = 0; y < screen->h; y++) {
+	for (y = 0; y < screen->h; y++, src += mode_w) {
 		dst = (ubyte *)screen->pixels + y * screen->pitch;
 		if (screen->w > mode_w)
 			for (x = 0; x < mode_w; x++, dst += 2)
 				dst[0] = dst[1] = src[x];
 		else
 			memcpy(dst, src, mode_w);
-		if (mode_h != 100 || (y & 1))
-			src += mode_w;
 	}
 }
 
@@ -196,16 +194,13 @@ void gr_sync_display()
 	sdl_pump_events();
 }
 
-/* The modes of the original's command line; 19 is 320x100 */
+/* 320x400 is the mode of the automap */
 static int mode_size(int mode, int *w, int *h)
 {
 	*w = 320;
 	switch (mode) {
-	case 19:		*h = 100; break;
 	case SM_320x200C:	*h = 200; break;
-	case SM_320x240U:	*h = 240; break;
 	case SM_320x400U:	*h = 400; break;
-	case SM_640x400V:	*w = 640; *h = 400; break;
 	case SM_640x480V:	*w = 640; *h = 480; break;
 	default:
 		return 0;
@@ -238,16 +233,14 @@ static int mode_offered(int w, int h, Uint32 flags)
 	return 0;
 }
 
-/* 320x100 is shown with doubled lines, 320x400 with doubled columns unless there is a fullscreen 320x400 mode */
+/* 320x400 is shown with doubled columns unless there is a fullscreen 320x400 mode */
 static void set_window(int w, int h)
 {
 	Uint32 flags = SDL_HWSURFACE | VIDEO_BUFFERING | SDL_HWPALETTE | (screen ? screen->flags & SDL_FULLSCREEN : 0);
 	int sw = w, need_shadow;
 
 	paged = w != 320 || h != 200;
-	if (h == 100)
-		h = 200;
-	if (w == 320 && h == 400 && !((flags & SDL_FULLSCREEN) && mode_offered(w, h, flags)))
+	if (h == 400 && !((flags & SDL_FULLSCREEN) && mode_offered(w, h, flags)))
 		sw = 2 * w;
 	if (!screen || screen->w != sw || screen->h != h) {
 		if (shadow)
@@ -288,7 +281,6 @@ int gr_set_mode(int mode)
 
 	set_window(w, h);
 	mode_w = w;
-	mode_h = h;
 	screen_start = 0;
 	memset(video_memory, 0, sizeof(video_memory));
 

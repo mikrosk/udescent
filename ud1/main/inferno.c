@@ -954,46 +954,13 @@ int main(int argc,char **argv)
 		int screen_compatible = 1;
 		int use_double_buffer = 0;
 
-		if ( FindArg( "-320x240" ))	{
-			if (Inferno_verbose) printf( "Using 320x240 ModeX...\n" );
-			screen_mode = SM_320x240U; 
-			screen_width = 320;	
-			screen_height = 240;
-			screen_compatible = 0;
-			use_double_buffer = 1;
-		}
-		if ( FindArg( "-320x400" ))	{
-			if (Inferno_verbose) printf( "Using 320x400 ModeX...\n" );
-			screen_mode = SM_320x400U; 
-			screen_width = 320;	
-			screen_height = 400;
-			screen_compatible = 0;
-			use_double_buffer = 1;
-		}
-
-		if ( FindArg( "-640x400" ))	{
-			if (Inferno_verbose) printf( "Using 640x400 VESA...\n" );
-			screen_mode = SM_640x400V; 
-			screen_width = 640;	
-			screen_height = 400;
-			screen_compatible = 0;
-			use_double_buffer = 1;
-		}
-
 		if ( FindArg( "-640x480" ))	{
-			if (Inferno_verbose) printf( "Using 640x480 VESA...\n" );
+			if (Inferno_verbose) printf( "Using 640x480...\n" );
 			screen_mode = SM_640x480V; 
 			screen_width = 640;	
 			screen_height = 480;
 			screen_compatible = 0;
 			use_double_buffer = 1;
-		}
-		if ( FindArg( "-320x100" ))	{
-			if (Inferno_verbose) printf( "Using 320x100 VGA...\n" );
-			screen_mode = 19; 
-			screen_width = 320;	
-			screen_height = 100;
-			screen_compatible = 0;
 		}
 
 		if ( FindArg( "-nodoublebuffer" ) )	{
