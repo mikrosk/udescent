@@ -24,7 +24,5 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 //#define _MARK_ON		//MARKS are OFF 
 //#define STORE_DEMO 1	//STORE_DEMO is OFF 
 #define PIGGY_USE_PAGING 1		//Don't use paging from pig file 
-//#define REQUIRE_CD 1	// Doesn't require a CD in drive 
-//#define USE_CD 1	// Doesn't use a CD in drive 
 //#define COMPACT_SEGS 1		// Not building for Destination Saturn (OEM version) 
 #define NETWORK 1		// Not building for Destination Saturn (OEM version) 

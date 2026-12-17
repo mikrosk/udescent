@@ -56,25 +56,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #include "types.h"
 
-typedef struct dpmi_real_regs {
-    uint edi;
-    uint esi;
-    uint ebp;
-    uint reserved_by_system;
-    uint ebx;
-    uint edx;
-    uint ecx;
-    uint eax;
-    ushort flags;
-    ushort es,ds,fs,gs,ip,cs,sp,ss;
-} dpmi_real_regs;
-
-#define DPMI_real_segment(P)	((((uint) (P)) >> 4) & 0xFFFF)
-#define DPMI_real_offset(P)	(((uint) (P)) & 0xF)
-
-// Returns a pointer to a temporary dos memory block. Size must be < 1024 bytes.
-extern void *dpmi_get_temp_low_buffer( int size );
-extern void dpmi_real_int386x( ubyte intno, dpmi_real_regs * rregs );
 // returns 0 if failed...
 extern int dpmi_allocate_selector( void * address, int size, ushort * selector );
 extern int dpmi_modify_selector_base( ushort selector, void * address );

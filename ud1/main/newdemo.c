@@ -3539,18 +3539,6 @@ void newdemo_start_playback(char * filename)
 				NumFiles++;
 			} while( !_dos_findnext( &find ) );
 		}
-#ifdef USE_CD
-		if ( strlen(destsat_cdpath) )	{
-			char temp_spec[128];
-			strcpy( temp_spec, destsat_cdpath );
-			strcat( temp_spec, "*.DEM" );
-			if( !_dos_findfirst( temp_spec, _A_NORMAL, &find ) )	{
-				do	{
-					NumFiles++;
-				} while( !_dos_findnext( &find ) );
-			}
-		}
-#endif
 
 		if ( NumFiles == 0 ) { 
 			return;		// No files found!
@@ -3566,22 +3554,6 @@ void newdemo_start_playback(char * filename)
 				NumFiles++;
 			} while( !_dos_findnext( &find ) );
 		}
-#ifdef USE_CD
-		if ( strlen(destsat_cdpath) )	{
-			char temp_spec[128];
-			strcpy( temp_spec, destsat_cdpath );
-			strcat( temp_spec, "*.DEM" );
-			if( !_dos_findfirst( temp_spec, _A_NORMAL, &find ) )	{
-				do	{
-					if ( NumFiles==RandFileNum )	{
-						filename = find.name;
-						break;
-					}
-					NumFiles++;
-				} while( !_dos_findnext( &find ) );
-			}
-		}
-#endif
 		if ( filename==NULL) return;
 	}
 
@@ -3589,17 +3561,6 @@ void newdemo_start_playback(char * filename)
 
 		return;
 	infile = fopen( filename, "rb" );
-#ifdef USE_CD
-	if (infile==NULL)	{
-		// Read demo from CD??
-		if ( strlen(destsat_cdpath) )	{
-			char temp_spec[128];
-			strcpy( temp_spec, destsat_cdpath );
-			strcat( temp_spec, filename );
-			infile = fopen( temp_spec, "rb" );
-		}
-	}
-#endif
 	if (infile==NULL)	{
 		mprintf( (0, "Error reading '%s'\n", filename ));
 		return;

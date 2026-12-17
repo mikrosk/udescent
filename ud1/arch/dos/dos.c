@@ -1,4 +1,4 @@
-/* DOS, Watcom C library and DPMI services used by the game */
+/* DOS and Watcom C library services used by the game */
 
 #pragma pack(push)
 #pragma pack()
@@ -10,7 +10,6 @@
 #include <dos.h>
 #include <conio.h>
 #include "types.h"
-#include "dpmi.h"
 #include "div0.h"
 
 #undef rand
@@ -368,12 +367,6 @@ void _enable(void)
 int getch(void)
 {
 	return getchar();
-}
-
-void dpmi_real_int386x(ubyte intno, dpmi_real_regs *rregs)
-{
-	(void)intno;
-	(void)rregs;
 }
 
 int div0_init(int mode)

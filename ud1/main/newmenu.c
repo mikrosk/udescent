@@ -1619,38 +1619,6 @@ ReadFileNames:
 		} while( !_dos_findnext( &find ) );
 	}
 
-#ifdef USE_CD
-	// Seach CD for files if demo_mode and cd_mode
-	if ( strlen(destsat_cdpath) && demo_mode )	{
-		char temp_spec[128];
-		strcpy( temp_spec, destsat_cdpath );
-		strcat( temp_spec, filespec );
-
-		if( !_dos_findfirst( temp_spec, 0, &find ) )	{
-			do	{
-				if (NumFiles<MAX_FILES)	{
-
-					for (i=0; i<NumFiles; i++ )	{
-						if (!stricmp( &filenames[i*14], find.name ))
-							break;
-					}
-					if ( i < NumFiles ) continue;		// Don't use same demo twice!
-
-					strncpy( &filenames[NumFiles*14], find.name, 13 );
-					if ( player_mode )	{
-						char * p;
-						p = strchr(&filenames[NumFiles*14],'.');
-						if (p) *p = '\0';
-					}
-					NumFiles++;
-				} else {
-					break;
-				}
-			} while( !_dos_findnext( &find ) );
-		}
-	}
-#endif
-
 	if ( (NumFiles < 1) && demos_deleted )	{
 		exit_value = 0;
 		goto ExitFileMenu;
