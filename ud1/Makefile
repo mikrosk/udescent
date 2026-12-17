@@ -1,11 +1,13 @@
 # udescent: Descent 1
 #
 #   make                 needs gcc -m32; builds JWasm on first use
-#   make DEBUG=1         -O0 -g
+#   make DEBUG=1         -O0 -g, frame dumps with UD1_DUMP=dir [UD1_DUMP_EVERY=n]
 #   make SANITIZE=1      ASAN + UBSAN (implies DEBUG=1)
+#   make SDL_CONFIG=...  sdl-config of a 32-bit SDL 1.2 (tools/build-sdl.sh makes one)
 
 JWASM      ?= ../tools/build/jwasm/build/GccUnixR/jwasm
 OBJCOPY    ?= objcopy
+SDL_CONFIG ?= $(firstword $(wildcard ../tools/build/sdl/bin/sdl-config) sdl-config)
 DEBUG      ?= 0
 SANITIZE   ?= 0
 
@@ -29,6 +31,7 @@ endif
 
 ifeq ($(DEBUG),1)
 OPT := -O0 -g
+DEFS += -DDEBUG
 else
 OPT := -O2
 endif
@@ -38,7 +41,8 @@ CFLAGS := -std=gnu89 -funsigned-char -fno-strict-aliasing -fwrapv \
           -Wno-comment -Wno-unused-variable $(OPT) $(SANFLAGS) $(DEFS) \
           $(addprefix -I,$(INCDIRS)) -include arch/dos/watcom.h
 LDFLAGS := $(SANFLAGS)
-LIBS    := -lm
+LIBS     = $(shell $(SDL_CONFIG) --libs) -lm
+SDL_CFLAGS = $(shell $(SDL_CONFIG) --cflags)
 
 GAME_SRCS := \
 	main/inferno.c main/game.c main/gauges.c main/mglobal.c main/scores.c \
@@ -67,7 +71,7 @@ LIB_SRCS := \
 
 PLATFORM_SRCS := \
 	arch/dos/dos.c arch/x86/x86.c \
-	arch/sdl/video.c arch/sdl/key.c arch/sdl/mouse.c arch/sdl/joy.c \
+	arch/sdl/main.c arch/sdl/video.c arch/sdl/key.c arch/sdl/mouse.c arch/sdl/joy.c \
 	arch/sdl/timer.c arch/sdl/digi.c arch/sdl/midi.c arch/sdl/net.c
 
 ASM_SRCS := \
@@ -98,6 +102,8 @@ $(TARGET): $(OBJS)
 $(OBJDIR)/%.o: %.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(OBJDIR)/arch/sdl/%.o: CFLAGS += $(SDL_CFLAGS)
 
 $(GLUE_OBJS): $(OBJDIR)/%.o: %.asm
 	@mkdir -p $(@D)

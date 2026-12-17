@@ -195,6 +195,9 @@ void gr_show_canvas( grs_canvas *canv )
 	else if (canv->cv_bitmap.bm_type == BM_SVGA )
 		gr_vesa_setstart( canv->cv_bitmap.bm_x, canv->cv_bitmap.bm_y );
 
+	else if (canv->cv_bitmap.bm_type == BM_LINEAR )
+		gr_modex_setstart( canv->cv_bitmap.bm_x, canv->cv_bitmap.bm_y, gr_wait_for_retrace );
+
 		//	else if (canv->cv_bitmap.bm_type == BM_LINEAR )
 		// Int3();		// Get JOHN!
 		//gr_linear_movsd( canv->cv_bitmap.bm_data, (void *)0xA0000, 320*200);

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-49 fixed, 286 open, 83 open and waiting for a decision.
+50 fixed, 285 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -90,7 +90,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | open |
 | C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | open |
 | C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | open |
-| H11 | `main/automap.c` do_automap | Automap view turns too slowly at very high frame rates | D1X bugfix | open |
+| H11 | `main/automap.c` do_automap | Automap view turns too slowly at very high frame rates | D1X bugfix | fixed |
 | C0155 | `main/automap.c` add_segment_edges | Automap reads sides[-1] and a wild Walls[] entry for a door not linked back | DXX-Rebirth | open |
 | B06 | `main/bm.c` bm_init | No stars in the sky of the mine exit sequence | D1X bugfix | open, see REVIEW.md |
 | C0163 | `main/bm.c` bm_read_all | Robot table indices from the pig are used unchecked | DXX-Rebirth | open, see REVIEW.md |
@@ -1774,12 +1774,6 @@ char * Args[MAX_ARGS];
 ...
 for (i=0; i<argc && Num_args<MAX_ARGS; i++ )	{
 ```
-
-### H11. Automap view turns too slowly at very high frame rates
-
-`main/automap.c` do_automap, line 711 · source: D1X bugfix
-
-BUGS.md section 2 (faults of the original that DOS hid) row H11: "Turning nearly stops at very high frame rates; needs the retrace wait in video.c". MAP.md H11 "Automap view turns too slowly at very high frame rates" (Main loop, HUD, original main/automap.c:712, D1X main/automap.c:644, confidence medium): Turning on the map is computed from the time of one frame in small integers; with extremely short frames the rounding removes most of the movement. D1X waits until at least 1/100 s has passed per map frame and adds an option to release the processor meanwhile. Not reachable on the original hardware. The repair is in arch/sdl/video.c, not in automap.c: the commit "Add SDL video" emulates the 70 Hz vertical retrace (gr_sync_display waits for it) and passes the automap's page flip on in the linear 320x200 mode too, so the automap waits for the retrace instead of running at thousands of frames per second.
 
 ### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
 
@@ -7569,6 +7563,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and height passed on unset". MAP.md H22 "IFF reader passes an uninitialised width and height to the parser" (Engine, original iff/iff.c:879, D1X iff/iff.c:874, confidence high): Width and height are only set when a bitmap buffer is supplied, but are always copied later. The copies are only compared when a buffer exists, so the result is correct; it only upsets memory checkers. The fix sets them to 0 when no buffer is supplied.
+
+### H11. Automap view turns too slowly at very high frame rates
+
+`main/automap.c` do_automap, line 711 · source: D1X bugfix
+
+Fixed by the commit "Add SDL video".
+
+BUGS.md section 2 (faults of the original that DOS hid) row H11: "Turning nearly stops at very high frame rates; needs the retrace wait in video.c". MAP.md H11 "Automap view turns too slowly at very high frame rates" (Main loop, HUD, original main/automap.c:712, D1X main/automap.c:644, confidence medium): Turning on the map is computed from the time of one frame in small integers; with extremely short frames the rounding removes most of the movement. D1X waits until at least 1/100 s has passed per map frame and adds an option to release the processor meanwhile. Not reachable on the original hardware. The repair is in arch/sdl/video.c, not in automap.c: the commit "Add SDL video" emulates the 70 Hz vertical retrace (gr_sync_display waits for it) and passes the automap's page flip on in the linear 320x200 mode too, so the automap waits for the retrace instead of running at thousands of frames per second.
 
 ### H01. Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models)
 
