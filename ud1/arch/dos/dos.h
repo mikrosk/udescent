@@ -5,8 +5,6 @@
 
 #define _A_NORMAL	0x00
 
-#define _HARDERR_FAIL	3
-
 struct find_t {
 	char dir[260];			/* search state */
 	char pattern[64];
@@ -30,6 +28,5 @@ unsigned _dos_findnext(struct find_t *buf);
 void _dos_getdrive(unsigned *drive);
 void _dos_setdrive(unsigned drive, unsigned *total);
 unsigned _dos_getdiskfree(unsigned drive, struct diskfree_t *df);
-void _harderr(void *handler);
 
 #endif

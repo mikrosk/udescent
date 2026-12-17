@@ -352,11 +352,6 @@ unsigned _dos_getdiskfree(unsigned drive, struct diskfree_t *df)
 	return 0;
 }
 
-void _harderr(void *handler)
-{
-	(void)handler;
-}
-
 void delay(unsigned ms)
 {
 	usleep(ms * 1000);
@@ -379,13 +374,6 @@ void dpmi_real_int386x(ubyte intno, dpmi_real_regs *rregs)
 {
 	(void)intno;
 	(void)rregs;
-}
-
-int dpmi_lock_region(void *address, unsigned length)
-{
-	(void)address;
-	(void)length;
-	return 1;
 }
 
 int div0_init(int mode)

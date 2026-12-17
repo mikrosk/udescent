@@ -150,28 +150,16 @@ void cfile_use_alternate_hogdir( char * path )
 	}
 }
 
-extern int descent_critical_error;
-
 FILE * cfile_get_filehandle( char * filename, char * mode )
 {
 	FILE * fp;
 	char temp[128];
 	
-	descent_critical_error = 0;
 	fp = fopen( filename, mode );
-	if ( fp && descent_critical_error )	{
-		fclose(fp);
-		fp = NULL;
-	}
 	if ( (fp==NULL) && (AltHogdir_initialized) )	{
 		strcpy( temp, AltHogDir );
 		strcat( temp, filename );
-		descent_critical_error = 0;
 		fp = fopen( temp, mode );
-		if ( fp && descent_critical_error )	{
-			fclose(fp);
-			fp = NULL;
-		}
 	} 
 	return fp;
 }
