@@ -699,7 +699,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "multi.h"
 #include "songs.h"
 #include "cfile.h"
-#include "cdrom.h"
 #include "gameseq.h"
 
 #include "vers_id.h"
@@ -795,11 +794,6 @@ extern int digi_timer_rate;
 
 extern int Network_allow_socket_changes;
 
-#ifdef USE_CD
-char destsat_cdpath[128] = "";
-int find_descent_cd();
-#endif
-
 int main(int argc,char **argv)
 {
 	int i,t;
@@ -813,23 +807,6 @@ int main(int argc,char **argv)
 
 	if ( FindArg( "-verbose" ) )
 		Inferno_verbose = 1;
-
-#ifdef USE_CD
-	i=find_descent_cd();
-	if ( i>0 )		{
-		sprintf( destsat_cdpath, "%c:\\descent\\", i +'a' - 1  );
-		cfile_use_alternate_hogdir( destsat_cdpath );
-	} 
-#ifdef REQUIRE_CD
-	else {		// NOTE ABOVE LINK!!!!!!!!!!!!!!!!!!
-		printf( "\n\n" );
-		printf("Couldn't find the Descent CD-ROM.\n" );
-		printf("Please make sure that it is in your CD-ROM drive and\n" );
-		printf("that your CD-ROM drivers are loaded correctly.\n" );
-		exit(1);
-	}
-#endif
-#endif
 
 	load_text();
 
@@ -1214,101 +1191,3 @@ void show_order_form()
 }
 
 
-#ifdef USE_CD
-
-#include <dos.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-#include "dpmi.h"
-
-typedef struct {
-	char unit;
-	ushort dev_offset;
-	ushort dev_segment;
-} dev_list;
-
-typedef struct _Dev_Hdr {
-	unsigned int dev_next;
-	unsigned short dev_att;
-	ushort dev_stat;
-	ushort dev_int;
-	char dev_name[8];
-	short dev_resv;
-	char dev_letr;
-	char dev_units;
-} dev_header;
-
-int find_descent_cd()
-{
-	dpmi_real_regs rregs;
-		
-	// Get dos memory for call...
-	dev_list * buf;
-	dev_header *device;
-	int num_drives, i;
-	unsigned cdrive, cur_drive, cdrom_drive;
-
-	memset(&rregs,0,sizeof(dpmi_real_regs));
-	rregs.eax = 0x1500;
-	rregs.ebx = 0;
-	dpmi_real_int386x( 0x2f, &rregs );
-	if ((rregs.ebx & 0xffff) == 0) {
-		return -1;			// No cdrom
-	}
-	num_drives = rregs.ebx;
-
-	buf = (dev_list *)dpmi_get_temp_low_buffer( sizeof(dev_list)*26 );	
-	if (buf==NULL) {
-		return -2;			// Error getting memory!
-	}
-
-	memset(&rregs,0,sizeof(dpmi_real_regs));
-	rregs.es = DPMI_real_segment(buf);
-	rregs.ebx = DPMI_real_offset(buf);
-	rregs.eax = 0x1501;
-	dpmi_real_int386x( 0x2f, &rregs );
-	cdrom_drive = 0;
-	_dos_getdrive(&cdrive);
-	for (i = 0; i < num_drives; i++) {
-		device = (dev_header *)((buf[i].dev_segment<<4)+ buf[i].dev_offset);
-		_dos_setdrive(device->dev_letr,&cur_drive);
-		_dos_getdrive(&cur_drive);
-		if (cur_drive == device->dev_letr) {
-			if (!chdir("\\descent")) {
-				FILE * fp;
-				fp = fopen( "descent.hog", "rb" );	
-				if ( fp )	{
-					int write_failed = 1;
-					fclose(fp);
-					fp = fopen( "descent.tmp", "wb" );
-					if ( fp )	{
-						int temp = 0x15A90C23;
-						if ( fwrite( &temp, sizeof(int), 1, fp )==1 )	{
-							fp = fopen( "descent.tmp", "rb" );
-							if ( fp )	{
-								temp = 0;
-								if ( fread( &temp, sizeof(int), 1, fp )==1 )	{
-									if ( temp == 0x15A90C23 ) 
-										write_failed = 0;
-								}
-								fclose(fp);
-								unlink( "descent.tmp" );
-							}
-						}
-						fclose(fp);
-					}
-					if ( write_failed )	{
-						cdrom_drive = device->dev_letr;
-						break;
-					}
-				}
-			}
-		}				
-	}
-	_dos_setdrive(cdrive,&cur_drive);
-	return cdrom_drive;
-}
-
-#endif

@@ -52,10 +52,6 @@ extern char Menu_pcx_name[13];
 void check_joystick_calibration(void);
 void show_order_form(void);
 
-#ifdef USE_CD
-extern char destsat_cdpath[128];
-#endif
-
 #endif
 
 

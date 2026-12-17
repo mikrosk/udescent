@@ -370,12 +370,6 @@ int getch(void)
 	return getchar();
 }
 
-void dpmi_real_int386x(ubyte intno, dpmi_real_regs *rregs)
-{
-	(void)intno;
-	(void)rregs;
-}
-
 int div0_init(int mode)
 {
 	(void)mode;

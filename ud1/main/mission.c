@@ -266,74 +266,6 @@ int build_mission_list(int anarchy_mode)
 
 		} while( !_dos_findnext( &find ) && count<MAX_MISSIONS);
 	}
-#ifdef USE_CD
-	if ( strlen(destsat_cdpath) )	{
-		int i;
-		char temp_spec[128];
-		strcpy( temp_spec, destsat_cdpath );
-		strcat( temp_spec, "*.MSN" );
-		if( !_dos_findfirst( temp_spec, 0, &find ) )	{
-			do	{
-				FILE *mfile;
-				int is_anarchy;
-				char temp[13],*t;
-	
-				strcpy(temp,find.name);
-				if ((t = strchr(temp,'.')) == NULL)
-					continue;
-				*t = 0;			//kill extension
-
-				for (i=0; i<count; i++ )	{
-					if (!stricmp( Mission_list[i].filename, temp))
-						break;
-				}
-				if ( i < count ) continue;		// Don't use same mission twice!
-		
-				strncpy( Mission_list[count].filename, temp, 9 );
-				Mission_list[count].anarchy_only_flag = is_anarchy = 0;
-	
-				mfile = fopen(find.name,"rt");
-				if (!mfile)	{
-					strcpy( temp_spec, destsat_cdpath );
-					strcat( temp_spec, find.name );
-					mfile = fopen(temp_spec,"rt");
-				}
-				if (mfile) {
-					char *p;
-	
-					p = get_parm_value("name",mfile);
-	
-					if (p) {
-						char *t;
-						if ((t=strchr(p,';'))!=NULL)
-							*t=0;
-						t = p + strlen(p)-1;
-						while (isspace(*t)) t--;
-						strncpy(Mission_list[count].mission_name,p,MISSION_NAME_LEN);
-					}
-					else {
-						fclose(mfile);
-						continue;			//abort this mission file
-					}
-	
-					p = get_parm_value("type",mfile);
-	
-					//get mission type 
-					if (p)
-						Mission_list[count].anarchy_only_flag = is_anarchy = istok(p,"anarchy");
-	
-					fclose(mfile);
-	
-					if (!anarchy_mode && is_anarchy)
-						continue;		//skip this mission
-	
-					count++;
-				}
-	
-			} while( !_dos_findnext( &find ) && count<MAX_MISSIONS);
-		}
-	}
-#endif
 
 	if (count>1)
 		qsort(&Mission_list[1],count-1,sizeof(*Mission_list),(int (*)(const void *, const void *))ml_sort_func);
@@ -391,16 +323,6 @@ int load_mission(int mission_num)
 		cfile_use_alternate_hogfile(tmp);
 
 		mfile = fopen(buf,"rt");
-#ifdef USE_CD
-		if (mfile == NULL) {
-			if ( strlen(destsat_cdpath) )	{
-				char temp_spec[128];
-				strcpy( temp_spec, destsat_cdpath );
-				strcat( temp_spec, buf );
-				mfile = fopen( temp_spec, "rt" );
-			}
-		}
-#endif
 		if (mfile == NULL) {
 			Current_mission_num = -1;
 			return 0;		//error!
