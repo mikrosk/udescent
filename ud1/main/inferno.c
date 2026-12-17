@@ -694,7 +694,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "joy.h"
 #include "dpmi.h"
 #include "newmenu.h"
-#include "desc_id.h"
 #include "config.h"
 #include "joydefs.h"
 #include "multi.h"
@@ -704,9 +703,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "gameseq.h"
 
 #include "vers_id.h"
-
-static const char desc_id_checksum_str[] = DESC_ID_CHKSUM;
-char desc_id_exit_num = 0;
 
 int Function_mode=FMODE_MENU;		//game or menu?
 int Screen_mode=-1;					//game screen or menu screen?
@@ -736,46 +732,6 @@ do_heap_check()
 	}
 }
 #endif
-
-int registered_copy=0;
-char name_copy[sizeof(DESC_ID_STR)];
-
-void
-check_id_checksum_and_date()
-{
-	const char name[] = DESC_ID_STR;
-	char time_str[] = DESC_DEAD_TIME;
-	int i, found;
-	unsigned long *checksum, test_checksum;
-	time_t current_time, saved_time;
-
-	saved_time = (time_t)strtol(&(time_str[strlen(time_str) - 10]), NULL, 16);
-	if (saved_time == (time_t)0)
-		return;
-
-	strcpy(name_copy,name);
-	registered_copy = 1;
-
-	current_time = time(NULL);
-	if (current_time >= saved_time)
-		desc_id_exit_num = 1;
-
-	test_checksum = 0;
-	for (i = 0; i < strlen(name); i++) {
-		found = 0;	  
-		test_checksum += name[i];
-		if (((test_checksum / 2) * 2) != test_checksum)
-			found = 1;
-		test_checksum = test_checksum >> 1;
-		if (found)
-			test_checksum |= 0x80000000;
-	}
-	checksum = (unsigned long *)&(desc_id_checksum_str[0]);
-	if (test_checksum != *checksum)
-		desc_id_exit_num = 2;
-
-	printf ("%s %s\n", TXT_REGISTRATION, name);
-}
 
 int init_graphics()
 {
@@ -881,8 +837,6 @@ int main(int argc,char **argv)
 
 	printf("\nDESCENT   %s\n", VERSION_NAME);
 	printf("%s\n%s\n",TXT_COPYRIGHT,TXT_TRADEMARK);	
-
-	check_id_checksum_and_date();
 
 	if (FindArg( "-?" ) || FindArg( "-help" ) || FindArg( "?" ) )	{
 
@@ -1145,18 +1099,6 @@ int main(int argc,char **argv)
 	}
 
 	gr_palette_fade_out( title_pal, 32, 0 );
-
-	//check for special stamped version
-	if (registered_copy) {
-		nm_messagebox("EVALUATION COPY",1,"Continue",
-			"This special evaluation copy\n"
-			"of DESCENT has been issued to:\n\n"
-			"%s\n"
-			"\n\n    NOT FOR DISTRIBUTION",
-			name_copy);
-
-		gr_palette_fade_out( gr_palette, 32, 0 );
-	}
 
 	//kconfig_load_all();
 
