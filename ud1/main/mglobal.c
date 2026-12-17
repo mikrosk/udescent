@@ -206,14 +206,7 @@ char	Side_opposite[MAX_SIDES_PER_SEGMENT] = {WRIGHT, WBOTTOM, WLEFT, WTOP, WFRON
 
 #define TOLOWER(c) ((((c)>='A') && ((c)<='Z'))?((c)+('a'-'A')):(c))
 
-#ifdef PASSWORD
-#define encrypt(a,b,c,d)	a ^ TOLOWER((((int) PASSWORD)>>24)&255), \
-									b ^ TOLOWER((((int) PASSWORD)>>16)&255), \
-									c ^ TOLOWER((((int) PASSWORD)>>8)&255), \
-									d ^ TOLOWER((((int) PASSWORD))&255)
-#else
 #define encrypt(a,b,c,d) a,b,c,d
-#endif
 
 byte Side_to_verts[MAX_SIDES_PER_SEGMENT][4] = {
 			{encrypt(7,6,2,3)},			// left

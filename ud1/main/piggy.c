@@ -438,58 +438,6 @@ typedef struct DiskSoundHeader {
 ubyte BigPig = 0;
 
 
-//#define BUILD_PSX_DATA 1
-
-#ifdef BUILD_PSX_DATA
-FILE * count_file = NULL;
-
-int num_good=0,num_bad=0;
-int num_good64=0,num_bad64=0;
-
-void close_count_file()
-{
- 	if ( count_file )	{
-		fprintf( count_file,"Good = %d\n", num_good );
-		fprintf( count_file,"Bad = %d\n", num_bad );
-		fprintf( count_file,"64Good = %d\n", num_good64 );
-		fprintf( count_file,"64Bad = %d\n", num_bad64 );
-		fclose(count_file);
-		count_file=NULL;
-	}
-}
-
-void count_colors( int bnum, grs_bitmap * bmp )
-{
-	int i,colors;
-	ushort n[256];
-
-	quantize_colors( bnum, bmp );
-
-	if ( count_file == NULL )	{
-		atexit( close_count_file );
-		count_file = fopen( "bitmap.cnt", "wt" );
-	}
-	for (i=0; i<256; i++ )
-		n[i] = 0;
-
-	for (i=0; i<bmp->bm_w*bmp->bm_h; i++ )	{
-		n[bmp->bm_data[i]]++;
-	}
-
-	colors = 0;
-	for (i=0; i<256; i++ )
-		if (n[i]) colors++;
-
-	if ( colors > 16 )	{
-		if ( (bmp->bm_w==64) && (bmp->bm_h==64) ) num_bad64++;
-		num_bad++;
-		fprintf( count_file, "Bmp has %d colors (%d x %d)\n", colors, bmp->bm_w, bmp->bm_h );
-	} else {
-		if ( (bmp->bm_w==64) && (bmp->bm_h==64) ) num_good64++;
-		num_good++;
-	}
-}
-#endif
 
 void piggy_get_bitmap_name( int i, char * name )
 {

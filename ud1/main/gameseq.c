@@ -870,11 +870,7 @@ void LoadLevel(int level_num)
 		int i;
 		char fname[128];
 		strcpy( fname, destsat_cdpath );
-#ifdef DEST_SAT
-		strcat( fname, "saturn.hog" );
-#else
 		strcat( fname, "descent.hog" );
-#endif
 		do {
 			fp = fopen( fname, "rb" );
 			if ( fp==NULL )	{

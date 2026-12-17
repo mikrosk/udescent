@@ -1152,11 +1152,7 @@ void do_shareware_end_game(void)
 	else 
 #endif
 	{
-#ifdef DEST_SAT
-			load_screen_text(Ending_text_filename, &Briefing_text);
-#else
 			load_screen_text(SHAREWARE_ENDING_FILENAME, &Briefing_text);
-#endif
 	}
 
 	for (cur_briefing_screen = 0; cur_briefing_screen < MAX_BRIEFING_SCREEN; cur_briefing_screen++)
@@ -1178,11 +1174,7 @@ void do_end_game(void)
 	#ifdef SHAREWARE
 	do_shareware_end_game();		//hurrah! you win!
 	#else
-		#ifdef DEST_SAT
-			do_shareware_end_game();		//hurrah! you win!
-		#else
 			do_registered_end_game();		//hurrah! you win!
-		#endif
 	#endif
 
 	if (Briefing_text) {
@@ -1198,10 +1190,6 @@ void do_end_game(void)
 		Game_mode |= GM_GAME_OVER;
 	else
 		Game_mode = GM_GAME_OVER;
-
-#ifdef DEST_SAT
-		show_order_form();
-#endif
 
 #ifdef SHAREWARE
 	show_order_form();

@@ -2018,10 +2018,6 @@ int newdemo_read_demo_start(int rnd_demo)
 // Support for missions
 
 	nd_read_string(current_mission);
-#ifdef DEST_SAT
-	if (!strcmp(current_mission, ""))
-		strcpy(current_mission, "DESTSAT");
-#endif
 	if (!load_mission_by_name(current_mission)) {
 		newmenu_item m[1];
 
@@ -2786,15 +2782,6 @@ int newdemo_read_frame_information()
 					Players[i].flags &= ~PLAYER_FLAGS_CLOAKED;
 				}
 			}
-#ifdef DEST_SAT
-			if ( (loaded_level < Last_secret_level) || (loaded_level > Last_level - 1) ) {
-				newmenu_item m[1];
-
-				m[ 0].type = NM_TYPE_TEXT; m[ 0].text = TXT_NO_DESTSAT_LVL;
-				newmenu_do( NULL, NULL, sizeof(m)/sizeof(*m), m, NULL );
-				return -1;
-			}
-#else
 			if ((loaded_level < Last_secret_level) || (loaded_level > Last_level)) {
 				newmenu_item m[3];
 
@@ -2804,7 +2791,6 @@ int newdemo_read_frame_information()
 				newmenu_do( NULL, NULL, sizeof(m)/sizeof(*m), m, NULL );
 				return -1;
 			}
-#endif
 			LoadLevel((int)loaded_level);
 			piggy_load_level_data();
 			Newdemo_cntrlcen_destroyed = 0;

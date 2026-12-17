@@ -637,16 +637,6 @@ try_again:
 
 	gr_palette_fade_out( gr_palette, 32, 0 );
 
-#ifdef PSX_BUILD_TOOLS
-	{
-		int i;
-		for (i=Last_secret_level; i<=Last_level; i++ )	{
-			if ( i!=0 )	
-				StartNewGame(i);
-		}		
-	}
-#endif
-
 	StartNewGame(new_level_num);
 
 }
