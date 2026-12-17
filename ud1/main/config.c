@@ -114,6 +114,7 @@ static char *midi_port_str = "MidiPort";
 static char *detail_level_str = "DetailLevel";
 static char *gamma_level_str = "GammaLevel";
 static char *stereo_rev_str = "StereoReverse";
+static char *digi_rate_str = "DigiRate";
 static char *joystick_min_str = "JoystickMin";
 static char *joystick_max_str = "JoystickMax";
 static char *joystick_cen_str = "JoystickCen";
@@ -203,6 +204,7 @@ int ReadConfigFile()
 	Config_midi_volume = 4;
 	Config_control_type = 0;
 	Config_channels_reversed = 0;
+	digi_device_rate = 11025;
 
 	infile = fopen("descent.cfg", "rt");
 	if (infile == NULL) {
@@ -235,6 +237,8 @@ int ReadConfigFile()
 				Config_midi_volume = strtol(value, NULL, 10);
 			else if (!strcmp(token, stereo_rev_str))
 				Config_channels_reversed = strtol(value, NULL, 10);
+			else if (!strcmp(token, digi_rate_str))
+				digi_device_rate = value ? strtol(value, NULL, 10) : 0;
 			else if (!strcmp(token, gamma_level_str)) {
 				gamma = strtol(value, NULL, 10);
 				gr_palette_set_gamma( gamma );
@@ -301,6 +305,9 @@ int ReadConfigFile()
 
 	if ( Config_midi_volume > 8 ) Config_midi_volume = 8;
 
+	// The rate asked from SDL: the sounds are 11025 Hz, the music may want more
+	if ( digi_device_rate < 8000 || digi_device_rate > 48000 ) digi_device_rate = 11025;
+
 	joy_set_cal_vals(joy_axis_min, joy_axis_center, joy_axis_max);
 	digi_set_volume( (Config_digi_volume*32768)/8, (Config_midi_volume*128)/8 );
 /*
@@ -362,6 +369,8 @@ int WriteConfigFile()
 	sprintf (str, "%s=%d\n", midi_volume_str, Config_midi_volume);
 	fputs(str, infile);
 	sprintf (str, "%s=%d\n", stereo_rev_str, Config_channels_reversed);
+	fputs(str, infile);
+	sprintf (str, "%s=%d\n", digi_rate_str, digi_device_rate);
 	fputs(str, infile);
 	sprintf (str, "%s=%d\n", gamma_level_str, gamma);
 	fputs(str, infile);

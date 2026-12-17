@@ -206,6 +206,7 @@ c2asm	vm_transpose_matrix,		<mov eax,edi>,		edi
 c2asm	vm_copy_transpose_matrix,	<mov eax,edi>,		edi, esi
 c2asm	vm_matrix_x_matrix,		,			eax, esi, edi
 c2asm	vm_vec_delta_ang,		<movsx eax,ax>,		esi, edi, eax
+c2asm	vm_vec_delta_ang_norm,		<movsx eax,ax>,		esi, edi, eax
 c2asm	vm_dist_to_plane,		,			esi, ebx, edi
 c2asm	vm_extract_angles_matrix,	<mov eax,edi>,		edi, esi
 c2asm	vm_vec_scale_add,		<mov eax,edi>,		edi, ebx, esi, ecx

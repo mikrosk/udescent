@@ -166,6 +166,7 @@ extern void digi_play_midi_song( char * filename, char * melodic_bank, char * dr
 extern void digi_play_sample_3d( int soundno, int angle, int volume, int no_dups ); // Volume from 0-0x7fff
 
 extern void digi_init_sounds();
+extern void digi_load_sounds();
 extern void digi_sync_sounds();
 extern void digi_kill_sound_linked_to_segment( int segnum, int sidenum, int soundnum );
 extern void digi_kill_sound_linked_to_object( int objnum );
@@ -184,5 +185,6 @@ extern int digi_set_max_channels(int n);
 extern int digi_get_max_channels();
 
 extern int digi_lomem;
+extern int digi_device_rate;
 
 #endif
