@@ -1,6 +1,7 @@
 # udescent
 
 Descent 1 built from the original Parallax source, with the original assembly and a thin SDL 1.2 layer (32-bit Linux/x86).
+Known bugs are in [BUGS.md](BUGS.md).
 
 ## Building
 
