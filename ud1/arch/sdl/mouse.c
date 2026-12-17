@@ -10,7 +10,6 @@
 
 typedef struct mouse_info {
 	fix		ctime;
-	ubyte		cyberman;
 	int		num_buttons;
 	ubyte		pressed[MOUSE_MAX_BUTTONS];
 	fix		time_went_down[MOUSE_MAX_BUTTONS];
@@ -75,7 +74,7 @@ static void mouse_grab(int grab)
 //--------------------------------------------------------
 // returns 0 if no mouse
 //           else number of buttons
-int mouse_init(int enable_cyberman)
+int mouse_init(void)
 {
 	if (Mouse_installed)
 		return Mouse.num_buttons;
@@ -83,7 +82,6 @@ int mouse_init(int enable_cyberman)
 	sdl_init_subsystem(SDL_INIT_VIDEO);
 
 	Mouse.num_buttons = 3;
-	Mouse.cyberman = 0;
 
 	sdl_event_hook[SDL_MOUSEMOTION] = mouse_handler;
 	sdl_event_hook[SDL_MOUSEBUTTONDOWN] = mouse_handler;
@@ -225,9 +223,4 @@ fix mouse_button_down_time(int button)
 	}
 
 	return time_down;
-}
-
-void mouse_get_cyberman_pos( int *x, int *y )
-{
-	*x = *y = 0;
 }

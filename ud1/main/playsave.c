@@ -312,34 +312,29 @@ void init_game_list()
 int new_player_config()
 {
 	int i,j,control_choice;
-	newmenu_item m[7];
+	static ubyte types[] = { CONTROL_NONE, CONTROL_JOYSTICK, CONTROL_MOUSE };
+	newmenu_item m[sizeof(types)];
 
-RetrySelection:
-	for (i=0; i<CONTROL_MAX_TYPES; i++ )	{
-		m[i].type = NM_TYPE_MENU; m[i].text = CONTROL_TEXT(i);
+	control_choice = 0;
+	for (i=0; i<sizeof(types); i++ )	{
+		m[i].type = NM_TYPE_MENU; m[i].text = CONTROL_TEXT(types[i]);
+		if ( types[i] == Config_control_type )
+			control_choice = i;
 	}
-	m[0].text = TXT_CONTROL_KEYBOARD;
 
-	control_choice = Config_control_type;				// Assume keyboard
-
-	control_choice = newmenu_do1( NULL, TXT_CHOOSE_INPUT, CONTROL_MAX_TYPES, m, NULL, control_choice );
+	control_choice = newmenu_do1( NULL, TXT_CHOOSE_INPUT, sizeof(types), m, NULL, control_choice );
 
 	if ( control_choice < 0 )
 		return 0;
 
-	for (i=0;i<CONTROL_MAX_TYPES; i++ )
+	for (i=0;i<CONTROL_SAVED_TYPES; i++ )
 		for (j=0;j<MAX_CONTROLS; j++ )
 			kconfig_settings[i][j] = default_kconfig_settings[i][j];
 	kc_set_controls();
 
-	Config_control_type = control_choice;
+	Config_control_type = types[control_choice];
 
-	if ( Config_control_type==CONTROL_THRUSTMASTER_FCS)	{
-		i = nm_messagebox( TXT_IMPORTANT_NOTE, 2, "Choose another", TXT_OK, TXT_FCS );
-		if (i==0) goto RetrySelection;
-	}
-	
-	if ( (Config_control_type>0) && 	(Config_control_type<5) )	{
+	if ( Config_control_type==CONTROL_JOYSTICK )	{
 		joydefs_calibrate();
 	}
 
@@ -461,12 +456,17 @@ int read_player_file()
 
 	//read kconfig data
 	{
-		if (fread( kconfig_settings, MAX_CONTROLS*CONTROL_MAX_TYPES, 1, file )!=1)
+		if (fread( kconfig_settings, MAX_CONTROLS*CONTROL_SAVED_TYPES, 1, file )!=1)
 			errno_ret=errno;
 		else if (fread(&Config_control_type, sizeof(ubyte), 1, file )!=1)
 			errno_ret=errno;
 		else if (fread(&Config_joystick_sensitivity, sizeof(ubyte), 1, file )!=1)
 			errno_ret=errno;
+
+		if (Config_control_type >= CONTROL_MAX_TYPES)		// a pilot who used the Cyberman
+			Config_control_type = CONTROL_MOUSE;
+		else if (Config_control_type > CONTROL_JOYSTICK && Config_control_type < CONTROL_MOUSE)
+			Config_control_type = CONTROL_JOYSTICK;		// a Flightstick Pro, Thrustmaster FCS or Gravis Gamepad
 
 		if (errno_ret==EZERO)	{
 			kc_set_controls();
@@ -625,7 +625,7 @@ int write_player_file()
 
 	//write kconfig info
 	{
-		if (fwrite( kconfig_settings, MAX_CONTROLS*CONTROL_MAX_TYPES, 1, file )!=1)
+		if (fwrite( kconfig_settings, MAX_CONTROLS*CONTROL_SAVED_TYPES, 1, file )!=1)
 			errno_ret=errno;
 		else if (fwrite( &Config_control_type, sizeof(ubyte), 1, file )!=1)
 			errno_ret=errno;

@@ -211,7 +211,7 @@ static char rcsid[] = "$Id: controls.c 2.0 1995/02/27 11:27:11 john Exp $";
 #include "mouse.h"
 #include "kconfig.h"
 
-//look at keyboard, mouse, joystick, CyberMan, whatever, and set 
+//look at keyboard, mouse, joystick, whatever, and set 
 //physics vars rotvel, velocity
 
 void read_flying_controls( object * obj )

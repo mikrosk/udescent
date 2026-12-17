@@ -349,7 +349,6 @@ static char rcsid[] = "$Id: game.c 2.36 1996/01/05 16:52:05 john Exp $";
 #include "joydefs.h"
 #include "kconfig.h"
 #include "mouse.h"
-#include "coindev.h"
 #include "multi.h"
 #include "desc_id.h"
 #include "cntrlcen.h"
@@ -363,12 +362,6 @@ static char rcsid[] = "$Id: game.c 2.36 1996/01/05 16:52:05 john Exp $";
 
 #define	SHOW_EXIT_PATH	1
 #define FINAL_CHEATS 1
-
-#ifdef ARCADE
-#include "arcade.h"
-#else
-#define Arcade_mode 0
-#endif
 
 #ifdef EDITOR
 #include "editor/editor.h"
@@ -1196,10 +1189,6 @@ void calc_frame_time()
 	}
 	#endif
 
-	#if Arcade_mode
-		FrameTime /= 2;
-	#endif
-
 	#if defined(TIMER_TEST) && !defined(NDEBUG)
 	stop_count = start_count = 0;
 	#endif
@@ -1429,10 +1418,6 @@ void game_draw_hud_stuff()
 			gr_printf( x, y, "%s %2d%%", TXT_CRUISE, f2i(Cruise_speed) );
 
 	}
-
-	#ifdef ARCADE
-	arcade_frame_info();
-	#endif
 
 #ifndef RELEASE
 	if (framerate_on)
@@ -2033,33 +2018,6 @@ void show_help()
 }
 
 
-#ifdef ARCADE
-void arcade_frame_info()
-{
-	if (!Arcade_mode) return;
-
-	if ( Newdemo_state == ND_STATE_PLAYBACK )	{
-		gr_set_curfont( GAME_FONT );    //game_font );
-		gr_set_fontcolor(gr_getcolor(0,31,0), -1 );
-		gr_printf(0x8000, 5, "Insert Coins to Play" );
-		return;
-	} 
-
-	if (Arcade_timer > 0 )	{
-		gr_set_curfont( GAME_FONT );
-		gr_set_fontcolor( gr_getcolor(0, 31, 0), -1 );
-		gr_printf( 0x8000, 5, "%d seconds left", f2i(Arcade_timer) );
- 	} else {
-		gr_set_curfont( Gamefonts[GFONT_BIG_1] );    //GAME_FONT );
-		gr_printf(0x8000, 40, "Game Over" );
-	
-		gr_set_curfont( Gamefonts[GFONT_MEDIUM_2] );    //GAME_FONT );
-		gr_printf(0x8000, 60, "Insert Coins to Continue" );
-		gr_printf(0x8000, 75, "%d", f2i(Arcade_timer)+10 );
-	}	
-}
-#endif
-
 //temp function until Matt cleans up game sequencing
 extern void temp_reset_stuff_on_level();
 
@@ -2128,10 +2086,6 @@ void reset_rear_view(void)
 		select_cockpit(old_cockpit_mode);
 
 }
-
-#ifdef ARCADE
-int keys_override;
-#endif
 
 int Automap_flag;
 int Config_menu_flag;
@@ -2244,10 +2198,6 @@ void game()
 	set_screen_mode(SCREEN_GAME);
 	reset_palette_add();
 
-	#ifdef ARCADE
-	keys_override = FindArg("-keys");
-	#endif
-
 	set_warn_func(game_show_warning);
 
 	init_cockpit();
@@ -2271,13 +2221,6 @@ void game()
 	fly_init(ConsoleObject);
 
 	Game_suspended = 0;
-
-	#ifdef ARCADE
-	if (Arcade_mode)	{
-		NewGame(1);
-		newdemo_start_playback(NULL);
-	}
-	#endif
 
 	reset_time();
 	FrameTime = 0;			//make first frame zero
@@ -2422,32 +2365,6 @@ void ReadControls()
 	fix key_time;
 	static fix newdemo_single_frame_time;
 
-		#ifdef ARCADE
-		if (Arcade_mode)	{
-			int coins;
-			if (Newdemo_state!=ND_STATE_PLAYBACK)	{
-				Arcade_timer -= 2*FrameTime;
-				if ( Arcade_timer < (-F1_0*10) )	{
-					newdemo_toggle_playback();
-				}
-			}
-			coins = coindev_count(0);
-			if (coins>0)	{
-				if ( Newdemo_state==ND_STATE_PLAYBACK )	{
-					newdemo_toggle_playback();
-					Arcade_timer = F1_0 * ARCADE_FIRST_SECONDS;		// Two minutes to play...
-					if (coins>1)
-						Arcade_timer += F1_0 * ARCADE_CONTINUE_SECONDS*(coins-1);		// Two minutes to play...
-					NewGame(1);
-				} else {
-					if (Arcade_timer < 0 )
-						Arcade_timer = 0;
-					Arcade_timer += F1_0 * ARCADE_CONTINUE_SECONDS*coins;		// Two minutes to play...
-				}
-			}
-		}
-		#endif
-
 		Player_fired_laser_this_frame=-1;
 
 #ifndef NDEBUG
@@ -2457,23 +2374,14 @@ void ReadControls()
 
 		if (!Endlevel_sequence && !Player_is_dead) {
 
-			#ifdef ARCADE
-			if (Arcade_mode)	{
-				if ( Arcade_timer > 0 )
-					if (Newdemo_state == ND_STATE_PLAYBACK )
-						memset( &Controls, 0, sizeof(control_info) );
-					else
-						controls_read_all();		//NOTE LINK TO ABOVE!!!
-			} else
-			#endif
-				if ( (Newdemo_state == ND_STATE_PLAYBACK) 
-					#ifdef NETWORK
-					|| multi_sending_message || multi_defining_message
-					#endif
-					) 	// WATCH OUT!!! WEIRD CODE ABOVE!!!
-					memset( &Controls, 0, sizeof(control_info) );
-				else
-					controls_read_all();		//NOTE LINK TO ABOVE!!!
+			if ( (Newdemo_state == ND_STATE_PLAYBACK) 
+				#ifdef NETWORK
+				|| multi_sending_message || multi_defining_message
+				#endif
+				) 	// WATCH OUT!!! WEIRD CODE ABOVE!!!
+				memset( &Controls, 0, sizeof(control_info) );
+			else
+				controls_read_all();		//NOTE LINK TO ABOVE!!!
 
 			check_rear_view();
 						
@@ -3422,13 +3330,6 @@ mem_check();
 			do_special_effects();
 			return;					//skip everything else
 		}
-
-		#ifdef ARCADE
-		if (Arcade_mode && (Arcade_timer<0) && (Newdemo_state != ND_STATE_PLAYBACK) )	{
-			memset( &Controls, 0, sizeof(Controls) );
-			continue;
-		}
-		#endif
 
 		if (Newdemo_state != ND_STATE_PLAYBACK)
 			do_exploding_wall_frame();

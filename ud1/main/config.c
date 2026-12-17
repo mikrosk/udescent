@@ -133,43 +133,6 @@ extern byte	Object_complexity, Object_detail, Wall_detail, Wall_render_depth, De
 void set_custom_detail_vars(void);
 
 
-#define CL_MC0 0xF8F
-#define CL_MC1 0xF8D
-
-void CrystalLakeWriteMCP( ushort mc_addr, ubyte mc_data )
-{
-	_disable();
-	outp( CL_MC0, 0xE2 );				// Write password
-	outp( mc_addr, mc_data );		// Write data
-	_enable();
-}
-
-ubyte CrystalLakeReadMCP( ushort mc_addr )
-{
-	ubyte value;
-	_disable();
-	outp( CL_MC0, 0xE2 );		// Write password
-	value = inp( mc_addr );		// Read data
-	_enable();
-	return value;
-}
-
-void CrystalLakeSetSB()
-{
-	ubyte tmp;
-	tmp = CrystalLakeReadMCP( CL_MC1 );
-	tmp &= 0x7F;
-	CrystalLakeWriteMCP( CL_MC1, tmp );
-}
-
-void CrystalLakeSetWSS()
-{
-	ubyte tmp;
-	tmp = CrystalLakeReadMCP( CL_MC1 );
-	tmp |= 0x80;
-	CrystalLakeWriteMCP( CL_MC1, tmp );
-}
-
 int ReadConfigFile()
 {
 	FILE *infile;
@@ -313,17 +276,6 @@ int ReadConfigFile()
 
 	Config_midi_type = digi_midi_type;
 	Config_digi_type = digi_driver_board;
-
-	// HACK!!! 
-	//Hack to make the Crytal Lake look like Microsoft Sound System
-	if ( digi_driver_board == 0xe200 )	{
-		ubyte tmp;
-		tmp = CrystalLakeReadMCP( CL_MC1 );
-		if ( !(tmp & 0x80) )
-			atexit( CrystalLakeSetSB );		// Restore to SB when done.
-	 	CrystalLakeSetWSS();
-		digi_driver_board = 0;//_MICROSOFT_8_ST;<was this microsoft thing, but its irrelevant, because we have no sound here yet,being that its also undefined, I set it to 0 -KRB
-	}
 
 	return 0;
 }

@@ -345,7 +345,7 @@ void joydefs_calibrate()
 
 	joydefs_calibrate_flag = 0;
 
-	if ( (Config_control_type!=CONTROL_JOYSTICK) && (Config_control_type!=CONTROL_FLIGHTSTICK_PRO) && (Config_control_type!=CONTROL_THRUSTMASTER_FCS) && (Config_control_type!=CONTROL_GRAVIS_GAMEPAD) )	
+	if ( Config_control_type!=CONTROL_JOYSTICK )
 		return;
 
 	joy_get_cal_vals(org_axis_min, org_axis_center, org_axis_max);
@@ -412,80 +412,72 @@ void joydefs_calibrate()
 	axis_cen[1] = temp_values[1];
 	joy_delay();
 
-	// The fcs uses axes 3 for hat, so don't calibrate it.
-	if ( Config_control_type == CONTROL_THRUSTMASTER_FCS )	{
-		axis_min[3] = 0;
-		axis_cen[3] = temp_values[3]/2;
-		axis_max[3] = temp_values[3];
-		joy_delay();
-	} else {
-		masks = joy_get_present_mask();
+	masks = joy_get_present_mask();
 
-		if ( nsticks == 2 )	{
-			if ( kconfig_is_axes_used(2) || kconfig_is_axes_used(3) )	{
-				sprintf( title, "%s #2\n%s", TXT_JOYSTICK, TXT_UPPER_LEFT);
-				sprintf( text, "%s #2 %s", TXT_MOVE_JOYSTICK, TXT_TO_UL);
-				if (joycal_message( title, text )) {
-					joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
-					return;
-				}
-				joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
-				axis_min[2] = temp_values[2];
-				axis_min[3] = temp_values[3];
-				joy_delay();
+	if ( nsticks == 2 )	{
+		if ( kconfig_is_axes_used(2) || kconfig_is_axes_used(3) )	{
+			sprintf( title, "%s #2\n%s", TXT_JOYSTICK, TXT_UPPER_LEFT);
+			sprintf( text, "%s #2 %s", TXT_MOVE_JOYSTICK, TXT_TO_UL);
+			if (joycal_message( title, text )) {
+				joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
+				return;
+			}
+			joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
+			axis_min[2] = temp_values[2];
+			axis_min[3] = temp_values[3];
+			joy_delay();
 
-				sprintf( title, "%s #2\n%s", TXT_JOYSTICK, TXT_LOWER_RIGHT);
-				sprintf( text, "%s #2 %s", TXT_MOVE_JOYSTICK, TXT_TO_LR);
-				if (joycal_message( title, text ))	{
-					joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max); 
-					return;
-				}
-				joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
-				axis_max[2] = temp_values[2];
-				axis_max[3] = temp_values[3];
-				joy_delay();
-		
-				sprintf( title, "%s #2\n%s", TXT_JOYSTICK, TXT_CENTER);
-				sprintf( text, "%s #2 %s", TXT_MOVE_JOYSTICK, TXT_TO_C);
-				if (joycal_message( title, text ))	{
-					joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
-					return;
-				}
-				joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
-				axis_cen[2] = temp_values[2];
-				axis_cen[3] = temp_values[3];	
-				joy_delay();
+			sprintf( title, "%s #2\n%s", TXT_JOYSTICK, TXT_LOWER_RIGHT);
+			sprintf( text, "%s #2 %s", TXT_MOVE_JOYSTICK, TXT_TO_LR);
+			if (joycal_message( title, text ))	{
+				joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max); 
+				return;
 			}
-		} else if ( (!(masks & JOY_2_X_AXIS)) && (masks & JOY_2_Y_AXIS) )	{
-			if ( kconfig_is_axes_used(3) )	{
-				// A throttle axis!!!!!
-				sprintf( title, "%s\n%s", TXT_THROTTLE, TXT_FORWARD);
-				if (joycal_message( title, TXT_MOVE_THROTTLE_F))	{
-					joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
-					return;
-				}
-				joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
-				axis_min[3] = temp_values[3];
-				joy_delay();
-		
-				sprintf( title, "%s\n%s", TXT_THROTTLE, TXT_REVERSE);
-				if (joycal_message( title, TXT_MOVE_THROTTLE_R)) {
-					joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
-					return;
-				}
-				joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
-				axis_max[3] = temp_values[3];
-				joy_delay();
-		
-				sprintf( title, "%s\n%s", TXT_THROTTLE, TXT_CENTER);
-				if (joycal_message( title, TXT_MOVE_THROTTLE_C)) {
-					joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
-					return;
-				}
-				joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
-				axis_cen[3] = temp_values[3];
-				joy_delay();
+			joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
+			axis_max[2] = temp_values[2];
+			axis_max[3] = temp_values[3];
+			joy_delay();
+	
+			sprintf( title, "%s #2\n%s", TXT_JOYSTICK, TXT_CENTER);
+			sprintf( text, "%s #2 %s", TXT_MOVE_JOYSTICK, TXT_TO_C);
+			if (joycal_message( title, text ))	{
+				joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
+				return;
 			}
+			joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
+			axis_cen[2] = temp_values[2];
+			axis_cen[3] = temp_values[3];	
+			joy_delay();
+		}
+	} else if ( (!(masks & JOY_2_X_AXIS)) && (masks & JOY_2_Y_AXIS) )	{
+		if ( kconfig_is_axes_used(3) )	{
+			// A throttle axis!!!!!
+			sprintf( title, "%s\n%s", TXT_THROTTLE, TXT_FORWARD);
+			if (joycal_message( title, TXT_MOVE_THROTTLE_F))	{
+				joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
+				return;
+			}
+			joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
+			axis_min[3] = temp_values[3];
+			joy_delay();
+	
+			sprintf( title, "%s\n%s", TXT_THROTTLE, TXT_REVERSE);
+			if (joycal_message( title, TXT_MOVE_THROTTLE_R)) {
+				joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
+				return;
+			}
+			joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
+			axis_max[3] = temp_values[3];
+			joy_delay();
+	
+			sprintf( title, "%s\n%s", TXT_THROTTLE, TXT_CENTER);
+			if (joycal_message( title, TXT_MOVE_THROTTLE_C)) {
+				joy_set_cal_vals(org_axis_min, org_axis_center, org_axis_max);
+				return;
+			}
+			joystick_read_raw_axis( JOY_ALL_AXIS, temp_values );
+			axis_cen[3] = temp_values[3];
+			joy_delay();
 		}
 	}
 	joy_set_cal_vals(axis_min, axis_cen, axis_max);
@@ -494,7 +486,11 @@ void joydefs_calibrate()
 }
 
 
-//char *control_text[CONTROL_MAX_TYPES] = { "Keyboard only", "Joystick", "Flightstick Pro", "Thrustmaster FCS", "Gravis Gamepad", "Mouse", "Cyberman" };
+//char *control_text[CONTROL_MAX_TYPES] = { "Keyboard only", "Joystick", "Flightstick Pro", "Thrustmaster FCS", "Gravis Gamepad", "Mouse" };
+
+// The control types the menu offers, in menu order
+static ubyte joydefs_types[] = { CONTROL_NONE, CONTROL_JOYSTICK, CONTROL_MOUSE };
+#define N_JOYDEFS_TYPES (sizeof(joydefs_types)/sizeof(*joydefs_types))
 
 void joydef_menuset_1(int nitems, newmenu_item * items, int *last_key, int citem )
 {
@@ -505,22 +501,14 @@ void joydef_menuset_1(int nitems, newmenu_item * items, int *last_key, int citem
 	last_key = last_key;
 	citem = citem;		
 
-	for (i=0; i<CONTROL_MAX_TYPES; i++ )
-		if (items[i].value) Config_control_type = i;
-
-	if ( (oc_type != Config_control_type) && (Config_control_type == CONTROL_THRUSTMASTER_FCS ) )	{
-		nm_messagebox( TXT_IMPORTANT_NOTE, 1, TXT_OK, TXT_FCS );
-	}
+	for (i=0; i<N_JOYDEFS_TYPES; i++ )
+		if (items[i].value) Config_control_type = joydefs_types[i];
 
 	if (oc_type != Config_control_type) {
 		switch (Config_control_type) {
 	//		case	CONTROL_NONE:
 			case	CONTROL_JOYSTICK:
-			case	CONTROL_FLIGHTSTICK_PRO:
-			case	CONTROL_THRUSTMASTER_FCS:
-			case	CONTROL_GRAVIS_GAMEPAD:
 	//		case	CONTROL_MOUSE:
-	//		case	CONTROL_CYBERMAN:
 				joydefs_calibrate_flag = 1;
 		}
 		kc_set_controls();
@@ -528,96 +516,53 @@ void joydef_menuset_1(int nitems, newmenu_item * items, int *last_key, int citem
 
 }
 
-extern ubyte kc_use_external_control;
-extern ubyte kc_enable_external_control;
-extern ubyte *kc_external_name;
-
 void joydefs_config()
 {
-	char xtext[128];
 	int i, old_masks, masks;
-	newmenu_item m[13];
-	int i1=9;
-	int nitems;
+	newmenu_item m[N_JOYDEFS_TYPES+3];
+	int i1=N_JOYDEFS_TYPES+2;
 
 	do {
-		nitems = 10;
-		m[0].type = NM_TYPE_RADIO; m[0].text = CONTROL_TEXT(0); m[0].value = 0; m[0].group = 0;
-		m[1].type = NM_TYPE_RADIO; m[1].text = CONTROL_TEXT(1); m[1].value = 0; m[1].group = 0;
-		m[2].type = NM_TYPE_RADIO; m[2].text = CONTROL_TEXT(2); m[2].value = 0; m[2].group = 0;
-		m[3].type = NM_TYPE_RADIO; m[3].text = CONTROL_TEXT(3); m[3].value = 0; m[3].group = 0;
-		m[4].type = NM_TYPE_RADIO; m[4].text = CONTROL_TEXT(4); m[4].value = 0; m[4].group = 0;
-		m[5].type = NM_TYPE_RADIO; m[5].text = CONTROL_TEXT(5); m[5].value = 0; m[5].group = 0;
-		m[6].type = NM_TYPE_RADIO; m[6].text = CONTROL_TEXT(6); m[6].value = 0; m[6].group = 0;
-		m[7].type = NM_TYPE_MENU; m[7].text=TXT_CUST_ABOVE;
-		m[8].type = NM_TYPE_TEXT; m[8].text="";
-		m[9].type = NM_TYPE_MENU; m[9].text=TXT_CUST_KEYBOARD;
-	
-		if ( kc_use_external_control )	{
-			sprintf( xtext, "Enable %s", kc_external_name );
-			m[10].type = NM_TYPE_CHECK; m[10].text = xtext; m[10].value = kc_enable_external_control;
-			nitems = nitems + 1;
+		for (i=0; i<N_JOYDEFS_TYPES; i++ )	{
+			m[i].type = NM_TYPE_RADIO; m[i].text = CONTROL_TEXT(joydefs_types[i]); m[i].group = 0;
+			m[i].value = (joydefs_types[i] == Config_control_type);
 		}
-		
-		m[Config_control_type].value = 1;
+		m[N_JOYDEFS_TYPES].type = NM_TYPE_MENU; m[N_JOYDEFS_TYPES].text=TXT_CUST_ABOVE;
+		m[N_JOYDEFS_TYPES+1].type = NM_TYPE_TEXT; m[N_JOYDEFS_TYPES+1].text="";
+		m[N_JOYDEFS_TYPES+2].type = NM_TYPE_MENU; m[N_JOYDEFS_TYPES+2].text=TXT_CUST_KEYBOARD;
 	 
-		i1 = newmenu_do1( NULL, TXT_CONTROLS, nitems, m, joydef_menuset_1, i1 );
+		i1 = newmenu_do1( NULL, TXT_CONTROLS, N_JOYDEFS_TYPES+3, m, joydef_menuset_1, i1 );
 
-		switch(i1)	{
-		case 7: {
-				old_masks = 0;
-				for (i=0; i<4; i++ )		{
-					if (kconfig_is_axes_used(i))
-						old_masks |= (1<<i);
-				}
-				if ( Config_control_type==0 )
-					// nothing...
-					Config_control_type=0;
-				else if ( Config_control_type<5 ) 
-					kconfig(1, CONTROL_TEXT(Config_control_type) ); 
-				else 
-					kconfig(2, CONTROL_TEXT(Config_control_type) ); 
+		if (i1 == N_JOYDEFS_TYPES) {
+			old_masks = 0;
+			for (i=0; i<4; i++ )		{
+				if (kconfig_is_axes_used(i))
+					old_masks |= (1<<i);
+			}
+			if ( Config_control_type==CONTROL_JOYSTICK )
+				kconfig(1, CONTROL_TEXT(Config_control_type) ); 
+			else if ( Config_control_type==CONTROL_MOUSE )
+				kconfig(2, CONTROL_TEXT(Config_control_type) ); 
 
-				masks = 0;
-				for (i=0; i<4; i++ )		{
-					if (kconfig_is_axes_used(i))
-						masks |= (1<<i);
-				}
+			masks = 0;
+			for (i=0; i<4; i++ )		{
+				if (kconfig_is_axes_used(i))
+					masks |= (1<<i);
+			}
 
-				switch (Config_control_type) {
-				case	CONTROL_JOYSTICK:
-				case	CONTROL_FLIGHTSTICK_PRO:
-				case	CONTROL_THRUSTMASTER_FCS:	
-					{
-						for (i=0; i<4; i++ )	{
-							if ( (masks&(1<<i)) && (!(old_masks&(1<<i))))
-								joydefs_calibrate_flag = 1;
-						}
-					}
-					break;
+			if (Config_control_type == CONTROL_JOYSTICK) {
+				for (i=0; i<4; i++ )	{
+					if ( (masks&(1<<i)) && (!(old_masks&(1<<i))))
+						joydefs_calibrate_flag = 1;
 				}
 			}
-			break;
-		case 9: 
+		} else if (i1 == N_JOYDEFS_TYPES+2)
 			kconfig(0, TXT_KEYBOARD); 
-			break;
-		} 
-
-		if ( kc_use_external_control )	{
-			kc_enable_external_control = m[10].value;
-		}
 
 	} while(i1>-1);
 
-	switch (Config_control_type) {
-	case	CONTROL_JOYSTICK:
-	case	CONTROL_FLIGHTSTICK_PRO:
-	case	CONTROL_THRUSTMASTER_FCS:
-	case	CONTROL_GRAVIS_GAMEPAD:
-		if ( joydefs_calibrate_flag )
-			joydefs_calibrate();
-		break;
-	}
+	if ( Config_control_type == CONTROL_JOYSTICK && joydefs_calibrate_flag )
+		joydefs_calibrate();
 
 }
 

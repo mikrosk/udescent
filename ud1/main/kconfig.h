@@ -149,32 +149,25 @@ extern ubyte Config_joystick_sensitivity;
 
 #define CONTROL_NONE 0
 #define CONTROL_JOYSTICK 1
-#define CONTROL_FLIGHTSTICK_PRO 2
-#define CONTROL_THRUSTMASTER_FCS 3
-#define CONTROL_GRAVIS_GAMEPAD 4
-#define CONTROL_MOUSE 5
-#define CONTROL_CYBERMAN 6
-#define CONTROL_MAX_TYPES 7
+#define CONTROL_MOUSE 5		// 2 to 4 were the Flightstick Pro, Thrustmaster FCS and Gravis Gamepad
+#define CONTROL_MAX_TYPES 6
+#define CONTROL_SAVED_TYPES 7		// pilot files have a seventh set, unused here: the Cyberman
 
 #define NUM_KEY_CONTROLS 46
 #define NUM_OTHER_CONTROLS 27
 #define MAX_CONTROLS 50
 
-extern ubyte kconfig_settings[CONTROL_MAX_TYPES][MAX_CONTROLS];
-extern ubyte default_kconfig_settings[CONTROL_MAX_TYPES][MAX_CONTROLS];
+extern ubyte kconfig_settings[CONTROL_SAVED_TYPES][MAX_CONTROLS];
+extern ubyte default_kconfig_settings[CONTROL_SAVED_TYPES][MAX_CONTROLS];
 
 extern char *control_text[CONTROL_MAX_TYPES];
 
 extern void kc_set_controls();
-extern void kconfig_read_fcs(int raw_axis);
-extern void kconfig_set_fcs_button(int btn, int button);
 
 //set the cruise speed to zero
 extern void reset_cruise(void);
 
 extern int kconfig_is_axes_used(int axis);
-
-extern void kconfig_init_external_controls(int intno, int address);
 
 
 #endif

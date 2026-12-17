@@ -98,11 +98,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define JOY_2_Y_AXIS		8
 #define JOY_ALL_AXIS		(1+2+4+8)
 
-#define JOY_SLOW_READINGS 			1
-#define JOY_POLLED_READINGS 		2
-#define JOY_BIOS_READINGS 			4
-#define JOY_FRIENDLY_READINGS 	8
-
 //==========================================================================
 // This initializes the joy and does a "quick" calibration which
 // assumes the stick is centered and sets the minimum value to 0 and
@@ -170,9 +165,7 @@ extern void joy_set_cen_fake(int channel);
 extern ubyte joy_read_stick( ubyte masks, int *axis );
 extern void joy_get_cal_vals(int *axis_min, int *axis_center, int *axis_max);
 extern void joy_set_cal_vals(int *axis_min, int *axis_center, int *axis_max);
-extern void joy_set_btn_values( int btn, int state, fix timedown, int downcount, int upcount );
 extern int joy_get_scaled_reading( int raw, int axn );
-extern void joy_set_slow_reading( int flag );
 
 
 #endif

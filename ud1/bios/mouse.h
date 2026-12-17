@@ -62,14 +62,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define MB_LEFT			0
 #define MB_RIGHT			1
 #define MB_MIDDLE			2
-#define MB_Z_UP			3
-#define MB_Z_DOWN			4
-#define MB_PITCH_BACKWARD	5
-#define MB_PITCH_FORWARD 6
-#define MB_BANK_LEFT		7
-#define MB_BANK_RIGHT	8
-#define MB_HEAD_LEFT		9
-#define MB_HEAD_RIGHT	10
 
 #define MOUSE_LBTN 1
 #define MOUSE_RBTN 2
@@ -79,7 +71,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 // Check for mouse driver, reset driver if installed. returns number of
 // buttons if driver is present.
 
-extern int mouse_init(int enable_cyberman);
+extern int mouse_init(void);
 extern int mouse_set_limits( int x1, int y1, int x2, int y2 );
 extern void mouse_flush();	// clears all mice events...
 
@@ -92,7 +84,6 @@ extern void mouse_get_pos( int *x, int *y);
 extern void mouse_get_delta( int *dx, int *dy );
 extern int mouse_get_btns();
 extern void mouse_set_pos( int x, int y);
-extern void mouse_get_cyberman_pos( int *x, int *y );
 
 // Returns how long this button has been down since last call.
 extern fix mouse_button_down_time(int button);

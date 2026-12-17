@@ -43,8 +43,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #ifndef _CONTROLS_H
 #define _CONTROLS_H
 
-extern int Cyberman_installed;	//SWIFT device present
-
 void read_flying_controls( object * obj );
 
 extern ubyte Controls_stopped;

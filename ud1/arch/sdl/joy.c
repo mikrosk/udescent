@@ -4,7 +4,6 @@
 #include "types.h"
 #include "fix.h"
 #include "joy.h"
-#include "kconfig.h"
 
 // Axis time of a 100 kohm game port stick in timer counts: 24.2 us + 0.011 us/ohm
 #define JOY_RAW_MIN	29
@@ -16,7 +15,6 @@ char joy_present = 0;
 #define MAX_BUTTONS 20
 
 typedef struct Button_info {
-	ubyte		ignore;
 	ubyte		state;
 	ubyte		last_state;
 	int		timedown;
@@ -26,7 +24,6 @@ typedef struct Button_info {
 
 typedef struct Joy_info {
 	ubyte			present_mask;
-	ubyte			slow_read;
 	int			max_timer;
 	Button_info	buttons[MAX_BUTTONS];
 	int			axis_min[4];
@@ -48,11 +45,10 @@ static Uint8 joy_sdl_hat(void)
 	return SDL_JoystickGetHat(sdl_joystick, 0);
 }
 
-// The four button lines of the port. The Flightstick Pro sends its hat as button combinations.
+// The four button lines of the port
 static ubyte joy_sdl_buttons(void)
 {
 	ubyte value = 0;
-	Uint8 hat;
 	int i;
 
 	if (!sdl_joystick)
@@ -62,45 +58,17 @@ static ubyte joy_sdl_buttons(void)
 	for (i = 0; i < 4 && i < SDL_JoystickNumButtons(sdl_joystick); i++)
 		if (SDL_JoystickGetButton(sdl_joystick, i))
 			value |= 1 << i;
-
-	if (Config_control_type == CONTROL_FLIGHTSTICK_PRO) {
-		hat = joy_sdl_hat();
-		if (hat & SDL_HAT_UP)
-			value = 15;
-		else if (hat & SDL_HAT_DOWN)
-			value = 7;
-		else if (hat & SDL_HAT_LEFT)
-			value = 3;
-		else if (hat & SDL_HAT_RIGHT)
-			value = 11;
-	}
 	return value;
 }
 
 // One axis of the port. A lone third SDL axis is a throttle, which game port
-// sticks have on Y2; the Thrustmaster FCS has its hat on Y2 as a resistance.
+// sticks have on Y2.
 static int joy_sdl_axis(int channel, int *value)
 {
 	int n, axis, percent;
 	Uint8 hat;
 
 	n = SDL_JoystickNumAxes(sdl_joystick);
-
-	if (channel == 3 && Config_control_type == CONTROL_THRUSTMASTER_FCS) {
-		hat = joy_sdl_hat();
-		if (hat & SDL_HAT_UP)
-			percent = 0;
-		else if (hat & SDL_HAT_DOWN)
-			percent = 50;
-		else if (hat & SDL_HAT_LEFT)
-			percent = 75;
-		else if (hat & SDL_HAT_RIGHT)
-			percent = 25;
-		else
-			percent = 100;
-		*value = JOY_RAW_MIN + (JOY_RAW_MAX - JOY_RAW_MIN) * percent / 100;
-		return 1;
-	}
 
 	axis = channel;
 	if (n == 3 && channel == 2)
@@ -152,7 +120,6 @@ void joy_flush()	{
 
 	timer_run_due_ticks();
 	for (i=0; i<MAX_BUTTONS; i++ )	{
-		joystick.buttons[i].ignore = 0;
 		joystick.buttons[i].state = 0;
 		joystick.buttons[i].timedown = 0;
 		joystick.buttons[i].downcount = 0;
@@ -170,38 +137,25 @@ void joy_handler(int ticks_this_time)	{
 
 	for (i=0; i<MAX_BUTTONS; i++ )	{
 		button = &joystick.buttons[i];
-		if (!button->ignore) {
-			if ( i < 5 )
-				state = (value >> i) & 1;
-			else if (i==(value+4))
-				state = 1;
-			else
-				state = 0;
+		state = (value >> i) & 1;
 
-			if ( button->last_state == state )	{
-				if (state) button->timedown += ticks_this_time;
+		if ( button->last_state == state )	{
+			if (state) button->timedown += ticks_this_time;
+		} else {
+			if (state)	{
+				button->downcount += state;
+				button->state = 1;
 			} else {
-				if (state)	{
-					button->downcount += state;
-					button->state = 1;
-				} else {
-					button->upcount += button->state;
-					button->state = 0;
-				}
-				button->last_state = state;
+				button->upcount += button->state;
+				button->state = 0;
 			}
+			button->last_state = state;
 		}
 	}
 }
 
 ubyte joy_read_raw_buttons()	{
 	return joy_sdl_buttons();
-}
-
-void joy_set_slow_reading(int flag)
-{
-	joystick.slow_read |= flag;
-	joy_set_cen();
 }
 
 ubyte joystick_read_raw_axis( ubyte mask, int * axis )
@@ -244,7 +198,6 @@ int joy_init()
 	if ( !joy_installed )	{
 		joy_present = 0;
 		joy_installed = 1;
-		joystick.slow_read = 0;
 
 		sdl_init_subsystem(0);
 		if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) == 0 && SDL_NumJoysticks() > 0) {
@@ -373,13 +326,4 @@ fix joy_get_button_down_time( int btn )
 	joystick.buttons[btn].timedown = 0;
 
 	return fixmuldiv(count, 65536, 1193180 );
-}
-
-void joy_set_btn_values( int btn, int state, fix timedown, int downcount, int upcount )
-{
-	joystick.buttons[btn].ignore = 1;
-	joystick.buttons[btn].state = state;
-	joystick.buttons[btn].timedown = fixmuldiv( timedown, 1193180, 65536 );
-	joystick.buttons[btn].downcount = downcount;
-	joystick.buttons[btn].upcount = upcount;
 }

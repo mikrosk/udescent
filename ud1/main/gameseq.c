@@ -303,7 +303,6 @@ static char rcsid[] = "$Id: gameseq.c 2.10 1995/12/19 15:48:25 john Exp $";
 #include "newmenu.h"
 #include "endlevel.h"
 #include "network.h"
-#include "arcade.h"
 #include "playsave.h"
 #include "ctype.h"
 #include "multi.h"
@@ -851,7 +850,7 @@ int RegisterPlayer()
 		// kc_keyboard, kc_joystick, kc_mouse are statically defined.
 		Config_joystick_sensitivity = 8;
 		Config_control_type =CONTROL_NONE;
-		for (i=0; i<CONTROL_MAX_TYPES; i++ )
+		for (i=0; i<CONTROL_SAVED_TYPES; i++ )
 			for (j=0; j<MAX_CONTROLS; j++ )
 				kconfig_settings[i][j] = default_kconfig_settings[i][j];
 		kc_set_controls();
