@@ -14,7 +14,6 @@
 //-------- Variable accessed by outside functions ---------
 char 				keyd_buffer_type;		// 0=No buffer, 1=buffer ASCII, 2=buffer scans
 char 				keyd_repeat;
-char 				keyd_editor_mode;
 volatile unsigned char 	keyd_last_pressed;
 volatile unsigned char 	keyd_last_released;
 volatile unsigned char	keyd_pressed[256];
@@ -223,11 +222,6 @@ fix key_down_time(int scancode)	{
 
 	sdl_pump_events();
 
-#ifndef NDEBUG
-	if (keyd_editor_mode && key_get_shift_status() )
-		return 0;
-#endif
-
 	if ( !keyd_pressed[scancode] )	{
 		time_down = key_data.TimeKeyHeldDown[scancode];
 		key_data.TimeKeyHeldDown[scancode] = 0;
@@ -264,15 +258,7 @@ static void key_handler(unsigned char scancode, unsigned char breakbit)
 		keyd_last_released = scancode;
 		keyd_pressed[scancode] = 0;
 		key_data.NumUps[scancode]++;
-		temp = 0;
-		temp |= keyd_pressed[KEY_LSHIFT] || keyd_pressed[KEY_RSHIFT];
-		temp |= keyd_pressed[KEY_LALT] || keyd_pressed[KEY_RALT];
-		temp |= keyd_pressed[KEY_LCTRL] || keyd_pressed[KEY_RCTRL];
-#ifndef NDEBUG
-		temp |= keyd_pressed[KEY_DELETE];
-		if ( !(keyd_editor_mode && temp) )
-#endif		// NOTICE LINK TO ABOVE IF!!!!
-			key_data.TimeKeyHeldDown[scancode] += timer_get_fixed_secondsX() - key_data.TimeKeyWentDown[scancode];
+		key_data.TimeKeyHeldDown[scancode] += timer_get_fixed_secondsX() - key_data.TimeKeyWentDown[scancode];
 	} else {
 		// Key going down
 		keyd_last_pressed = scancode;

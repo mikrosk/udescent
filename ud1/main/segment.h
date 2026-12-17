@@ -126,7 +126,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define	MAX_GAME_SEGMENTS				800
 #define	MAX_GAME_VERTICES				2800
 
-#if defined(SHAREWARE) && !defined(EDITOR)
+#ifdef SHAREWARE
   #define	MAX_SEGMENTS					MAX_GAME_SEGMENTS
   #define	MAX_SEGMENT_VERTICES			MAX_GAME_VERTICES
 #else
@@ -138,13 +138,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #define	DEFAULT_LIGHTING			0			// (F1_0/2)
 
-#ifdef EDITOR	//verts for the new segment
-  #define	NUM_NEW_SEG_VERTICES		8
-  #define	NEW_SEGMENT_VERTICES		(MAX_SEGMENT_VERTICES)
-  #define	MAX_VERTICES				(MAX_SEGMENT_VERTICES+NUM_NEW_SEG_VERTICES)
-#else		//No editor
   #define	MAX_VERTICES				(MAX_SEGMENT_VERTICES)
-#endif
 
 //	Returns true if segnum references a child, else returns false.
 //	Note that -1 means no connection, -2 means a connection to the outside world.
@@ -179,23 +173,15 @@ typedef struct side {
 #endif
 
 typedef struct segment {
-	#ifdef	EDITOR
-	short		segnum;								// segment number, not sure what it means
-	#endif
 	side		sides[MAX_SIDES_PER_SEGMENT];	// 6 sides
 	short		children[MAX_SIDES_PER_SEGMENT];	// indices of 6 children segments, front, left, top, right, bottom, back
 	short		verts[MAX_VERTICES_PER_SEGMENT];	// vertex ids of 4 front and 4 back vertices
-	#ifdef	EDITOR
-	short		group;								// group number to which the segment belongs.
-	#endif
 	short		objects;								// pointer to objects in this segment
 	ubyte		special;								// special property of a segment (such as damaging, trigger, etc.)
 	byte		matcen_num;							//	which center segment is associated with.
 	short		value;
 	fix		static_light;						//average static light in segment
-	#ifndef	EDITOR
 	short		pad;			//make structure longword aligned
-	#endif
 } segment;
 
 #ifdef COMPACT_SEGS

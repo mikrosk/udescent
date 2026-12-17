@@ -653,7 +653,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include <direct.h>
 
 #include "gr.h"
-#include "ui.h"
 #include "mono.h"
 #include "key.h"
 #include "timer.h"
@@ -704,26 +703,17 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "cdrom.h"
 #include "gameseq.h"
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#include "editor/kdefs.h"
-#endif
-
 #include "vers_id.h"
 
 static const char desc_id_checksum_str[] = DESC_ID_CHKSUM;
 char desc_id_exit_num = 0;
 
-int Function_mode=FMODE_MENU;		//game or editor?
-int Screen_mode=-1;					//game screen or editor screen?
+int Function_mode=FMODE_MENU;		//game or menu?
+int Screen_mode=-1;					//game screen or menu screen?
 
 //--unused-- grs_bitmap Inferno_bitmap_title;
 
 int WVIDEO_running=0;		//debugger can set to 1 if running
-
-#ifdef EDITOR
-int Inferno_is_800x600_available = 0;
-#endif
 
 void install_int3_handler(void);
 
@@ -794,16 +784,9 @@ int init_graphics()
 	int result;
 
 	result=gr_check_mode(SM_320x200C);
-#ifdef EDITOR
-	if ( result==0 )	
-		result=gr_check_mode(SM_800x600V);
-#endif
 
 	switch( result )	{
 		case  0:		//Mode set OK
-#ifdef EDITOR
-						Inferno_is_800x600_available = 1;
-#endif
 						break;
 		case  1:		//No VGA adapter installed
 						printf("%s\n", TXT_REQUIRES_VGA );
@@ -814,24 +797,6 @@ int init_graphics()
 		case 11:		//Not a valid mode support by gr.lib
 						printf( "%s\n", TXT_ERROR_GRAPHICS );
 						return 1;
-#ifdef EDITOR
-		case  3:		//Monitor doesn't support that VESA mode.
-		case  4:		//Video card doesn't support that VESA mode.
-
-						printf( "Your VESA driver or video hardware doesn't support 800x600 256-color mode.\n" );
-						break;
-		case  5:		//No VESA driver found.
-						printf( "No VESA driver detected.\n" );
-						break;
-		case  2:		//Program doesn't support this VESA granularity
-		case  6:		//Bad Status after VESA call/
-		case  7:		//Not enough DOS memory to call VESA functions.
-		case  8:		//Error using DPMI.
-		case  9:		//Error setting logical line width.
-		default:
-						printf( "Error %d using 800x600 256-color VESA mode.\n", result );
-						break;
-#endif
 	}
 
 	return 0;
@@ -1185,14 +1150,6 @@ int main(int argc,char **argv)
 
 	if (init_graphics()) return 1;
 
-	#ifdef EDITOR
-	if (!Inferno_is_800x600_available)	{
-		printf( "The editor will not be available, press any key to start game...\n" );
-		Function_mode = FMODE_MENU;
-		getch();
-	}
-	#endif
-
 	#ifndef NDEBUG
 		minit();
 		mopen( 0, 9, 1, 78, 15, "Debug Spew");
@@ -1390,14 +1347,7 @@ int main(int argc,char **argv)
 		}
 	}
 
-#ifdef EDITOR
-	if ( !FindArg("-nobm") )
-		bm_init_use_tbl();
-	else
 		bm_init();
-#else
-		bm_init();
-#endif
 
 	if ( FindArg( "-norun" ) )
 		return(0);
@@ -1455,34 +1405,13 @@ int main(int argc,char **argv)
 			} else {
 				check_joystick_calibration();
 				DoMenu();									 	
-#ifdef EDITOR
-				if ( Function_mode == FMODE_EDITOR )	{
-					create_new_mine();
-					SetPlayerFromCurseg();
-				}
-#endif
 			}
 			break;
 		case FMODE_GAME:
-			#ifdef EDITOR
-				keyd_editor_mode = 0;
-			#endif
 			game();
 			if ( Function_mode == FMODE_MENU )
 				songs_play_song( SONG_TITLE, 1 );
 			break;
-		#ifdef EDITOR
-		case FMODE_EDITOR:
-			keyd_editor_mode = 1;
-			editor();
-			_harderr( (void *)descent_critical_error_handler );		// Reinstall game error handler
-			if ( Function_mode == FMODE_GAME ) {
-				Game_mode = GM_EDITOR;
-				editor_reset_stuff_on_level();
-				N_players = 1;
-			}
-			break;
-		#endif
 		default:
 			Error("Invalid function mode %d",Function_mode);
 		}
@@ -1495,9 +1424,7 @@ int main(int argc,char **argv)
 	if (!FindArg( "-notitles" ))
 	#endif
 		//NOTE LINK TO ABOVE!!
-	#ifndef EDITOR
 		show_order_form();
-	#endif
 #endif
 
 	#ifndef NDEBUG

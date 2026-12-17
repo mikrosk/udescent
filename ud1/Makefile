@@ -20,7 +20,7 @@ OBJDIR := obj
 TARGET := udescent
 
 INCDIRS := arch/dos lib includes 2d 3d bios cfile div fix iff mem misc \
-           texmap vecmat main pslib ui
+           texmap vecmat main pslib
 
 DEFS := -DNETWORK -DRELEASE -DNDEBUG
 
@@ -59,8 +59,7 @@ GAME_SRCS := \
 	main/terrain.c main/kconfig.c main/modem.c main/multi.c \
 	main/cntrlcen.c main/credits.c main/config.c main/kmatrix.c \
 	main/paging.c main/mission.c main/songs.c \
-	main/bmread.c main/state.c main/multibot.c main/nocomlib.c \
-	main/slew.c main/dumpmine.c
+	main/state.c main/multibot.c main/nocomlib.c main/slew.c
 
 LIB_SRCS := \
 	2d/canvas.c 2d/bitmap.c 2d/font.c 2d/bitblt.c 2d/scanline.c 2d/pixel.c \

@@ -284,10 +284,6 @@ static char rcsid[] = "$Id: ai.c 2.11 1995/07/09 11:15:48 john Exp $";
 #include "gauges.h"
 #include "text.h"
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 void init_boss_segments(short segptr[], int *num_segs, int size_check);
 #ifndef SHAREWARE
 void ai_multi_send_robot_position(int objnum, int force);
@@ -2278,9 +2274,6 @@ void init_boss_segments(short segptr[], int *num_segs, int size_check)
 	int			i;
 
 	*num_segs = 0;
-#ifdef EDITOR
-	N_selected_segs = 0;
-#endif
 
 
 	//	See if there is a boss.  If not, quick out.
@@ -2308,9 +2301,6 @@ void init_boss_segments(short segptr[], int *num_segs, int size_check)
 		seg_queue[head++] = original_boss_seg;
 
 		segptr[(*num_segs)++] = original_boss_seg;
-		#ifdef EDITOR
-		Selected_segs[N_selected_segs++] = original_boss_seg;
-		#endif
 
 		for (i=0; i<=Highest_segment_index; i++)
 			visited[i] = 0;
@@ -2336,9 +2326,6 @@ void init_boss_segments(short segptr[], int *num_segs, int size_check)
 	
 						if ((!size_check) || boss_fits_in_seg(boss_objp, segp->children[sidenum])) {
 							segptr[(*num_segs)++] = segp->children[sidenum];
-							#ifdef EDITOR
-							Selected_segs[N_selected_segs++] = segp->children[sidenum];
-							#endif
 							if (*num_segs >= MAX_BOSS_TELEPORT_SEGS) {
 								mprintf((1, "Warning: Too many boss teleport segments.  Found %i after searching %i/%i segments.\n", MAX_BOSS_TELEPORT_SEGS, segp->children[sidenum], Highest_segment_index+1));
 								tail = head;

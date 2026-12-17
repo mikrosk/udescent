@@ -755,10 +755,6 @@ static char rcsid[] = "$Id: newdemo.c 2.7 1995/05/26 16:16:06 john Exp $";
 #include "mission.h"
 #include "piggy.h"
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 //#include "nocfile.h"
 
 //Does demo start automatically?
@@ -1262,21 +1258,7 @@ void nd_read_object(object *obj)
 
 			nd_read_int(&tmo);
 
-			#ifndef EDITOR
 			obj->rtype.pobj_info.tmap_override	= tmo;
-			#else
-			if (tmo==-1)
-				obj->rtype.pobj_info.tmap_override	= -1;
-			else {
-				int xlated_tmo = tmap_xlate_table[tmo];
-				if (xlated_tmo < 0)	{
-//					mprintf( (0, "Couldn't find texture for demo object, model_num = %d\n", obj->pobj_info.model_num));
-					Int3();
-					xlated_tmo = 0;
-				}
-				obj->rtype.pobj_info.tmap_override	= xlated_tmo;
-			}
-			#endif
 
 			break;
 		}

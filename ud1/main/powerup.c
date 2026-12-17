@@ -179,11 +179,6 @@ static char rcsid[] = "$Id: powerup.c 2.2 1995/03/24 13:50:36 john Exp $";
 
 #include "newdemo.h"
 
-#ifdef EDITOR
-#include "gr.h"	//	for powerup outline drawing
-#include "editor/editor.h"
-#endif
-
 #define	ENERGY_MAX	i2f(200)
 #define	SHIELD_MAX	i2f(200)
 
@@ -215,42 +210,10 @@ void do_powerup_frame(object *obj)
 	}
 }
 
-#ifdef EDITOR
-extern fix blob_vertices[];
-
-//	blob_vertices has 3 vertices in it, 4th must be computed
-void draw_blob_outline(void)
-{
-	fix	v3x, v3y;
-
-	v3x = blob_vertices[4] - blob_vertices[2] + blob_vertices[0];
-	v3y = blob_vertices[5] - blob_vertices[3] + blob_vertices[1];
-
-	gr_setcolor(BM_XRGB(63, 63, 63));
-
-	mprintf((0, "[%7.3f %7.3f]  [%7.3f %7.3f]  [%7.3f %7.3f]\n", f2fl(blob_vertices[0]), f2fl(blob_vertices[1]), f2fl(blob_vertices[2]), f2fl(blob_vertices[3]), f2fl(blob_vertices[4]), f2fl(blob_vertices[5]) ));
-
-	gr_line(blob_vertices[0], blob_vertices[1], blob_vertices[2], blob_vertices[3]);
-	gr_line(blob_vertices[2], blob_vertices[3], blob_vertices[4], blob_vertices[5]);
-	gr_line(blob_vertices[4], blob_vertices[5], v3x, v3y);
-
-	gr_line(v3x, v3y, blob_vertices[0], blob_vertices[1]);
-}
-#endif
-
 void draw_powerup(object *obj)
 {
-	#ifdef EDITOR
-	blob_vertices[0] = 0x80000;
-	#endif
 
 	draw_object_blob(obj, Vclip[obj->rtype.vclip_info.vclip_num].frames[obj->rtype.vclip_info.framenum] );
-
-	#ifdef EDITOR
-	if ((Function_mode == FMODE_EDITOR) && (Cur_object_index == obj-Objects))
-		if (blob_vertices[0] != 0x80000)
-			draw_blob_outline();
-	#endif
 
 }
 

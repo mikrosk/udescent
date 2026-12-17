@@ -299,72 +299,6 @@ void get_side_verts(short *vertlist,int segnum,int sidenum)
 }
 
 
-#ifdef EDITOR
-// -----------------------------------------------------------------------------------
-//	Create all vertex lists (1 or 2) for faces on a side.
-//	Sets:
-//		num_faces		number of lists
-//		vertices			vertices in all (1 or 2) faces
-//	If there is one face, it has 4 vertices.
-//	If there are two faces, they both have three vertices, so face #0 is stored in vertices 0,1,2,
-//	face #1 is stored in vertices 3,4,5.
-// Note: these are not absolute vertex numbers, but are relative to the segment
-// Note:  for triagulated sides, the middle vertex of each trianle is the one NOT
-//   adjacent on the diagonal edge
-void create_all_vertex_lists(int *num_faces, int *vertices, int segnum, int sidenum)
-{
-	side	*sidep = &Segments[segnum].sides[sidenum];
-	int  *sv = Side_to_verts_int[sidenum];
-
-	Assert((segnum <= Highest_segment_index) && (segnum >= 0));
-	Assert((sidenum >= 0) && (sidenum < 6));
-
-	switch (sidep->type) {
-		case SIDE_IS_QUAD:
-
-			vertices[0] = sv[0];
-			vertices[1] = sv[1];
-			vertices[2] = sv[2];
-			vertices[3] = sv[3];
-
-			*num_faces = 1;
-			break;
-		case SIDE_IS_TRI_02:
-			*num_faces = 2;
-
-			vertices[0] = sv[0];
-			vertices[1] = sv[1];
-			vertices[2] = sv[2];
-
-			vertices[3] = sv[2];
-			vertices[4] = sv[3];
-			vertices[5] = sv[0];
-
-			//IMPORTANT: DON'T CHANGE THIS CODE WITHOUT CHANGING GET_SEG_MASKS()
-			//CREATE_ABS_VERTEX_LISTS(), CREATE_ALL_VERTEX_LISTS(), CREATE_ALL_VERTNUM_LISTS()
-			break;
-		case SIDE_IS_TRI_13:
-			*num_faces = 2;
-
-			vertices[0] = sv[3];
-			vertices[1] = sv[0];
-			vertices[2] = sv[1];
-
-			vertices[3] = sv[1];
-			vertices[4] = sv[2];
-			vertices[5] = sv[3];
-
-			//IMPORTANT: DON'T CHANGE THIS CODE WITHOUT CHANGING GET_SEG_MASKS()
-			//CREATE_ABS_VERTEX_LISTS(), CREATE_ALL_VERTEX_LISTS(), CREATE_ALL_VERTNUM_LISTS()
-			break;
-		default:
-			Error("Illegal side type, type = %i, segment # = %i, side # = %i\n", sidep->type, segnum, sidenum);
-			break;
-	}
-
-}
-#endif
-
 // -----------------------------------------------------------------------------------
 // Like create all vertex lists, but returns the vertnums (relative to
 // the side) for each of the faces that make up the side.  
@@ -903,11 +837,7 @@ int check_segment_connections(void)
 #endif
 #endif
 
-#ifdef EDITOR
-int	Doing_lighting_hack_flag=0;
-#else
 #define Doing_lighting_hack_flag 0
-#endif
 
 //figure out what seg the given point is in, tracing through segments
 //returns segment number, or -1 if can't find segment
@@ -1403,35 +1333,6 @@ void extract_orient_from_segment(vms_matrix *m,segment *seg)
 	vm_vector_2_matrix(m,&fvec,&uvec,NULL);
 }
 
-#ifdef EDITOR
-// ------------------------------------------------------------------------------------------
-//	Extract the forward vector from segment *sp, return in *vp.
-//	The forward vector is defined to be the vector from the the center of the front face of the segment
-// to the center of the back face of the segment.
-void extract_forward_vector_from_segment(segment *sp,vms_vector *vp)
-{
-	extract_vector_from_segment(sp,vp,WFRONT,WBACK);
-}
-
-// ------------------------------------------------------------------------------------------
-//	Extract the right vector from segment *sp, return in *vp.
-//	The forward vector is defined to be the vector from the the center of the left face of the segment
-// to the center of the right face of the segment.
-void extract_right_vector_from_segment(segment *sp,vms_vector *vp)
-{
-	extract_vector_from_segment(sp,vp,WLEFT,WRIGHT);
-}
-
-// ------------------------------------------------------------------------------------------
-//	Extract the up vector from segment *sp, return in *vp.
-//	The forward vector is defined to be the vector from the the center of the bottom face of the segment
-// to the center of the top face of the segment.
-void extract_up_vector_from_segment(segment *sp,vms_vector *vp)
-{
-	extract_vector_from_segment(sp,vp,WBOTTOM,WTOP);
-}
-#endif
-
 void add_side_as_quad(segment *sp, int sidenum, vms_vector *normal)
 {
 	side	*sidep = &sp->sides[sidenum];
@@ -1900,10 +1801,6 @@ void validate_segment(segment *sp)
 {
 	int	side;
 
-	#ifdef EDITOR
-	check_for_degenerate_segment(sp);
-	#endif
-
 	for (side = 0; side < MAX_SIDES_PER_SEGMENT; side++)
 		validate_segment_side(sp, side);
 
@@ -1919,27 +1816,7 @@ void validate_segment_all(void)
 	int	s;
 
 	for (s=0; s<=Highest_segment_index; s++)
-		#ifdef EDITOR
-		if (Segments[s].segnum != -1)
-		#endif
 			validate_segment(&Segments[s]);
-
-	#ifdef EDITOR
-	{
-		int said=0;
-		for (s=Highest_segment_index+1; s<MAX_SEGMENTS; s++)
-			if (Segments[s].segnum != -1) {
-				if (!said) {
-					mprintf((0, "Segment %i has invalid segnum.  Bashing to -1.  Silently bashing all others...", s));
-				}
-				said++;
-				Segments[s].segnum = -1;
-			}
-
-		if (said)
-			mprintf((0, "%i fixed.\n", said));
-	}
-	#endif
 
 	#ifndef NDEBUG
 	#ifndef COMPACT_SEGS

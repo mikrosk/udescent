@@ -153,10 +153,6 @@ static char rcsid[] = "$Id: ntmap.c 1.52 1995/03/14 15:13:06 john Exp $";
 
 #include "../main/textures.h"
 
-#ifdef EDITOR
-#define	EDITOR_TMAP	1		//if in, include extra stuff
-#endif
-
 #define F15_5 (F1_0*15 + F0_5)
 
 // 1 means enable special sc2000 code, else enable only for Descent
@@ -193,11 +189,7 @@ int	window_bottom;
 int  	window_width;
 int  	window_height;
 int	write_buffer;
-#ifdef EDITOR_TMAP
 #define	MAX_Y_POINTERS	480
-#else
-#define	MAX_Y_POINTERS	480
-#endif
 int	y_pointers[MAX_Y_POINTERS];
 
 short	pixel_data_selector;		// selector for current pixel data for texture mapper
@@ -550,14 +542,7 @@ void ntmap_scanline_lighted(grs_bitmap *srcb, int y, fix xleft, fix xright, fix 
 			break;
 		}
 		case 2:
-#ifdef EDITOR_TMAP
-			fx_xright = f2i(xright);
-			fx_xleft = f2i(xleft);
-
-			asm_tmap_scanline_matt();
-#else
 			Int3();	//	Illegal, called an editor only routine!
-#endif
 			break;
 	}
 
@@ -821,13 +806,7 @@ void ntmap_scanline_lighted_linear(grs_bitmap *srcb, int y, fix xleft, fix xrigh
 				#endif
 				break;
 			case 2:
-#ifdef EDITOR_TMAP
-				fx_xright = f2i(xright);
-				fx_xleft = f2i(xleft);
-				asm_tmap_scanline_matt();
-#else
 				Int3();	//	Illegal, called an editor only routine!
-#endif
 				break;
 		}
 }
