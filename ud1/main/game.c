@@ -354,7 +354,6 @@ static char rcsid[] = "$Id: game.c 2.36 1996/01/05 16:52:05 john Exp $";
 #include "desc_id.h"
 #include "cntrlcen.h"
 #include "pcx.h"
-#include "dpmi.h"
 #include "state.h"
 #include "piggy.h"
 #include "multibot.h"
@@ -376,7 +375,7 @@ static char rcsid[] = "$Id: game.c 2.36 1996/01/05 16:52:05 john Exp $";
 #include "vfx.h"
 
 #ifdef EDITOR
-#include "editor\editor.h"
+#include "editor/editor.h"
 #endif
 
 //#define _MARK_ON 1

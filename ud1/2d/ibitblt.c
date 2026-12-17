@@ -181,6 +181,8 @@ void move_and_draw( int dsource, int ddest, int ecx )
 //-----------------------------------------------------------------------------------------
 // Given bitmap, bmp, finds the size of the code 
 
+extern void make_executable( void * address, int size );
+
 int gr_ibitblt_find_code_size( grs_bitmap * mask_bmp, int sx, int sy, int sw, int sh, int srowsize )
 {
 	int x,y;
@@ -272,6 +274,8 @@ ubyte	*gr_ibitblt_create_mask( grs_bitmap * mask_bmp, int sx, int sy, int sw, in
 	code = malloc( code_size );
 	if ( code == NULL )
 		return NULL;
+
+	make_executable( code, code_size );
 
 	Code_pointer = code;
 
@@ -373,4 +377,3 @@ void	gr_ibitblt_find_hole_size( grs_bitmap * mask_bmp, int *minx, int *miny, int
 		Error( "Bitmap for ibitblt doesn't have transparency!\n" );
 	}
 }
-

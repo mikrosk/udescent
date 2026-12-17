@@ -221,7 +221,6 @@ static char rcsid[] = "$Id: modem.c 2.13 1995/11/28 16:25:05 john Exp $";
 #include "gamesave.h"
 #include "netmisc.h"
 #include "fuelcen.h"
-#include "dpmi.h"
 //#include "commlib.h" -Don't have these either! -KRB
 //#include "glfmodem.h" -Don't have these either! -KRB
 #include "multi.h"
@@ -2718,4 +2717,3 @@ codex(code_21s, code_21e)
 
 #endif
 
-

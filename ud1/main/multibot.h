@@ -130,8 +130,8 @@ void multi_dump_robots(void);
 void multi_strip_robots(int playernum);
 void multi_check_robot_timeout(void);
 
+struct object;
 void multi_robot_request_change(struct object *robot, int playernum);
 #endif
 #endif
 #endif
-

@@ -167,7 +167,6 @@ ubyte gr_palette[256*3];
 ubyte gr_current_pal[256*3];
 ubyte gr_fade_table[256*34];
 
-ushort gr_palette_selector;
 ushort gr_fade_table_selector;
 
 ubyte gr_palette_gamma = 0;
@@ -519,4 +518,3 @@ void gr_palette_read(ubyte * palette)
 
 
 
-

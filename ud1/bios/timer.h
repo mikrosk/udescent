@@ -94,9 +94,9 @@ extern fix timer_get_approx_seconds();		// Returns time since program started...
 
 //==========================================================================
 // Use to access the BIOS ticker... ie...   i = TICKER
-#define TICKER (*(volatile int *)0x46C)
+// BIOS ticks at 1193182/65536 Hz
+#define TICKER ((int)(((long long)timer_get_fixed_seconds() * 1193182) >> 32))
 #define USECS_PER_READING( start, stop, frames ) (((stop-start)*54945)/frames)
 
 #endif
 
-

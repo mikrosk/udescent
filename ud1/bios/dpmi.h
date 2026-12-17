@@ -69,11 +69,6 @@ typedef struct dpmi_real_regs {
     ushort es,ds,fs,gs,ip,cs,sp,ss;
 } dpmi_real_regs;
 
-#pragma intrinsic( inp );
-#pragma intrinsic( outp );
-#pragma intrinsic( _enable );
-#pragma intrinsic( _disable );
-
 #define DPMI_real_segment(P)	((((uint) (P)) >> 4) & 0xFFFF)
 #define DPMI_real_offset(P)	(((uint) (P)) & 0xF)
 
@@ -81,20 +76,12 @@ typedef struct dpmi_real_regs {
 extern int dpmi_init(int verbose);
 // Returns a pointer to a temporary dos memory block. Size must be < 1024 bytes.
 extern void *dpmi_get_temp_low_buffer( int size );
-extern void *dpmi_real_malloc( int size, ushort *selector );
-extern void dpmi_real_free( ushort selector );
 extern void dpmi_real_int386x( ubyte intno, dpmi_real_regs * rregs );
-extern void dpmi_real_call(dpmi_real_regs * rregs);
 extern int dpmi_lock_region(void *address, unsigned length);
 extern int dpmi_unlock_region(void *address, unsigned length);
 // returns 0 if failed...
 extern int dpmi_allocate_selector( void * address, int size, ushort * selector );
 extern int dpmi_modify_selector_base( ushort selector, void * address );
-extern int dpmi_modify_selector_limit( ushort selector, int size  );
-
-
-// Sets the PM handler. Returns 0 if succssful
-extern int dpmi_set_pm_handler(unsigned intnum, void far * isr );
 
 extern unsigned int dpmi_virtual_memory;
 extern unsigned int dpmi_available_memory;
@@ -102,4 +89,3 @@ extern unsigned int dpmi_physical_memory;
 extern unsigned int dpmi_dos_memory;
 
 #endif
-

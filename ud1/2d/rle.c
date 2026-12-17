@@ -101,7 +101,6 @@ static char rcsid[] = "$Id: rle.c 1.19 1995/01/14 19:18:31 john Exp $";
 
 #include "gr.h"
 #include "grdef.h"
-#include "dpmi.h"
 #include "error.h"
 #include "key.h"
 
@@ -579,4 +578,3 @@ void gr_rle_expand_scanline_generic( grs_bitmap * dest, int dx, int dy, ubyte *s
 		}
 	}	
 }
-
