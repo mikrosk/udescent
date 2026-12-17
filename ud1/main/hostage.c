@@ -494,33 +494,6 @@ void hostage_init_all()
 }
 
 
-#ifdef EDITOR
-
-void hostage_compress_all()	{
-	int i,newslot;
-	
-	for (i=0; i<MAX_HOSTAGES; i++ )	{
-		if ( hostage_is_valid(i) )	{
-			newslot = hostage_get_next_slot();
-			if ( newslot < i )	{
-				mprintf( (0, "Moved hostage %d to %d\n", i, newslot ));
-				Hostages[newslot] = Hostages[i];
-				Objects[Hostages[newslot].objnum].id = newslot;
-				Hostages[i].objnum = -1;
-				i = 0;		// start over
-			}
-		}
-	}
-
-	mprintf( (0, "Valid hostages:\n" ));
-	for (i=0; i<MAX_HOSTAGES; i++ )	{
-		if ( hostage_is_valid(i) )	
-			mprintf( (0, "%d\n", i ));
-	}
-}
-
-#endif
-
 //@@#include "nocfile.h"
 //@@
 //@@void hostage_read_global_messages()	{

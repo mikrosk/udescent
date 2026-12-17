@@ -79,16 +79,11 @@ static char rcsid[] = "$Id: menu.c 2.5 1995/10/07 13:19:09 john Exp $";
 #include "songs.h"
 #include "config.h"
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 //char *menu_difficulty_text[] = { "Trainee", "Rookie", "Fighter", "Hotshot", "Insane" };
 //char *menu_detail_text[] = { "Lowest", "Low", "Medium", "High", "Highest", "", "Custom..." };
 
 #define MENU_NEW_GAME            0
 #define MENU_GAME      				1 
-#define MENU_EDITOR					2
 #define MENU_VIEW_SCORES			3
 #define MENU_QUIT                4
 #define MENU_LOAD_GAME				5
@@ -212,9 +207,6 @@ void create_main_menu(newmenu_item *m, int *menu_choice, int *callers_num_option
 		//m[num_options++].text=" Debug options:";
 
 		ADD_ITEM("  Load level...",MENU_LOAD_LEVEL ,KEY_N);
-		#ifdef EDITOR
-		ADD_ITEM("  Editor", MENU_EDITOR, KEY_E);
-		#endif
 	}
 
 	ADD_ITEM( "  Play song", MENU_PLAY_SONG, -1 );
@@ -285,12 +277,6 @@ void do_option ( int select)
 			state_restore_all(0);	
 #endif
 			break;
-		#ifdef EDITOR
-		case MENU_EDITOR:
-			Function_mode = FMODE_EDITOR;
-			init_cockpit();
-			break;
-		#endif
 		case MENU_VIEW_SCORES:
 			gr_palette_fade_out( gr_palette,32,0 );
 			scores_view(-1);
@@ -301,9 +287,6 @@ void do_option ( int select)
 			break;
 		#endif
 		case MENU_QUIT:
-			#ifdef EDITOR
-			if (! SafetyCheck()) break;
-			#endif
 			gr_palette_fade_out( gr_palette,32,0);
 			Function_mode = FMODE_EXIT;
 			break;

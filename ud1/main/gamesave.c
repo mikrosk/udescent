@@ -293,9 +293,6 @@ static char rcsid[] = "$Id: gamesave.c 2.2 1995/04/23 14:53:12 john Exp $";
 #include "newmenu.h"
 
 #include "inferno.h"
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
 #include "error.h"
 #include "object.h"
 #include "physics.h"
@@ -322,56 +319,6 @@ static char rcsid[] = "$Id: gamesave.c 2.2 1995/04/23 14:53:12 john Exp $";
 #include "text.h"
 #include "gamefont.h"
 #include "gamesave.h"
-
-#ifdef EDITOR
-#ifdef SHAREWARE
-char *Shareware_level_names[NUM_SHAREWARE_LEVELS] = {
-	"level01.sdl",
-	"level02.sdl",
-	"level03.sdl",
-	"level04.sdl",
-	"level05.sdl",
-	"level06.sdl",
-	"level07.sdl"
-};
-#else
-char *Shareware_level_names[NUM_SHAREWARE_LEVELS] = {
-	"level01.rdl",
-	"level02.rdl",
-	"level03.rdl",
-	"level04.rdl",
-	"level05.rdl",
-	"level06.rdl",
-	"level07.rdl"
-};
-#endif
-
-char *Registered_level_names[NUM_REGISTERED_LEVELS] = {
-	"level08.rdl",
-	"level09.rdl",
-	"level10.rdl",
-	"level11.rdl",
-	"level12.rdl",
-	"level13.rdl",
-	"level14.rdl",
-	"level15.rdl",
-	"level16.rdl",
-	"level17.rdl",
-	"level18.rdl",
-	"level19.rdl",
-	"level20.rdl",
-	"level21.rdl",
-	"level22.rdl",
-	"level23.rdl",
-	"level24.rdl",
-	"level25.rdl",
-	"level26.rdl",
-	"level27.rdl",
-	"levels1.rdl",
-	"levels2.rdl",
-	"levels3.rdl"
-};
-#endif
 
 char Gamesave_current_filename[128];
 
@@ -452,90 +399,8 @@ struct {
 	int		matcen_sizeof;
 } game_fileinfo;
 
-#ifdef EDITOR
-extern char mine_filename[];
-extern int save_mine_data_compiled(FILE * SaveFile);
-//--unused-- #else
-//--unused-- char mine_filename[128];
-#endif
-
 int Gamesave_num_org_robots = 0;
 //--unused-- grs_bitmap * Gamesave_saved_bitmap = NULL;
-
-#ifdef EDITOR
-//	Return true if this level has a name of the form "level??"
-//	Note that a pathspec can appear at the beginning of the filename.
-int is_real_level(char *filename)
-{
-	int	len = strlen(filename);
-
-	if (len < 6)
-		return 0;
-
-	//mprintf((0, "String = [%s]\n", &filename[len-11]));
-	return !strnicmp(&filename[len-11], "level", 5);
-
-}
-
-void convert_name_to_CDL( char *dest, char *src )
-{
-	int i;
-
-	strcpy (dest, src);
-
-#ifdef SHAREWARE
-	for (i=1; i<strlen(dest); i++ )
-	{
-		if (dest[i]=='.'||dest[i]==' '||dest[i]==0)
-		{
-			dest[i]='.';
-			dest[i+1]='S';
-			dest[i+2]= 'D';
-			dest[i+3]= 'L';
-			dest[i+4]=0;
-			return;
-		}
-	}
-
-	if (i < 123)
-	{
-		dest[i]='.';
-		dest[i+1]='S';
-		dest[i+2]= 'D';
-		dest[i+3]= 'L';
-		dest[i+4]=0;
-		return;
-	}
-#else
-	for (i=1; i<strlen(dest); i++ )
-	{
-		if (dest[i]=='.'||dest[i]==' '||dest[i]==0)
-		{
-			dest[i]='.';
-			dest[i+1]='R';
-			dest[i+2]= 'D';
-			dest[i+3]= 'L';
-			dest[i+4]=0;
-			return;
-		}
-	}
-
-	if (i < 123)
-	{
-		dest[i]='.';
-		dest[i+1]='R';
-		dest[i+2]= 'D';
-		dest[i+3]= 'L';
-		dest[i+4]=0;
-		return;
-	}
-#endif
-
-
-
-
-}
-#endif
 
 void convert_name_to_LVL( char *dest, char *src )
 {
@@ -763,65 +628,6 @@ static void read_angvec(vms_angvec *v,CFILE *file)
 //	cfseek(file,len,SEEK_CUR);
 //}
 
-#ifdef EDITOR
-static void gs_write_int(int i,FILE *file)
-{
-	if (fwrite( &i, sizeof(i), 1, file) != 1)
-		Error( "Error reading int in gamesave.c" );
-
-}
-
-static void gs_write_fix(fix f,FILE *file)
-{
-	if (fwrite( &f, sizeof(f), 1, file) != 1)
-		Error( "Error reading fix in gamesave.c" );
-
-}
-
-static void gs_write_short(short s,FILE *file)
-{
-	if (fwrite( &s, sizeof(s), 1, file) != 1)
-		Error( "Error reading short in gamesave.c" );
-
-}
-
-static void gs_write_fixang(fixang f,FILE *file)
-{
-	if (fwrite( &f, sizeof(f), 1, file) != 1)
-		Error( "Error reading fixang in gamesave.c" );
-
-}
-
-static void gs_write_byte(byte b,FILE *file)
-{
-	if (fwrite( &b, sizeof(b), 1, file) != 1)
-		Error( "Error reading byte in gamesave.c" );
-
-}
-
-static void gr_write_vector(vms_vector *v,FILE *file)
-{
-	gs_write_fix(v->x,file);
-	gs_write_fix(v->y,file);
-	gs_write_fix(v->z,file);
-}
-
-static void gs_write_matrix(vms_matrix *m,FILE *file)
-{
-	gr_write_vector(&m->rvec,file);
-	gr_write_vector(&m->uvec,file);
-	gr_write_vector(&m->fvec,file);
-}
-
-static void gs_write_angvec(vms_angvec *v,FILE *file)
-{
-	gs_write_fixang(v->p,file);
-	gs_write_fixang(v->b,file);
-	gs_write_fixang(v->h,file);
-}
-
-#endif
-
 //reads one object of the given version from the given file
 void read_object(object *obj,CFILE *f,int version)
 {
@@ -974,21 +780,7 @@ void read_object(object *obj,CFILE *f,int version)
 
 			tmo = read_int(f);
 
-			#ifndef EDITOR
 			obj->rtype.pobj_info.tmap_override	= tmo;
-			#else
-			if (tmo==-1)
-				obj->rtype.pobj_info.tmap_override	= -1;
-			else {
-				int xlated_tmo = tmap_xlate_table[tmo];
-				if (xlated_tmo < 0)	{
-					mprintf( (0, "Couldn't find texture for demo object, model_num = %d\n", obj->rtype.pobj_info.model_num));
-					Int3();
-					xlated_tmo = 0;
-				}
-				obj->rtype.pobj_info.tmap_override	= xlated_tmo;
-			}
-			#endif
 
 			obj->rtype.pobj_info.alt_textures	= 0;
 
@@ -1015,177 +807,6 @@ void read_object(object *obj,CFILE *f,int version)
 	}
 
 }
-
-#ifdef EDITOR
-
-//writes one object to the given file
-write_object(object *obj,FILE *f)
-{
-	gs_write_byte(obj->type,f);
-	gs_write_byte(obj->id,f);
-
-	gs_write_byte(obj->control_type,f);
-	gs_write_byte(obj->movement_type,f);
-	gs_write_byte(obj->render_type,f);
-	gs_write_byte(obj->flags,f);
-
-	gs_write_short(obj->segnum,f);
-
-	gr_write_vector(&obj->pos,f);
-	gs_write_matrix(&obj->orient,f);
-
-	gs_write_fix(obj->size,f);
-	gs_write_fix(obj->shields,f);
-
-	gr_write_vector(&obj->last_pos,f);
-
-	gs_write_byte(obj->contains_type,f);
-	gs_write_byte(obj->contains_id,f);
-	gs_write_byte(obj->contains_count,f);
-
-	switch (obj->movement_type) {
-
-		case MT_PHYSICS:
-
-	 		gr_write_vector(&obj->mtype.phys_info.velocity,f);
-			gr_write_vector(&obj->mtype.phys_info.thrust,f);
-
-			gs_write_fix(obj->mtype.phys_info.mass,f);
-			gs_write_fix(obj->mtype.phys_info.drag,f);
-			gs_write_fix(obj->mtype.phys_info.brakes,f);
-
-			gr_write_vector(&obj->mtype.phys_info.rotvel,f);
-			gr_write_vector(&obj->mtype.phys_info.rotthrust,f);
-
-			gs_write_fixang(obj->mtype.phys_info.turnroll,f);
-			gs_write_short(obj->mtype.phys_info.flags,f);
-
-			break;
-
-		case MT_SPINNING:
-
-			gr_write_vector(&obj->mtype.spin_rate,f);
-			break;
-
-		case MT_NONE:
-			break;
-
-		default:
-			Int3();
-	}
-
-	switch (obj->control_type) {
-
-		case CT_AI: {
-			int i;
-
-			gs_write_byte(obj->ctype.ai_info.behavior,f);
-
-			for (i=0;i<MAX_AI_FLAGS;i++)
-				gs_write_byte(obj->ctype.ai_info.flags[i],f);
-
-			gs_write_short(obj->ctype.ai_info.hide_segment,f);
-			gs_write_short(obj->ctype.ai_info.hide_index,f);
-			gs_write_short(obj->ctype.ai_info.path_length,f);
-			gs_write_short(obj->ctype.ai_info.cur_path_index,f);
-
-			gs_write_short(obj->ctype.ai_info.follow_path_start_seg,f);
-			gs_write_short(obj->ctype.ai_info.follow_path_end_seg,f);
-
-			break;
-		}
-
-		case CT_EXPLOSION:
-
-			gs_write_fix(obj->ctype.expl_info.spawn_time,f);
-			gs_write_fix(obj->ctype.expl_info.delete_time,f);
-			gs_write_short(obj->ctype.expl_info.delete_objnum,f);
-
-			break;
-
-		case CT_WEAPON:
-
-			//do I really need to write these objects?
-
-			gs_write_short(obj->ctype.laser_info.parent_type,f);
-			gs_write_short(obj->ctype.laser_info.parent_num,f);
-			gs_write_int(obj->ctype.laser_info.parent_signature,f);
-
-			break;
-
-			break;
-
-		case CT_LIGHT:
-
-			gs_write_fix(obj->ctype.light_info.intensity,f);
-			break;
-
-		case CT_POWERUP:
-
-			gs_write_int(obj->ctype.powerup_info.count,f);
-			break;
-
-		case CT_NONE:
-		case CT_FLYING:
-		case CT_DEBRIS:
-			break;
-
-		case CT_SLEW:		//the player is generally saved as slew
-			break;
-
-		case CT_CNTRLCEN:
-			break;			//control center object.
-
-		case CT_MORPH:
-		case CT_REPAIRCEN:
-		case CT_FLYTHROUGH:
-		default:
-			Int3();
-	
-	}
-
-	switch (obj->render_type) {
-
-		case RT_NONE:
-			break;
-
-		case RT_MORPH:
-		case RT_POLYOBJ: {
-			int i;
-
-			gs_write_int(obj->rtype.pobj_info.model_num,f);
-
-			for (i=0;i<MAX_SUBMODELS;i++)
-				gs_write_angvec(&obj->rtype.pobj_info.anim_angles[i],f);
-
-			gs_write_int(obj->rtype.pobj_info.subobj_flags,f);
-
-			gs_write_int(obj->rtype.pobj_info.tmap_override,f);
-
-			break;
-		}
-
-		case RT_WEAPON_VCLIP:
-		case RT_HOSTAGE:
-		case RT_POWERUP:
-		case RT_FIREBALL:
-
-			gs_write_int(obj->rtype.vclip_info.vclip_num,f);
-			gs_write_fix(obj->rtype.vclip_info.frametime,f);
-			gs_write_byte(obj->rtype.vclip_info.framenum,f);
-
-			break;
-
-		case RT_LASER:
-			break;
-
-		default:
-			Int3();
-
-	}
-
-}
-#endif
 
 // -----------------------------------------------------------------------------
 // Load game 
@@ -1582,13 +1203,10 @@ extern void ncache_flush();
 //loads a level (.LVL) file from disk
 int load_level(char * filename_passed)
 {
-	#ifdef EDITOR
-	int use_compiled_level=1;
-	#endif
 	CFILE * LoadFile;
 	char filename[128];
 	int sig,minedata_offset,gamedata_offset;
-	#if defined(HOSTAGE_FACES) || defined(EDITOR)
+	#ifdef HOSTAGE_FACES
 	int version;
 	#endif
 	#ifdef HOSTAGE_FACES
@@ -1606,44 +1224,11 @@ int load_level(char * filename_passed)
 
 	strcpy(filename,filename_passed);
 
-	#ifdef EDITOR
-	//check extension to see what file type this is
-	strupr(filename);
-
-	if (strstr(filename,".LVL"))
-		use_compiled_level = 0;
-		#ifdef SHAREWARE
-	else if (!strstr(filename,".SDL")) {
-		convert_name_to_CDL(filename,filename_passed);
-		use_compiled_level = 1;
-	}
-		#else
-	else if (!strstr(filename,".RDL")) {
-		convert_name_to_CDL(filename,filename_passed);
-		use_compiled_level = 1;
-	}
-		#endif
-
-	// If we're trying to load a CDL, and we can't find it, and we have
-	// the editor compiled in, then load the LVL.
-	if ( (!cfexist(filename)) && use_compiled_level )	{
-		convert_name_to_LVL(filename,filename_passed);
-		use_compiled_level = 0;
-	}		
-	#endif
-
 	LoadFile = cfopen( filename, "rb" );
 //CF_READ_MODE );
 
-#ifdef EDITOR
-	if (!LoadFile)	{
-		mprintf((0,"Can't open file <%s>\n", filename));
-		return 1;
-	}
-#else
 	if (!LoadFile)
 		Error("Can't open file <%s>\n",filename);
-#endif
 
 	strcpy( Gamesave_current_filename, filename );
 
@@ -1653,7 +1238,7 @@ int load_level(char * filename_passed)
 //	#endif
 
 	sig						= read_int(LoadFile);
-	#if defined(HOSTAGE_FACES) || defined(EDITOR)
+	#ifdef HOSTAGE_FACES
 	version					= read_int(LoadFile);
 	#else
 	read_int(LoadFile);
@@ -1669,11 +1254,6 @@ int load_level(char * filename_passed)
 	Assert(sig == 'PLVL');
 
 	cfseek(LoadFile,minedata_offset,SEEK_SET);
-	#ifdef EDITOR
-	if (!use_compiled_level)
-		mine_err = load_mine_data(LoadFile);
-	else
-	#endif
 		//NOTE LINK TO ABOVE!!
 		mine_err = load_mine_data_compiled(LoadFile);
 
@@ -1695,374 +1275,9 @@ int load_level(char * filename_passed)
 
 	cfclose( LoadFile );
 
-	#ifdef EDITOR
-	write_game_text_file(filename);
-	if (Errors_in_mine) {
-		if (is_real_level(filename)) {
-			char  ErrorMessage[200];
-
-			sprintf( ErrorMessage, "Warning: %i errors in %s!\n", Errors_in_mine, Level_being_loaded );
-			stop_time();
-			gr_palette_load(gr_palette);
-			nm_messagebox( NULL, 1, "Continue", ErrorMessage );
-			start_time();
-		} else
-			mprintf((1, "Error: %i errors in %s.\n", Errors_in_mine, Level_being_loaded));
-	}
-	#endif
-
-	#ifdef EDITOR
-	//If an old version, ask the use if he wants to save as new version
-	if (((LEVEL_FILE_VERSION>1) && version<LEVEL_FILE_VERSION) || mine_err==1 || game_err==1) {
-		char  ErrorMessage[200];
-
-		sprintf( ErrorMessage, "You just loaded a old version level.  Would\n"
-						"you like to save it as a current version level?");
-
-		stop_time();
-		gr_palette_load(gr_palette);
-		if (nm_messagebox( NULL, 2, "Don't Save", "Save", ErrorMessage )==1)
-			save_level(filename);
-		start_time();
-	}
-	#endif
-
-	#ifdef EDITOR
-	if (Function_mode == FMODE_EDITOR)
-		editor_status("Loaded NEW mine %s, \"%s\"",filename,Current_level_name);
-	#endif
-
-	#ifdef EDITOR
-	if (check_segment_connections())
-		nm_messagebox( "ERROR", 1, "Ok", 
-				"Connectivity errors detected in\n"
-				"mine.  See monochrome screen for\n"
-				"details, and contact Matt or Mike." );
-	#endif
-
 	return 0;
 }
 
-#ifdef EDITOR
-void get_level_name()
-{
-//NO_UI!!!	UI_WINDOW 				*NameWindow = NULL;
-//NO_UI!!!	UI_GADGET_INPUTBOX	*NameText;
-//NO_UI!!!	UI_GADGET_BUTTON 		*QuitButton;
-//NO_UI!!!
-//NO_UI!!!	// Open a window with a quit button
-//NO_UI!!!	NameWindow = ui_open_window( 20, 20, 300, 110, WIN_DIALOG );
-//NO_UI!!!	QuitButton = ui_add_gadget_button( NameWindow, 150-24, 60, 48, 40, "Done", NULL );
-//NO_UI!!!
-//NO_UI!!!	ui_wprintf_at( NameWindow, 10, 12,"Please enter a name for this mine:" );
-//NO_UI!!!	NameText = ui_add_gadget_inputbox( NameWindow, 10, 30, LEVEL_NAME_LEN, LEVEL_NAME_LEN, Current_level_name );
-//NO_UI!!!
-//NO_UI!!!	NameWindow->keyboard_focus_gadget = (UI_GADGET *)NameText;
-//NO_UI!!!	QuitButton->hotkey = KEY_ENTER;
-//NO_UI!!!
-//NO_UI!!!	ui_gadget_calc_keys(NameWindow);
-//NO_UI!!!
-//NO_UI!!!	while (!QuitButton->pressed && last_keypress!=KEY_ENTER) {
-//NO_UI!!!		ui_mega_process();
-//NO_UI!!!		ui_window_do_gadgets(NameWindow);
-//NO_UI!!!	}
-//NO_UI!!!
-//NO_UI!!!	strcpy( Current_level_name, NameText->text );
-//NO_UI!!!
-//NO_UI!!!	if ( NameWindow!=NULL )	{
-//NO_UI!!!		ui_close_window( NameWindow );
-//NO_UI!!!		NameWindow = NULL;
-//NO_UI!!!	}
-//NO_UI!!!
-
-	newmenu_item m[2];
-
-	m[0].type = NM_TYPE_TEXT; m[0].text = "Please enter a name for this mine:";
-	m[1].type = NM_TYPE_INPUT; m[1].text = Current_level_name; m[1].text_len = LEVEL_NAME_LEN;
-
-	newmenu_do( NULL, "Enter mine name", 2, m, NULL );
-
-}
-#endif
-
-
-#ifdef EDITOR
-
-int	Errors_in_mine;
-
-// -----------------------------------------------------------------------------
-// Save game
-int save_game_data(FILE * SaveFile)
-{
-	int  player_offset, object_offset, walls_offset, doors_offset, triggers_offset, control_offset, matcen_offset; //, links_offset;
-	int start_offset,end_offset;
-
-	start_offset = ftell(SaveFile);
-
-	//===================== SAVE FILE INFO ========================
-
-	game_fileinfo.fileinfo_signature =	0x6705;
-	game_fileinfo.fileinfo_version	=	GAME_VERSION;
-	game_fileinfo.level					=  Current_level_num;
-	game_fileinfo.fileinfo_sizeof		=	sizeof(game_fileinfo);
-	game_fileinfo.player_offset		=	-1;
-	game_fileinfo.player_sizeof		=	sizeof(player);
-	game_fileinfo.object_offset		=	-1;
-	game_fileinfo.object_howmany		=	Highest_object_index+1;
-	game_fileinfo.object_sizeof		=	sizeof(object);
-	game_fileinfo.walls_offset			=	-1;
-	game_fileinfo.walls_howmany		=	Num_walls;
-	game_fileinfo.walls_sizeof			=	sizeof(wall);
-	game_fileinfo.doors_offset			=	-1;
-	game_fileinfo.doors_howmany		=	Num_open_doors;
-	game_fileinfo.doors_sizeof			=	sizeof(active_door);
-	game_fileinfo.triggers_offset		=	-1;
-	game_fileinfo.triggers_howmany	=	Num_triggers;
-	game_fileinfo.triggers_sizeof		=	sizeof(trigger);
-	game_fileinfo.control_offset		=	-1;
-	game_fileinfo.control_howmany		=  1;
-	game_fileinfo.control_sizeof		=  sizeof(control_center_triggers);
- 	game_fileinfo.matcen_offset		=	-1;
-	game_fileinfo.matcen_howmany		=	Num_robot_centers;
-	game_fileinfo.matcen_sizeof		=	sizeof(matcen_info);
-
-	// Write the fileinfo
-	fwrite( &game_fileinfo, sizeof(game_fileinfo), 1, SaveFile );
-
-	// Write the mine name
-	fprintf(SaveFile,Current_level_name);
-	fputc(0,SaveFile);		//terminator for string
-
-	fwrite(&N_save_pof_names,2,1,SaveFile);
-	fwrite(Pof_names,N_polygon_models,13,SaveFile);
-
-	//==================== SAVE PLAYER INFO ===========================
-
-	player_offset = ftell(SaveFile);
-	fwrite( &Players[Player_num], sizeof(player), 1, SaveFile );
-
-	//==================== SAVE OBJECT INFO ===========================
-
-	object_offset = ftell(SaveFile);
-	//fwrite( &Objects, sizeof(object), game_fileinfo.object_howmany, SaveFile );
-	{
-		int i;
-		for (i=0;i<game_fileinfo.object_howmany;i++)
-			write_object(&Objects[i],SaveFile);
-	}
-
-	//==================== SAVE WALL INFO =============================
-
-	walls_offset = ftell(SaveFile);
-	fwrite( Walls, sizeof(wall), game_fileinfo.walls_howmany, SaveFile );
-
-	//==================== SAVE DOOR INFO =============================
-
-	doors_offset = ftell(SaveFile);
-	fwrite( ActiveDoors, sizeof(active_door), game_fileinfo.doors_howmany, SaveFile );
-
-	//==================== SAVE TRIGGER INFO =============================
-
-	triggers_offset = ftell(SaveFile);
-	fwrite( Triggers, sizeof(trigger), game_fileinfo.triggers_howmany, SaveFile );
-
-	//================ SAVE CONTROL CENTER TRIGGER INFO ===============
-
-	control_offset = ftell(SaveFile);
-	fwrite( &ControlCenterTriggers, sizeof(control_center_triggers), 1, SaveFile );
-
-
-	//================ SAVE MATERIALIZATION CENTER TRIGGER INFO ===============
-
-	matcen_offset = ftell(SaveFile);
-	// mprintf((0, "Writing %i materialization centers\n", game_fileinfo.matcen_howmany));
-	// { int i;
-	// for (i=0; i<game_fileinfo.matcen_howmany; i++)
-	// 	mprintf((0, "   %i: robot_flags = %08x\n", i, RobotCenters[i].robot_flags));
-	// }
-	fwrite( RobotCenters, sizeof(matcen_info), game_fileinfo.matcen_howmany, SaveFile );
-
-	//============= REWRITE FILE INFO, TO SAVE OFFSETS ===============
-
-	// Update the offset fields
-	game_fileinfo.player_offset		=	player_offset;
-	game_fileinfo.object_offset		=	object_offset;
-	game_fileinfo.walls_offset			=	walls_offset;
-	game_fileinfo.doors_offset			=	doors_offset;
-	game_fileinfo.triggers_offset		=	triggers_offset;
-	game_fileinfo.control_offset		=	control_offset;
-	game_fileinfo.matcen_offset		=	matcen_offset;
-
-
-	end_offset = ftell(SaveFile);
-
-	// Write the fileinfo
-	fseek(  SaveFile, start_offset, SEEK_SET );  // Move to TOF
-	fwrite( &game_fileinfo, sizeof(game_fileinfo), 1, SaveFile );
-
-	// Go back to end of data
-	fseek(SaveFile,end_offset,SEEK_SET);
-
-	return 0;
-}
-
-int save_mine_data(FILE * SaveFile);
-
-// -----------------------------------------------------------------------------
-// Save game
-int save_level_sub(char * filename, int compiled_version)
-{
-	FILE * SaveFile;
-	char temp_filename[128];
-	int sig = 'PLVL',version=LEVEL_FILE_VERSION;
-	int minedata_offset,gamedata_offset,hostagetext_offset;
-
-	if ( !compiled_version )	{
-		write_game_text_file(filename);
-
-		if (Errors_in_mine) {
-			if (is_real_level(filename)) {
-				char  ErrorMessage[200];
-	
-				sprintf( ErrorMessage, "Warning: %i errors in this mine!\n", Errors_in_mine );
-				stop_time();
-				gr_palette_load(gr_palette);
-	 
-				if (nm_messagebox( NULL, 2, "Cancel Save", "Save", ErrorMessage )!=1)	{
-					start_time();
-					return 1;
-				}
-				start_time();
-			} else
-				mprintf((1, "Error: %i errors in this mine.  See the 'txm' file.\n", Errors_in_mine));
-		}
-		convert_name_to_LVL(temp_filename,filename);
-	} else {
-		convert_name_to_CDL(temp_filename,filename);
-	}
-
-	SaveFile = fopen( temp_filename, "wb" );
-	if (!SaveFile)
-	{
-		char ErrorMessage[256];
-
-		char fname[20];
-		_splitpath( temp_filename, NULL, NULL, fname, NULL );
-
-		sprintf( ErrorMessage, \
-			"ERROR: Cannot write to '%s'.\nYou probably need to check out a locked\nversion of the file. You should save\nthis under a different filename, and then\ncheck out a locked copy by typing\n\'co -l %s.lvl'\nat the DOS prompt.\n" 
-			, temp_filename, fname );
-		stop_time();
-		gr_palette_load(gr_palette);
-		nm_messagebox( NULL, 1, "Ok", ErrorMessage );
-		start_time();
-		return 1;
-	}
-
-	if (Current_level_name[0] == 0)
-		strcpy(Current_level_name,"Untitled");
-
-	clear_transient_objects(1);		//1 means clear proximity bombs
-
-	compress_objects();		//after this, Highest_object_index == num objects
-
-	//make sure player is in a segment
-	if (update_object_seg(&Objects[Players[0].objnum]) == 0) {
-		if (ConsoleObject->segnum > Highest_segment_index)
-			ConsoleObject->segnum = 0;
-		compute_segment_center(&ConsoleObject->pos,&(Segments[ConsoleObject->segnum]));
-	}
- 
-	fix_object_segs();
-
-	//Write the header
-
-	gs_write_int(sig,SaveFile);
-	gs_write_int(version,SaveFile);
-
-	//save placeholders
-	gs_write_int(minedata_offset,SaveFile);
-	gs_write_int(gamedata_offset,SaveFile);
-	gs_write_int(hostagetext_offset,SaveFile);
-
-	//Now write the damn data
-
-	minedata_offset = ftell(SaveFile);
-	if ( !compiled_version )	
-		save_mine_data(SaveFile);
-	else
-		save_mine_data_compiled(SaveFile);
-	gamedata_offset = ftell(SaveFile);
-	save_game_data(SaveFile);
-	hostagetext_offset = ftell(SaveFile);
-
-	#ifdef HOSTAGE_FACES
-	save_hostage_data(SaveFile);
-	#endif
-
-	fseek(SaveFile,sizeof(sig)+sizeof(version),SEEK_SET);
-	gs_write_int(minedata_offset,SaveFile);
-	gs_write_int(gamedata_offset,SaveFile);
-	gs_write_int(hostagetext_offset,SaveFile);
-
-	//==================== CLOSE THE FILE =============================
-	fclose(SaveFile);
-
-	if ( !compiled_version )	{
-		if (Function_mode == FMODE_EDITOR)
-			editor_status("Saved mine %s, \"%s\"",filename,Current_level_name);
-	}
-
-	return 0;
-
-}
-
-int save_level(char * filename)
-{
-	int r1;
-
-	// Save normal version...
-	r1 = save_level_sub(filename, 0);
-
-	// Save compiled version...
-	save_level_sub(filename, 1);
-
-	return r1;
-}
-
-
-#ifdef HOSTAGE_FACES
-void save_hostage_data(FILE * fp)
-{
-	int i,num_hostages=0;
-
-	// Find number of hostages in mine...
-	for (i=0; i<=Highest_object_index; i++ )	{
-		int num;
-		if ( Objects[i].type == OBJ_HOSTAGE )	{
-			num = Objects[i].id;
-			#ifndef SHAREWARE
-			if (num<0 || num>=MAX_HOSTAGES || Hostage_face_clip[Hostages[num].vclip_num].num_frames<=0)
-				num=0;
-			#else
-			num = 0;
-			#endif
-			if (num+1 > num_hostages)
-				num_hostages = num+1;
-		}
-	}
-
-	gs_write_int(HOSTAGE_DATA_VERSION,fp);
-
-	for (i=0; i<num_hostages; i++ )	{
-		gs_write_int(Hostages[i].vclip_num,fp);
-		fputs(Hostages[i].text,fp);
-		fputc('\n',fp);		//fgets wants a newline
-	}
-}
-#endif	//HOSTAGE_FACES
-
-#endif	//EDITOR
 
 #ifndef NDEBUG
 void dump_mine_info(void)

@@ -124,11 +124,8 @@ static char rcsid[] = "$Id: slew.c 2.0 1995/02/27 11:29:32 john Exp $";
 
 object *slew_obj=NULL;	//what object is slewing, or NULL if none
 
-#define JOY_NULL 15
 #define ROT_SPEED 8		//rate of rotation while key held down
 #define VEL_SPEED (2*55)	//rate of acceleration while key held down
-
-short old_joy_x,old_joy_y;	//position last time around
 
 int slew_stop(void);
 
@@ -163,62 +160,26 @@ void slew_reset_orient()
 
 }
 
-int do_slew_movement(object *obj, int check_keys, int check_joy )
+int do_slew_movement(object *obj, int check_keys )
 {
 	int moved = 0;
 	vms_vector svel, movement;				//scaled velocity (per this frame)
 	vms_matrix rotmat,new_pm;
-	int joy_x,joy_y,btns;
-	int joyx_moved,joyy_moved;
 	vms_angvec rotang;
 
 	if (!slew_obj || slew_obj->control_type!=CT_SLEW) return 0;
 
 	if (check_keys) {
-		if (Function_mode == FMODE_EDITOR) {
-			obj->mtype.phys_info.velocity.x += VEL_SPEED * (key_down_time(KEY_PAD9) - key_down_time(KEY_PAD7));
-			obj->mtype.phys_info.velocity.y += VEL_SPEED * (key_down_time(KEY_PADMINUS) - key_down_time(KEY_PADPLUS));
-			obj->mtype.phys_info.velocity.z += VEL_SPEED * (key_down_time(KEY_PAD8) - key_down_time(KEY_PAD2));
+		obj->mtype.phys_info.velocity.x += VEL_SPEED * Controls.sideways_thrust_time;
+		obj->mtype.phys_info.velocity.y += VEL_SPEED * Controls.vertical_thrust_time;
+		obj->mtype.phys_info.velocity.z += VEL_SPEED * Controls.forward_thrust_time;
 
-			rotang.p = (key_down_time(KEY_LBRACKET) - key_down_time(KEY_RBRACKET))/ROT_SPEED ;
-			rotang.b  = (key_down_time(KEY_PAD1) - key_down_time(KEY_PAD3))/ROT_SPEED;
-			rotang.h  = (key_down_time(KEY_PAD6) - key_down_time(KEY_PAD4))/ROT_SPEED;
-		}
-		else {
-			obj->mtype.phys_info.velocity.x += VEL_SPEED * Controls.sideways_thrust_time;
-			obj->mtype.phys_info.velocity.y += VEL_SPEED * Controls.vertical_thrust_time;
-			obj->mtype.phys_info.velocity.z += VEL_SPEED * Controls.forward_thrust_time;
-
-			rotang.p = Controls.pitch_time/ROT_SPEED ;
-			rotang.b  = Controls.bank_time/ROT_SPEED;
-			rotang.h  = Controls.heading_time/ROT_SPEED;
-		}
+		rotang.p = Controls.pitch_time/ROT_SPEED ;
+		rotang.b  = Controls.bank_time/ROT_SPEED;
+		rotang.h  = Controls.heading_time/ROT_SPEED;
 	}
 	else
 		rotang.p = rotang.b  = rotang.h  = 0;
-
-	//check for joystick movement
-
-	if (check_joy && joy_present && (Function_mode == FMODE_EDITOR) )	{
-		joy_get_pos(&joy_x,&joy_y);
-		btns=joy_get_btns();
-	
-		joyx_moved = (abs(joy_x - old_joy_x)>JOY_NULL);
-		joyy_moved = (abs(joy_y - old_joy_y)>JOY_NULL);
-	
-		if (abs(joy_x) < JOY_NULL) joy_x = 0;
-		if (abs(joy_y) < JOY_NULL) joy_y = 0;
-	
-		if (btns)
-			if (!rotang.p) rotang.p = fixmul(-joy_y * 512,FrameTime); else;
-		else
-			if (joyy_moved) obj->mtype.phys_info.velocity.z = -joy_y * 8192;
-	
-		if (!rotang.h) rotang.h = fixmul(joy_x * 512,FrameTime);
-	
-		if (joyx_moved) old_joy_x = joy_x;
-		if (joyy_moved) old_joy_y = joy_y;
-	}
 
 	moved = rotang.p | rotang.b | rotang.h;
 
@@ -247,6 +208,6 @@ int do_slew_movement(object *obj, int check_keys, int check_joy )
 //do slew for this frame
 int slew_frame(int check_keys)
 {
-	return do_slew_movement( slew_obj, !check_keys, 1 );
+	return do_slew_movement( slew_obj, !check_keys );
 
 }

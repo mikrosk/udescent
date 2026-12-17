@@ -459,10 +459,6 @@ static char rcsid[] = "$Id: collide.c 2.5 1995/07/26 12:07:46 john Exp $";
 #include "piggy.h"
 #include "text.h"
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 #include "collide.h"
 
 int Ugly_robot_cheat = 0;

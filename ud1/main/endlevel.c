@@ -1180,11 +1180,6 @@ void endlevel_render_mine(void)
 	if (Viewer->type == OBJ_PLAYER )
 		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.fvec,(Viewer->size*3)/4);
 
-	#ifdef EDITOR
-	if (Function_mode==FMODE_EDITOR)
-		Viewer_eye = Viewer->pos;
-	#endif
-
 	if (Endlevel_sequence >= EL_OUTSIDE) {
 
 		start_seg_num = exit_segnum;

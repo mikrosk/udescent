@@ -324,10 +324,6 @@ static char rcsid[] = "$Id: gameseq.c 2.10 1995/12/19 15:48:25 john Exp $";
 #include "songs.h"
 #include "netmisc.h"
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 //Current_level_num starts at 1 for the first level
 //-1,-2,-3 are secret levels
 //0 means not a real level loaded
@@ -621,32 +617,6 @@ void reset_network_objects()
 	memset(local_to_remote, -1, MAX_OBJECTS*sizeof(short));
 	memset(remote_to_local, -1, MAX_NUM_NET_PLAYERS*MAX_OBJECTS*sizeof(short));
 	memset(object_owner, -1, MAX_OBJECTS);
-}
-#endif
-
-#ifdef EDITOR
-
-//reset stuff so game is semi-normal when playing from editor
-void editor_reset_stuff_on_level()
-{
-	gameseq_init_network_players();
-	init_player_stats_level();
-	Viewer = ConsoleObject;
-	ConsoleObject = Viewer = &Objects[Players[Player_num].objnum];
-	ConsoleObject->id=Player_num;
-	ConsoleObject->control_type = CT_FLYING;
-	ConsoleObject->movement_type = MT_PHYSICS;
-	Game_suspended = 0;
-	verify_console_object();
-	Fuelcen_control_center_destroyed = 0;
-	if (Newdemo_state != ND_STATE_PLAYBACK)
-		gameseq_remove_unused_players();
-	init_cockpit();
-	init_robots_for_level();
-	init_ai_objects();
-	init_morphs();
-	init_all_matcens();
-	init_player_stats_new_ship();
 }
 #endif
 
@@ -1224,11 +1194,6 @@ int AdvanceLevel(int secret_flag)
 
 	Fuelcen_control_center_destroyed = 0;
 
-	#ifdef EDITOR
-	if (Current_level_num == 0)
-		return 0;		//not a real level
-	#endif
-
 	#ifdef NETWORK
 	if (Game_mode & GM_MULTI)
 	{
@@ -1317,18 +1282,6 @@ void DoPlayerDead()
 #ifdef HOSTAGE_FACES
 	stop_all_hostage_clips();
 #endif
-
-	#ifdef EDITOR
-	if (Game_mode == GM_EDITOR) {			//test mine, not real level
-		object * player = &Objects[Players[Player_num].objnum];
-		//nm_messagebox( "You're Dead!", 1, "Continue", "Not a real game, though." );
-		load_level("gamesave.lvl");
-		init_player_stats_new_ship();
-		player->flags &= ~OF_SHOULD_BE_DEAD;
-		StartLevel(0);
-		return;
-	}
-	#endif
 
 	#ifdef NETWORK
 	if ( Game_mode&GM_MULTI )

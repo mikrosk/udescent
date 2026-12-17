@@ -247,9 +247,6 @@ extern int Num_cockpits;
 extern bitmap_index cockpit_bitmap[N_COCKPIT_BITMAPS];
 
 extern int Num_tmaps;
-#ifdef EDITOR
-extern int TmapList[MAX_TEXTURES];
-#endif
 
 extern tmap_info TmapInfo[MAX_TEXTURES];
 

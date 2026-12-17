@@ -36,7 +36,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define FMODE_EXIT		0		//leaving the program
 #define FMODE_MENU		1		//Using the menu
 #define FMODE_GAME		2		//running the game
-#define FMODE_EDITOR		3		//running the editor
 
 //This constant doesn't really belong here, but it is because of horrible
 //circular dependencies involving object.h, aistruct.h, polyobj.h, & robot.h
@@ -46,8 +45,8 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
  **	Global variables
  **/
 
-extern int Function_mode;			//in game or editor?
-extern int Screen_mode;				//editor screen or game screen?
+extern int Function_mode;			//in game or menu?
+extern int Screen_mode;				//game screen or menu screen?
 extern char Menu_pcx_name[13];
 
 void check_joystick_calibration(void);

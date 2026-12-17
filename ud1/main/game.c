@@ -364,10 +364,6 @@ static char rcsid[] = "$Id: game.c 2.36 1996/01/05 16:52:05 john Exp $";
 #define	SHOW_EXIT_PATH	1
 #define FINAL_CHEATS 1
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 //#define _MARK_ON 1
 //#include <wsample.h>            //should come after inferno.h to get mark setting
 //Above file is missing in the release version of the source. -KRB
@@ -410,7 +406,6 @@ grs_canvas  *VR_offscreen_buffer	= NULL;		// The offscreen data buffer
 grs_canvas	VR_render_buffer;						//  The part of the offscreen buffer that is rendered to.
 grs_canvas	VR_render_sub_buffer;				//  The 3d window in VR_render_buffer.
 grs_canvas	VR_screen_pages[2];					//  Two pages of VRAM if paging is available
-grs_canvas	VR_editor_canvas;						//  The canvas that the editor writes to.
 
 int Debug_pause=0;				//John's debugging pause system
 
@@ -425,11 +420,6 @@ int PaletteRedAdd, PaletteGreenAdd, PaletteBlueAdd;
 //	Toggle_var points at a variable which gets !ed on ctrl-alt-T press.
 int	Dummy_var;
 int	*Toggle_var = &Dummy_var;
-
-#ifdef EDITOR
-//flag for whether initial fade-in has been done
-char faded_in;
-#endif
 
 #ifndef NDEBUG                          //these only exist if debugging
 
@@ -639,9 +629,6 @@ void init_cockpit()
 		//		Cockpit_mode = CM_FULL_SCREEN;
 		Cockpit_mode = CM_FULL_SCREEN;
 	}
-
-	if ( Screen_mode == SCREEN_EDITOR )
-		Cockpit_mode = CM_FULL_SCREEN;
 
 	gr_set_curfont( GAME_FONT );
 
@@ -922,20 +909,13 @@ void game_init_render_buffers(int screen_mode, int render_w, int render_h, int u
 }
 
 //called to change the screen mode. Parameter sm is the new mode, one of
-//SMODE_GAME or SMODE_EDITOR. returns mode acutally set (could be other
+//SCREEN_MENU or SCREEN_GAME. returns mode acutally set (could be other
 //mode if cannot init requested mode)
 int set_screen_mode(int sm)
 {
 	if ( (sm==SCREEN_MENU) && (Screen_mode==SCREEN_GAME) && VR_compatible_menus )	{
 		sm = SCREEN_GAME;
 	}
-
-#ifdef EDITOR
-	if ( (sm==SCREEN_MENU) && (Screen_mode==SCREEN_EDITOR) )	{
-		gr_set_current_canvas( Canv_editor );
-		return 1;
-	}
-#endif
 
 	if ( Screen_mode == sm ) {
 		gr_set_current_canvas( &VR_screen_pages[VR_current_page] );
@@ -944,10 +924,6 @@ int set_screen_mode(int sm)
 	}
 
 	Screen_mode = sm;
-
-#ifdef EDITOR
-	Canv_editor = NULL;
-#endif
 
 	switch( Screen_mode )	{
 	case SCREEN_MENU:
@@ -981,25 +957,6 @@ int set_screen_mode(int sm)
 		else
 			gr_init_sub_canvas( &VR_screen_pages[1], &grd_curscreen->sc_canvas, 0, 0, grd_curscreen->sc_w, grd_curscreen->sc_h );
 		break;
-	#ifdef EDITOR
-	case SCREEN_EDITOR:
-		if (grd_curscreen->sc_mode != SM_800x600V)	{
-			int gr_error;
-			if ((gr_error=gr_set_mode(SM_800x600V))!=0) { //force into game scrren
-				Warning("Cannot init editor screen (error=%d)",gr_error);
-				return 0;
-			}
-		}
-		gr_palette_load( gr_palette );
-
-		gr_init_sub_canvas( &VR_editor_canvas, &grd_curscreen->sc_canvas, 0, 0, grd_curscreen->sc_w, grd_curscreen->sc_h );
-		Canv_editor = &VR_editor_canvas;
-		gr_init_sub_canvas( &VR_screen_pages[0], Canv_editor, 0, 0, Canv_editor->cv_w, Canv_editor->cv_h );
-		gr_init_sub_canvas( &VR_screen_pages[1], Canv_editor, 0, 0, Canv_editor->cv_w, Canv_editor->cv_h );
-		gr_set_current_canvas( Canv_editor );
-		init_editor_screen();   //setup other editor stuff
-		break;
-	#endif
 	default:
 		Error("Invalid screen mode %d",sm);
 	}
@@ -1131,7 +1088,7 @@ void calc_frame_time()
 	#endif
 	
 	#ifndef NDEBUG
-	if (!(((FrameTime > 0) && (FrameTime <= F1_0)) || (Function_mode == FMODE_EDITOR) || (Newdemo_state == ND_STATE_PLAYBACK))) {
+	if (!(((FrameTime > 0) && (FrameTime <= F1_0)) || (Newdemo_state == ND_STATE_PLAYBACK))) {
 		mprintf((1,"Bad FrameTime - value = %x\n",FrameTime));
 		if (FrameTime == 0)
 			Int3();	//	Call Mike or Matt or John!  Your interrupts are probably trashed!
@@ -1620,7 +1577,6 @@ void do_show_help()
 
 //--unused-- int save_newdemo_state;
 
-extern int been_in_editor;
 
 //--killed--//	------------------------------------------------------------------------------------
 //--killed--//	Return 1 if toggled, else return 0.
@@ -2165,7 +2121,7 @@ void game_disable_cheats()
 
 //	------------------------------------------------------------------------------------
 //this function is the game.  called when game mode selected.  runs until
-//editor mode or exit selected
+//the menu or exit selected
 void game()
 {
 	//@@int demo_playing=0;
@@ -2205,14 +2161,6 @@ void game()
 
 	//_MARK_("start of game");Commented out -KRB
 
-	#ifdef EDITOR
-		if (Segments[ConsoleObject->segnum].segnum == -1)      //segment no longer exists
-			obj_relink( ConsoleObject-Objects, SEG_PTR_2_NUM(Cursegp) );
-
-		if (!check_obj_seg(ConsoleObject))
-			move_player_2_segment(Cursegp,Curside);
-	#endif
-
 	Viewer = ConsoleObject;
 	fly_init(ConsoleObject);
 
@@ -2220,13 +2168,6 @@ void game()
 
 	reset_time();
 	FrameTime = 0;			//make first frame zero
-
-	#ifdef EDITOR
-	if (Current_level_num == 0) {			//not a real level
-		init_player_stats_game();
-		init_ai_objects();
-	}
-	#endif
 
 	fix_object_segs();
 
@@ -2274,7 +2215,7 @@ void game()
 				}
 			}
 	
-			if ( (Function_mode != FMODE_GAME ) && (Newdemo_state != ND_STATE_PLAYBACK ) && (Function_mode!=FMODE_EDITOR) )		{
+			if ( (Function_mode != FMODE_GAME ) && (Newdemo_state != ND_STATE_PLAYBACK ) )		{
 				int choice, fmode;
 				fmode = Function_mode;
 				Function_mode = FMODE_GAME;
@@ -2301,8 +2242,7 @@ void game()
 	if ( Newdemo_state == ND_STATE_PLAYBACK )	
  		newdemo_stop_playback();
 
-	if (Function_mode != FMODE_EDITOR)
-		gr_palette_fade_out(gr_palette,32,0);			// Fade out before going to menu
+	gr_palette_fade_out(gr_palette,32,0);			// Fade out before going to menu
 
 	//@@if ( (!demo_playing) && (!multi_game) && (Function_mode != FMODE_EDITOR) )	{
 	//@@	scores_maybe_add_player(Game_aborted);
@@ -3007,10 +2947,6 @@ void ReadControls()
 					break;
 
 				case KEY_SHIFTED + KEY_ESC: //quick exit
-					#ifdef EDITOR
-						if (! SafetyCheck()) break;
-						close_editor_screen();
-					#endif
 
 					Game_aborted=1;
 					Function_mode=FMODE_EXIT;
@@ -3090,23 +3026,6 @@ void ReadControls()
 					Robot_firing_enabled = !Robot_firing_enabled;
 					break;
 
-				#ifdef EDITOR		//editor-specific functions
-
-					case KEY_E + KEY_DEBUGGED:
-							network_leave_game();
-							Function_mode = FMODE_EDITOR; 
-							break;
-	
-					case KEY_C + KEY_SHIFTED + KEY_DEBUGGED: 
-						if (!( Game_mode & GM_MULTI ))
-							move_player_2_segment(Cursegp,Curside); 
-						break;   //move eye to curseg
-
-	
-					case KEY_DEBUGGED+KEY_W:	draw_world_from_game();	break;
-
-				#endif	//#ifdef EDITOR
-	
 				//flythrough keys
 				// case KEY_DEBUGGED+KEY_SHIFTED+KEY_F:	toggle_flythrough(); break;
 				// case KEY_LEFT:          ft_preference=FP_LEFT; break;
@@ -3215,14 +3134,6 @@ void ReadControls()
 					break;
 #endif
 
-#ifdef EDITOR
-				case KEY_DEBUGGED+KEY_Q:
-					stop_time();
-					dump_used_textures_all();
-					start_time();
-					break;
-#endif
-
 				#endif		//#ifndef RELEASE
 
 				default:        break;
@@ -3234,12 +3145,6 @@ void ReadControls()
 
 #ifndef	NDEBUG
 int	Debug_slowdown=0;
-#endif
-
-#ifdef EDITOR
-extern void player_follow_path(object *objp);
-extern void check_create_player_path(void);
-
 #endif
 
 extern	int	Do_appearance_effect;
@@ -3278,10 +3183,6 @@ void GameLoop(int RenderFlag, int ReadControlsFlag )
 		do_cloak_stuff();
 		do_invulnerable_stuff();
 		remove_obsolete_stuck_objects();
-#ifdef EDITOR
-check_create_player_path();
-player_follow_path(ConsoleObject);
-#endif
 		#ifdef NETWORK
 		if (Game_mode & GM_MULTI)
 			multi_do_frame();

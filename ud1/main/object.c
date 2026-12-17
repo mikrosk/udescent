@@ -368,10 +368,6 @@ static char rcsid[] = "$Id: object.c 2.3 1995/06/15 12:30:51 john Exp $";
 #include "text.h"
 #include "piggy.h"
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 /*
  *  Global variables
  */
@@ -1485,38 +1481,6 @@ int obj_create(ubyte type,ubyte id,int segnum,vms_vector *pos,
 	return objnum;
 }
 
-#ifdef EDITOR
-//create a copy of an object. returns new object number
-int obj_create_copy(int objnum, vms_vector *new_pos, int newsegnum)
-{
-	int newobjnum;
-	object *obj;
-
-	// Find next free object
-	newobjnum = obj_allocate();
-
-	if (newobjnum == -1)
-		return -1;
-
-	obj = &Objects[newobjnum];
-
-	*obj = Objects[objnum];
-
-	obj->pos = obj->last_pos = *new_pos;
-
-	obj->next = obj->prev = obj->segnum = -1;
-
-	obj_link(newobjnum,newsegnum);
-
-	obj->signature				= Object_next_signature++;
-
-	//we probably should initialize sub-structures here
-
-	return newobjnum;
-
-}
-#endif
-
 //remove object from the world
 void obj_delete(int objnum)
 {
@@ -2092,11 +2056,6 @@ void compress_objects(void)
 			obj_unlink(Highest_object_index);
 
 			Objects[start_i] = Objects[Highest_object_index];
-
-			#ifdef EDITOR
-			if (Cur_object_index == Highest_object_index)
-				Cur_object_index = start_i;
-			#endif
 
 			Objects[Highest_object_index].type = OBJ_NONE;
 

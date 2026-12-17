@@ -332,10 +332,6 @@ static char rcsid[] = "$Id: render.c 2.5 1995/12/19 15:31:36 john Exp $";
 
 #define	INITIAL_LOCAL_LIGHT	(F1_0/4)		// local light value in segment of occurence (of light emission)
 
-#ifdef EDITOR
-#include "editor/editor.h"
-#endif
-
 //used for checking if points have been rotated
 int	Clear_window_color=-1;
 int	Clear_window=2;			//	1 = Clear whole background window, 2 = clear view portals into rest of world, 0 = no clear
@@ -362,11 +358,6 @@ int Render_depth=DEFAULT_RENDER_DEPTH;			//how many segments deep to render
 
 int	Detriangulation_on = 1;					// 1 = allow rendering of triangulated side as a quad, 0 = don't allow
 
-#ifdef EDITOR
-int	Render_only_bottom=0;
-int	Bottom_bitmap_num = 9;
-#endif
-
 fix	Face_reflectivity = (F1_0/2);
 
 #if 0		//this stuff could probably just be deleted
@@ -388,13 +379,7 @@ int reset_render_depth(void)
 
 #endif
 
-#ifdef EDITOR
-int _search_mode = 0;			//true if looking for curseg,side,face
-short _search_x,_search_y;	//pixel we're looking at
-int found_seg,found_side,found_face,found_poly;
-#else
 #define _search_mode 0
-#endif
 
 #ifdef NDEBUG		//if no debug code, set these vars to constants
 
@@ -533,60 +518,12 @@ void render_face(int segnum, int sidenum, int nv, short *vp, int tmap1, int tmap
 	}
 
 
-#ifdef EDITOR
-	if ((Render_only_bottom) && (sidenum == WBOTTOM))
-		g3_draw_tmap(nv,pointlist,(g3s_uvl *) uvl_copy,&GameBitmaps[Textures[Bottom_bitmap_num].index]);
-	else
-#endif
 		g3_draw_tmap(nv,pointlist,(g3s_uvl *) uvl_copy,bm);
 
 	#ifndef NDEBUG
 	if (Outline_mode) draw_outline(nv, pointlist);
 	#endif
 }
-
-#ifdef EDITOR
-// -----------------------------------------------------------------------------------
-//	Only called if editor active.
-//	Used to determine which face was clicked on.
-void check_face(int segnum, int sidenum, int facenum, int nv, short *vp, int tmap1, int tmap2, uvl *uvlp)
-{
-	int	i;
-
-	if (_search_mode) {
-		int save_lighting;
-		grs_bitmap *bm;
-		uvl uvl_copy[8];
-		g3s_point *pointlist[4];
-
-		if (tmap2 > 0 )
-			bm = texmerge_get_cached_bitmap( tmap1, tmap2 );
-		else
-			bm = &GameBitmaps[Textures[tmap1].index];
-
-		for (i=0; i<nv; i++) {
-			uvl_copy[i] = uvlp[i];
-			pointlist[i] = &Segment_points[vp[i]];
-		}
-
-		gr_setcolor(0);
-		gr_pixel(_search_x,_search_y);	//set our search pixel to color zero
-		gr_setcolor(1);					//and render in color one
- save_lighting = Lighting_on;
- Lighting_on = 2;
-		//g3_draw_poly(nv,vp);
-		g3_draw_tmap(nv,pointlist, uvl_copy, bm);
- Lighting_on = save_lighting;
-
-		if (gr_ugpixel(&grd_curcanv->cv_bitmap,_search_x,_search_y) == 1) {
-			found_seg = segnum;
-			found_side = sidenum;
-			found_face = facenum;
-		}
-		
-	}
-}
-#endif
 
 fix	Tulate_min_dot = (F1_0/4);
 //--unused-- fix	Tulate_min_ratio = (2*F1_0);
@@ -629,9 +566,6 @@ void render_side(segment *segp, int sidenum)
 	if (sidep->type == SIDE_IS_QUAD) {
 		if (v_dot_n0 >= 0) {
 			render_face(segp-Segments, sidenum, 4, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls, &normals[0]);
-			#ifdef EDITOR
-			check_face(segp-Segments, sidenum, 0, 4, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls);
-			#endif
 		}
 	} else {
 		//	Although this side has been triangulated, because it is not planar, see if it is acceptable
@@ -658,42 +592,27 @@ void render_side(segment *segp, int sidenum)
 				goto im_so_ashamed;
 
 			render_face(segp-Segments, sidenum, 4, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls, &normals[0]);
-			#ifdef EDITOR
-			check_face(segp-Segments, sidenum, 0, 4, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls);
-			#endif
 		} else {
 im_so_ashamed: ;
 			if (sidep->type == SIDE_IS_TRI_02) {
 				if (v_dot_n0 >= 0) {
 					render_face(segp-Segments, sidenum, 3, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls, &normals[0]);
-					#ifdef EDITOR
-					check_face(segp-Segments, sidenum, 0, 3, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls);
-					#endif
 				}
 
 				if (v_dot_n1 >= 0) {
 					temp_uvls[0] = sidep->uvls[0];		temp_uvls[1] = sidep->uvls[2];		temp_uvls[2] = sidep->uvls[3];
 					vertnum_list[1] = vertnum_list[2];	vertnum_list[2] = vertnum_list[3];	// want to render from vertices 0, 2, 3 on side
 					render_face(segp-Segments, sidenum, 3, &vertnum_list[0], sidep->tmap_num, sidep->tmap_num2, temp_uvls, &normals[1]);
-					#ifdef EDITOR
-					check_face(segp-Segments, sidenum, 1, 3, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls);
-					#endif
 				}
 			} else if (sidep->type ==  SIDE_IS_TRI_13) {
 				if (v_dot_n1 >= 0) {
 					render_face(segp-Segments, sidenum, 3, &vertnum_list[1], sidep->tmap_num, sidep->tmap_num2, &sidep->uvls[1], &normals[1]);	// rendering 1,2,3, so just skip 0
-					#ifdef EDITOR
-					check_face(segp-Segments, sidenum, 1, 3, &vertnum_list[1], sidep->tmap_num, sidep->tmap_num2, sidep->uvls);
-					#endif
 				}
 
 				if (v_dot_n0 >= 0) {
 					temp_uvls[0] = sidep->uvls[0];		temp_uvls[1] = sidep->uvls[1];		temp_uvls[2] = sidep->uvls[3];
 					vertnum_list[2] = vertnum_list[3];		// want to render from vertices 0,1,3
 					render_face(segp-Segments, sidenum, 3, vertnum_list, sidep->tmap_num, sidep->tmap_num2, temp_uvls, &normals[0]);
-					#ifdef EDITOR
-					check_face(segp-Segments, sidenum, 0, 3, vertnum_list, sidep->tmap_num, sidep->tmap_num2, sidep->uvls);
-					#endif
 				}
 
 			} else
@@ -703,40 +622,8 @@ im_so_ashamed: ;
 
 }
 
-#ifdef EDITOR
-render_object_search(object *obj)
-{
-	int changed=0;
-
-	//note that we draw each pixel object twice, since we cannot control
-	//what color the object draws in, so we try color 0, then color 1,
-	//in case the object itself is rendering color 0
-
-	gr_setcolor(0);
-	gr_pixel(_search_x,_search_y);	//set our search pixel to color zero
-	render_object(obj);
-	if (gr_ugpixel(&grd_curcanv->cv_bitmap,_search_x,_search_y) != 0)
-		changed=1;
-
-	gr_setcolor(1);
-	gr_pixel(_search_x,_search_y);	//set our search pixel to color zero
-	render_object(obj);
-	if (gr_ugpixel(&grd_curcanv->cv_bitmap,_search_x,_search_y) != 1)
-		changed=1;
-
-	if (changed) {
-		if (obj->segnum != -1)
-			Cursegp = &Segments[obj->segnum];
-		found_seg = -(obj-Objects+1);
-	}
-}
-#endif
-
 void do_render_object(int objnum)
 {
-	#ifdef EDITOR
-	int save_3d_outline;
-	#endif
 	object *obj = &Objects[objnum];
 	int count = 0;
 	int n;
@@ -774,18 +661,6 @@ void do_render_object(int objnum)
 
 	//check for editor object
 
-	#ifdef EDITOR
-	if (Function_mode==FMODE_EDITOR && objnum==Cur_object_index) {
-		save_3d_outline = g3d_interp_outline;
-		g3d_interp_outline=1;
-	}
-	#endif
-
-	#ifdef EDITOR
-	if (_search_mode)
-		render_object_search(obj);
-	else
-	#endif
 		//NOTE LINK TO ABOVE
 		render_object(obj);
 
@@ -797,12 +672,6 @@ void do_render_object(int objnum)
 
 		render_object(&Objects[n]);
 	}
-
-
-	#ifdef EDITOR
-	if (Function_mode==FMODE_EDITOR && objnum==Cur_object_index)
-		g3d_interp_outline = save_3d_outline;
-	#endif
 
 
 	//DEBUG mprintf( (0, "%d ", objnum ));
@@ -1634,11 +1503,6 @@ void render_frame(void)
 //	if (Viewer->type == OBJ_PLAYER && (Cockpit_mode!=CM_REAR_VIEW))
 //		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.fvec,(Viewer->size*3)/4);
 
-	#ifdef EDITOR
-	if (Function_mode==FMODE_EDITOR)
-		Viewer_eye = Viewer->pos;
-	#endif
-
 	start_seg_num = find_point_seg(&Viewer_eye,Viewer->segnum);
 
 	if (start_seg_num==-1)
@@ -1948,22 +1812,6 @@ void render_mine(int start_seg_num)
 	render_start_frame();
 
 
-	#if defined(EDITOR) && !defined(NDEUBG)
-	if (Show_only_curside) {
-		rotate_list(8,&Cursegp->verts);
-		render_side(Cursegp,Curside);
-		goto done_rendering;
-	}
-	#endif
-
-
-	#ifdef EDITOR
-	if (_search_mode)	{
-		//lcnt = lcnt_save;
-		//scnt = scnt_save;
-	}
-	else
-	#endif
 		//NOTE LINK TO ABOVE!!
 		build_segment_list(start_seg_num);		//fills in Render_list & N_render_segs
 
@@ -2124,59 +1972,4 @@ void render_mine(int start_seg_num)
 
 	// -- commented out by mk on 09/14/94...did i do a good thing??  object_render_targets();
 
-#ifdef EDITOR
-	#ifndef NDEUBG
-	//draw curedge stuff
-	if (Outline_mode) outline_seg_side(Cursegp,Curside,Curedge,Curvert);
-	#endif
-
-done_rendering:
-	;
-
-#endif
-
 }
-#ifdef EDITOR
-
-extern int render_3d_in_big_window;
-
-//finds what segment is at a given x&y -  seg,side,face are filled in
-//works on last frame rendered. returns true if found
-//if seg<0, then an object was found, and the object number is -seg-1
-int find_seg_side_face(short x,short y,int *seg,int *side,int *face,int *poly)
-{
-	_search_mode = -1;
-
-	_search_x = x; _search_y = y;
-
-	found_seg = -1;
-
-	if (render_3d_in_big_window) {
-		grs_canvas temp_canvas;
-
-		gr_init_sub_canvas(&temp_canvas,canv_offscreen,0,0,
-			LargeView.ev_canv->cv_bitmap.bm_w,LargeView.ev_canv->cv_bitmap.bm_h);
-
-		gr_set_current_canvas(&temp_canvas);
-
-		render_frame();
-	}
-	else {
-		gr_set_current_canvas(&VR_render_sub_buffer);	//render off-screen
-		render_frame();
-	}
-
-	_search_mode = 0;
-
-	*seg = found_seg;
-	*side = found_side;
-	*face = found_face;
-	*poly = found_poly;
-
-//	mprintf((0,"found seg=%d, side=%d, face=%d, poly=%d\n",found_seg,found_side,found_face,found_poly));
-
-	return (found_seg!=-1);
-
-}
-
-#endif

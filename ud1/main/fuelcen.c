@@ -296,16 +296,6 @@ int Num_fuelcenters = 0;
 
 segment * PlayerSegment= NULL;
 
-#ifdef EDITOR
-char	Special_names[MAX_CENTER_TYPES][11] = {
-	"NOTHING   ",
-	"FUELCEN   ",
-	"REPAIRCEN ",
-	"CONTROLCEN",
-	"ROBOTMAKER",
-};
-#endif
-
 //------------------------------------------------------------
 // Resets all fuel center info
 void fuelcen_reset()
@@ -482,46 +472,6 @@ void trigger_matcen(int segnum)
 	}
 //	mprintf((0, "Created invisibile flare, object=%i, segment=%i, pos=%7.3f %7.3f%7.3f\n", objnum, segnum, f2fl(pos.x), f2fl(pos.y), f2fl(pos.z)));
 }
-
-#ifdef EDITOR
-//------------------------------------------------------------
-// Takes away a segment's fuel center properties.
-//	Deletes the segment point entry in the FuelCenter list.
-void fuelcen_delete( segment * segp )
-{
-	int i, j;
-
-Restart: ;
-
-	for (i=0; i<Num_fuelcenters; i++ )	{
-		if ( Station[i].segnum == segp-Segments )	{
-
-			// If Robot maker is deleted, fix Segments and RobotCenters.
-			if (Station[i].Type == SEGMENT_IS_ROBOTMAKER) {
-				Num_robot_centers--;
-
-				for (j=segp->matcen_num; j<Num_robot_centers; j++)
-					RobotCenters[j] = RobotCenters[j+1];
-
-				for (j=0; j<Num_fuelcenters; j++) {
-					if ( Station[j].Type == SEGMENT_IS_ROBOTMAKER )
-						if ( Segments[Station[j].segnum].matcen_num > segp->matcen_num )
-							Segments[Station[j].segnum].matcen_num--;
-				}
-			}
-		
-			Num_fuelcenters--;
-			for (j=i; j<Num_fuelcenters; j++ )	{
-				Station[i] = Station[i+1];
-				Segments[Station[i].segnum].value = i;
-			}
-			segp->special = 0;
-			goto Restart;
-		}
-	}
-
-}
-#endif
 
 #define	ROBOT_GEN_TIME (i2f(5))
 

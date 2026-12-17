@@ -168,7 +168,6 @@ static char rcsid[] = "$Id: switch.c 2.1 1995/03/21 14:39:08 john Exp $";
 #include "game.h"
 #include "switch.h"
 #include "inferno.h"
-#include "editor/editor.h"
 #include "segment.h"
 #include "error.h"
 #include "gameseg.h"
@@ -189,32 +188,6 @@ int Num_triggers;
 
 //link Links[MAX_WALL_LINKS];
 //int Num_links;
-
-#ifdef EDITOR
-fix trigger_time_count=F1_0;
-
-//-----------------------------------------------------------------
-// Initializes all the switches.
-void trigger_init()
-{
-	int i;
-
-	Num_triggers = 0;
-//	Num_links = 0;	
-
-	for (i=0;i<MAX_TRIGGERS;i++)
-		{
-		Triggers[i].type = 0;
-		Triggers[i].flags = 0;
-		Triggers[i].value = 0;
-		Triggers[i].link_num = -1;
-		Triggers[i].time = -1;
-		}
-
-//	for (i=0;i<MAX_WALL_LINKS;i++)
-//		Links[i].num_walls = 0;
-}
-#endif
 
 //-----------------------------------------------------------------
 // Executes a link, attached to a trigger.

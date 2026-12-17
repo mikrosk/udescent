@@ -118,7 +118,6 @@ static char rcsid[] = "$Id: wall.c 2.1 1995/03/21 14:39:04 john Exp $";
 #include "wall.h"
 #include "switch.h"
 #include "inferno.h"
-#include "editor/editor.h"
 #include "segment.h"
 #include "error.h"
 #include "gameseg.h"
@@ -156,18 +155,6 @@ int Num_open_doors;						// Number of open doors
 
 //#define BM_FLAG_TRANSPARENT			1
 //#define BM_FLAG_SUPER_TRANSPARENT	2
-
-#ifdef EDITOR
-char	Wall_names[7][10] = {
-	"NORMAL   ",
-	"BLASTABLE",
-	"DOOR     ",
-	"ILLUSION ",
-	"OPEN     ",
-	"CLOSED   ",
-	"EXTERNAL "
-};
-#endif
 
 // This function determines whether the current segment/side is transparent
 //		1 = YES
@@ -258,51 +245,6 @@ int wall_is_doorway ( segment * seg, int side )
 	else
 		return WID_WALL; // There are children behind the door.
 }
-
-#ifdef EDITOR
-//-----------------------------------------------------------------
-// Initializes all the walls (in other words, no special walls)
-void wall_init()
-{
-	int i;
-	
-	Num_walls = 0;
-	for (i=0;i<MAX_WALLS;i++) {
-		Walls[i].segnum = Walls[i].sidenum = -1;
-		Walls[i].type = WALL_NORMAL;
-		Walls[i].flags = 0;
-		Walls[i].hps = 0;
-		Walls[i].trigger = -1;
-		Walls[i].clip_num = -1;
-		Walls[i].linked_wall = -1;
-		}
-	Num_open_doors = 0;
-
-}
-
-//-----------------------------------------------------------------
-// Initializes one wall.
-void wall_reset(segment *seg, int side)
-{
-	int i;
-	
-	i = seg->sides[side].wall_num;
-
-	if (i==-1) {
-		mprintf((0, "Resetting Illegal Wall\n"));
-		return;
-	}
-
-	Walls[i].segnum = seg-Segments;
-	Walls[i].sidenum = side;
-	Walls[i].type = WALL_NORMAL;
-	Walls[i].flags = 0;
-	Walls[i].hps = 0;
-	Walls[i].trigger = -1;
-	Walls[i].clip_num = -1;
-	Walls[i].linked_wall = -1;
-}
-#endif
 
 //set the tmap_num or tmap_num2 field for a wall/door
 void wall_set_tmap_num(segment *seg,int side,segment *csegp,int cside,int anim_num,int frame_num)

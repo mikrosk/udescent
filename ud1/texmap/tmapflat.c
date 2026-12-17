@@ -81,7 +81,6 @@ static char rcsid[] = "$Id: tmapflat.c 1.13 1995/02/20 18:23:24 john Exp $";
 #include "mono.h"
 #include "gr.h"
 #include "grdef.h"
-// #include "ui.h"
 #include "texmap.h"
 #include "texmapl.h"
 #include "scanline.h"
