@@ -377,26 +377,19 @@ void reset_rear_view(void);
 
 extern int Game_turbo_mode;
 
-#define VR_NONE			0	//viewing the game screen
-#define VR_AREA_DET		1	//viewing with the stereo area determined method
-#define VR_INTERLACED	2	//viewing with the stereo interlaced method
-
 extern ubyte		VR_use_paging;
 extern ubyte		VR_current_page;
-extern ubyte		VR_switch_eyes;
-extern fix			VR_eye_width;
 extern int			VR_screen_mode;
 extern int			VR_render_width;
 extern int			VR_render_height;
-extern int			VR_render_mode;
 extern int			VR_compatible_menus;
 extern grs_canvas *VR_offscreen_buffer;		// The offscreen data buffer
-extern grs_canvas	VR_render_buffer[2];					//  Two offscreen buffers for left/right eyes.
-extern grs_canvas	VR_render_sub_buffer[2];			//  Two sub buffers for left/right eyes.
+extern grs_canvas	VR_render_buffer;						//  The part of the offscreen buffer that is rendered to.
+extern grs_canvas	VR_render_sub_buffer;				//  The 3d window in VR_render_buffer.
 extern grs_canvas	VR_screen_pages[2];					//  Two pages of VRAM if paging is available
 extern grs_canvas	VR_screen_sub_pages[2];				//  Two sub pages of VRAM if paging is available
 
-void game_init_render_buffers(int screen_mode, int render_max_w, int render_max_h, int use_paging, int render_method, int compatible_menus );
+void game_init_render_buffers(int screen_mode, int render_max_w, int render_max_h, int use_paging, int compatible_menus );
 void game_init_render_sub_buffers( int x, int y, int w, int h );
 void draw_centered_text( int y, char * s );
 void GameLoop(int RenderFlag, int ReadControlsFlag );

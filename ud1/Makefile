@@ -52,13 +52,13 @@ GAME_SRCS := \
 	main/hostage.c main/powerup.c main/fuelcen.c main/render.c main/hash.c \
 	main/piggy.c main/args.c main/gameseg.c main/wall.c main/collide.c \
 	main/lighting.c main/robot.c main/morph.c main/vclip.c main/weapon.c \
-	main/fvi.c main/newdemo.c main/titles.c main/vfx.c main/gameseq.c \
+	main/fvi.c main/newdemo.c main/titles.c main/gameseq.c \
 	main/controls.c main/automap.c main/text.c main/network.c \
-	main/newmenu.c main/netmisc.c main/victor.c main/gamefont.c \
+	main/newmenu.c main/netmisc.c main/gamefont.c \
 	main/joydefs.c main/hud.c main/playsave.c main/endlevel.c \
 	main/terrain.c main/kconfig.c main/modem.c main/multi.c \
 	main/cntrlcen.c main/credits.c main/config.c main/kmatrix.c \
-	main/paging.c main/mission.c main/iglasses.c main/songs.c \
+	main/paging.c main/mission.c main/songs.c \
 	main/bmread.c main/state.c main/multibot.c main/nocomlib.c \
 	main/slew.c main/dumpmine.c
 

@@ -370,10 +370,6 @@ static char rcsid[] = "$Id: game.c 2.36 1996/01/05 16:52:05 john Exp $";
 #define Arcade_mode 0
 #endif
 
-#include "victor.h"
-
-#include "vfx.h"
-
 #ifdef EDITOR
 #include "editor/editor.h"
 #endif
@@ -412,21 +408,13 @@ ubyte new_cheats[]= {KEY_B^0xaa, KEY_B^0xaa, KEY_B^0xaa, KEY_F^0xaa, KEY_A^0xaa,
 
 ubyte			VR_use_paging		= 0;
 ubyte			VR_current_page	= 0;
-ubyte			VR_switch_eyes		= 0;
-fix			VR_eye_width		= F1_0;
-int			VR_eye_offset		= 0;
-int			VR_eye_offset_changed	= 0;
 int			VR_screen_mode		= 0;
 int			VR_render_width	= 0;
 int			VR_render_height	= 0;
-int			VR_render_mode		= VR_NONE;
 int			VR_compatible_menus	= 0;
-int			VR_low_res 			= 3;				// Default to low res
-int 			VR_show_hud = 1;
-int			VR_sensitivity     = 1;		// 0 - 2
 grs_canvas  *VR_offscreen_buffer	= NULL;		// The offscreen data buffer
-grs_canvas	VR_render_buffer[2];					//  Two offscreen buffers for left/right eyes.
-grs_canvas	VR_render_sub_buffer[2];			//  Two sub buffers for left/right eyes.
+grs_canvas	VR_render_buffer;						//  The part of the offscreen buffer that is rendered to.
+grs_canvas	VR_render_sub_buffer;				//  The 3d window in VR_render_buffer.
 grs_canvas	VR_screen_pages[2];					//  Two pages of VRAM if paging is available
 grs_canvas	VR_editor_canvas;						//  The canvas that the editor writes to.
 
@@ -457,35 +445,6 @@ fix fixed_frametime=0;          //if non-zero, set frametime to this
 #endif
 
 int Game_suspended=0;           //if non-zero, nothing moves but player
-
-int Game_vfx_flag = 0;
-int Game_victor_flag = 0;
-int Game_vio_flag = 0;
-int Game_3dmax_flag = 0;
-
-
-#define VR_SEPARATION F1_0*7/10
-#define VR_PIXEL_SHIFT -6
-#define VR_DEFAULT_OFFSET_RATIO F1_0
-#define VR_MIN_SEPARATION F1_0/20
-#define VR_MAX_SEPARATION F1_0*2
-#define VR_DEFAULT_OFFSET_RATIO F1_0
-#define VR_MIN_OFFSET_RATIO F1_0/5
-#define VR_MAX_OFFSET_RATIO F1_0*2
-
-			// basically, if pixel-shift equals -6, this adjustment factor
-			//	  equals 7/6 (fixed-point);
-#define VR_ADJUST_OFFSET_RATIO (F1_0*(VR_PIXEL_SHIFT-1)/VR_PIXEL_SHIFT)
-
-int simuleyes_offset_ratio = VR_DEFAULT_OFFSET_RATIO;
-int simuleyes_adjusted_offset_ratio;
-int simuleyes_right_eye_view;
-int Game_simuleyes_flag = 0;
-
-int svr_black = 0x00;
-int svr_white = 0xFF;
-
-void vr_reset_display();
 
 fix 	RealFrameTime;
 fix	Auto_fire_fusion_cannon_time = 0;
@@ -634,8 +593,6 @@ void update_cockpits(int force_redraw)
 		return;
 
 	//Redraw the on-screen cockpit bitmaps
-	if (VR_render_mode != VR_NONE )	return;
-
 	switch( Cockpit_mode )	{
 	case CM_FULL_COCKPIT:
 	case CM_REAR_VIEW:
@@ -675,9 +632,6 @@ void init_cockpit()
 	int minx, maxx, miny, maxy;
 
 	//Initialize the on-screen canvases
-
-	if ( VR_render_mode != VR_NONE )
-		Cockpit_mode = CM_FULL_SCREEN;
 
 	if ( VR_screen_mode != SM_320x200C )	{		// This really should be 'if VR_screen_mode isn't linear'
 		// We can only use cockpit or rearview mode in mode 13h
@@ -945,25 +899,16 @@ void shrink_window()
 
 void game_init_render_sub_buffers( int x, int y, int w, int h )
 {
-	gr_init_sub_canvas( &VR_render_sub_buffer[0], &VR_render_buffer[0], x, y, w, h );
-	gr_init_sub_canvas( &VR_render_sub_buffer[1], &VR_render_buffer[1], x, y, w, h );
+	gr_init_sub_canvas( &VR_render_sub_buffer, &VR_render_buffer, x, y, w, h );
 }
 
 
 // Sets up the canvases we will be rendering to
-void game_init_render_buffers(int screen_mode, int render_w, int render_h, int use_paging, int render_method, int compatible_menus )
+void game_init_render_buffers(int screen_mode, int render_w, int render_h, int use_paging, int compatible_menus )
 {
 	if (!VR_offscreen_buffer)	{
 		VR_use_paging 		= use_paging;
-		VR_switch_eyes		= 0;
-
-		VR_eye_width		= VR_SEPARATION;    // 11/9/95
-		VR_eye_offset = VR_PIXEL_SHIFT;		   // 11/9/95
-		simuleyes_adjusted_offset_ratio = fixdiv (VR_DEFAULT_OFFSET_RATIO *
-					VR_PIXEL_SHIFT, VR_SEPARATION); // 11/10/95
-
 		VR_screen_mode		= screen_mode;
-		VR_render_mode 	= render_method;
 		VR_render_width	= render_w;
 		VR_render_height	= render_h;
 		VR_compatible_menus = compatible_menus;
@@ -971,73 +916,14 @@ void game_init_render_buffers(int screen_mode, int render_w, int render_h, int u
 		Game_window_w 		= render_w;
 		Game_window_h		= render_h;
 
-		if ( (VR_render_mode==VR_AREA_DET) || (VR_render_mode==VR_INTERLACED ) )	{
-			if ( render_h*2 < 200 )
-				VR_offscreen_buffer = gr_create_canvas( render_w, 200 );
-			else
-				VR_offscreen_buffer = gr_create_canvas( render_w, render_h*2 );
-			gr_init_sub_canvas( &VR_render_buffer[0], VR_offscreen_buffer, 0, 0, render_w, render_h );
-			gr_init_sub_canvas( &VR_render_buffer[1], VR_offscreen_buffer, 0, render_h, render_w, render_h );
-		} else {
-			if ( render_h < 200 )
-				VR_offscreen_buffer = gr_create_canvas( render_w, 200 );
-			else
-				VR_offscreen_buffer = gr_create_canvas( render_w, render_h );
-			gr_init_sub_canvas( &VR_render_buffer[0], VR_offscreen_buffer, 0, 0, render_w, render_h );
-			gr_init_sub_canvas( &VR_render_buffer[1], VR_offscreen_buffer, 0, 0, render_w, render_h );
-		}
+		if ( render_h < 200 )
+			VR_offscreen_buffer = gr_create_canvas( render_w, 200 );
+		else
+			VR_offscreen_buffer = gr_create_canvas( render_w, render_h );
+		gr_init_sub_canvas( &VR_render_buffer, VR_offscreen_buffer, 0, 0, render_w, render_h );
 		game_init_render_sub_buffers( 0, 0, render_w, render_h );
 	}
 }
-
-void game_3dmax_off()
-{
-	union REGS regs;
-
-//	memset(&regs,0,sizeof(regs));
-//	regs.w.ax = 0x4fd0;
-//	regs.w.bx =	0x3d08;		// I
-//	int386 (0x10, &regs, &regs);
-
-	memset(&regs,0,sizeof(regs));
-	regs.w.ax = 0x4fd0;
-	regs.w.bx =	0x3d00;		// Interlace off
-	int386 (0x10, &regs, &regs);
-
-	memset(&regs,0,sizeof(regs));
-	regs.w.ax = 0x4fd0;
-	regs.w.bx =	0x3d02;		// Glasses off
-	int386 (0x10, &regs, &regs);
-
-	mprintf(( 0, "3dmax off\n" ));
-	return;
-}
-
-void game_3dmax_on()
-{
-	union REGS regs;
-
-//	memset(&regs,0,sizeof(regs));
-//	regs.w.ax = 0x4fd0;
-// regs.w.bx =	0x3d09;		// Glasses on
-//	int386 (0x10, &regs, &regs);
-
-	memset(&regs,0,sizeof(regs));
-	regs.w.ax = 0x4fd0;
-   regs.w.bx =	0x3d01;		// Interlace on
-	int386 (0x10, &regs, &regs);
-
-	memset(&regs,0,sizeof(regs));
-	regs.w.ax = 0x4fd0;
-	regs.w.bx =	0x3d03;		// Glasses on
-	int386 (0x10, &regs, &regs);
-
-	mprintf(( 0, "3dmax on\n" ));
-	return;
-}
-
-
-
 
 //called to change the screen mode. Parameter sm is the new mode, one of
 //SMODE_GAME or SMODE_EDITOR. returns mode acutally set (could be other
@@ -1075,12 +961,6 @@ int set_screen_mode(int sm)
 	 		gr_palette_load( gr_palette );
 		}
 
-		if ( Game_3dmax_flag )
-			game_3dmax_off();
-
-		if ( Game_vfx_flag )
-			vfx_close_graphics();
-
 		gr_init_sub_canvas( &VR_screen_pages[0], &grd_curscreen->sc_canvas, 0, 0, grd_curscreen->sc_w, grd_curscreen->sc_h );
 		gr_init_sub_canvas( &VR_screen_pages[1], &grd_curscreen->sc_canvas, 0, 0, grd_curscreen->sc_w, grd_curscreen->sc_h );
 		break;
@@ -1093,24 +973,12 @@ int set_screen_mode(int sm)
 					Error( "Cannot set screen mode for game!\nMake sure that you have a VESA driver loaded\nthat can display 640x480 in 256 colors.\n" );
 			}
 
-		if ( Game_3dmax_flag )
-			game_3dmax_on();
-
-		if ( Game_vfx_flag )		{
-			vfx_init_graphics();
-			Beam_brightness=0x38000;
-		}
-
-		if ( VR_render_mode == VR_NONE )	{
-			if ( max_window_h == 0 )	{
-				max_window_h = grd_curscreen->sc_h - GameBitmaps[cockpit_bitmap[CM_STATUS_BAR].index].bm_h;
-				Game_window_h = max_window_h;
-			} else {
-				max_window_h = grd_curscreen->sc_h - GameBitmaps[cockpit_bitmap[CM_STATUS_BAR].index].bm_h;
-			}
+		if ( max_window_h == 0 )	{
+			max_window_h = grd_curscreen->sc_h - GameBitmaps[cockpit_bitmap[CM_STATUS_BAR].index].bm_h;
+			Game_window_h = max_window_h;
 		} else {
-			Cockpit_mode = CM_FULL_SCREEN;
-		}		
+			max_window_h = grd_curscreen->sc_h - GameBitmaps[cockpit_bitmap[CM_STATUS_BAR].index].bm_h;
+		}
 		gr_init_sub_canvas( &VR_screen_pages[0], &grd_curscreen->sc_canvas, 0, 0, grd_curscreen->sc_w, grd_curscreen->sc_h );
 		if ( VR_use_paging )
 			gr_init_sub_canvas( &VR_screen_pages[1], &grd_curscreen->sc_canvas, 0, grd_curscreen->sc_h, grd_curscreen->sc_w, grd_curscreen->sc_h );
@@ -1571,285 +1439,7 @@ void game_draw_hud_stuff()
 		player_dead_message();
 }
 
-extern int gr_bitblt_dest_step_shift;
 extern int gr_wait_for_retrace;
-extern int gr_bitblt_double;
-
-//render a frame for the game in stereo
-void game_render_frame_stereo_vfx()
-{
-	int dw,dh,sw,sh;
-	fix save_aspect;
-	grs_canvas RenderCanvas[2];
-
-	save_aspect = grd_curscreen->sc_aspect;
-
-	sw = dw = VR_render_buffer[0].cv_bitmap.bm_w;
-	sh = dh = VR_render_buffer[0].cv_bitmap.bm_h;
-
-	if (VR_low_res & 1)	{
-		sh /= 2;				
-		grd_curscreen->sc_aspect *= 2;  //Muck with aspect ratio	                        
-	}
-	if (VR_low_res & 2)	{
-		sw /= 2;				
-		grd_curscreen->sc_aspect /= 2;  //Muck with aspect ratio	                        
-	}
-
-	gr_init_sub_canvas( &RenderCanvas[0], &VR_render_buffer[0], 0, 0, sw, sh );
-	gr_init_sub_canvas( &RenderCanvas[1], &VR_render_buffer[1], 0, 0, sw, sh );
-
-	// Draw the left eye's view
-	if (VR_switch_eyes)	
-		gr_set_current_canvas(&RenderCanvas[1]);
-	else
-		gr_set_current_canvas(&RenderCanvas[0]);
-	render_frame(-VR_eye_width);		// Left eye
-	if ( VR_show_hud )
-		game_draw_hud_stuff();
-
-	// Draw the right eye's view
-	if (VR_switch_eyes)	
-		gr_set_current_canvas(&RenderCanvas[0]);
-	else
-		gr_set_current_canvas(&RenderCanvas[1]);
-	render_frame(VR_eye_width);		// Right eye
-
-	// Copy left eye, then right eye
-	VR_current_page = !VR_current_page;
-	gr_bitblt_dest_step_shift = 1;		// Skip every other scanline.
-
-	if ( VR_low_res & 2 )		// Horizontal stretch
-		gr_bitblt_double = 1;
-
-	if ( VR_low_res & 1 )	{
-		gr_bitblt_dest_step_shift = 2;			// Vertical stretch
-		gr_bm_ubitblt( dw, sh, 0, VR_current_page, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[0].cv_bitmap);
-		gr_bm_ubitblt( dw, sh, 0, VR_current_page+2, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[0].cv_bitmap);
-		gr_bm_ubitblt( dw, sh, dw, VR_current_page, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[0].cv_bitmap);
-		gr_bm_ubitblt( dw, sh, dw, VR_current_page+2, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[0].cv_bitmap);
-	} else {
-		gr_bm_ubitblt( dw, sh, 0, VR_current_page, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[0].cv_bitmap);
-		gr_bm_ubitblt( dw, sh, dw, VR_current_page, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[0].cv_bitmap);
-	}
-
-	gr_bitblt_double = 0;
-	gr_bitblt_dest_step_shift = 0;
-
-	if ( Game_vfx_flag )
-		vfx_set_page(VR_current_page);		// 0 or 1
-
-	grd_curscreen->sc_aspect = save_aspect; //restore aspect
-}
-
-
-
-//render a frame for the game in stereo
-void game_render_frame_stereo_interlaced()
-{
-	int dw,dh,sw,sh;
-	fix save_aspect;
-	grs_canvas RenderCanvas[2];
-
-	save_aspect = grd_curscreen->sc_aspect;
-	grd_curscreen->sc_aspect *= 2;	//Muck with aspect ratio
-
-	sw = dw = VR_render_buffer[0].cv_bitmap.bm_w;
-	sh = dh = VR_render_buffer[0].cv_bitmap.bm_h;
-
-	if (VR_low_res & 1)	{
-		sh /= 2;				
-		grd_curscreen->sc_aspect *= 2;  //Muck with aspect ratio	                        
-	}
-	if (VR_low_res & 2)	{
-		sw /= 2;				
-		grd_curscreen->sc_aspect /= 2;  //Muck with aspect ratio	                        
-	}
-
-	gr_init_sub_canvas( &RenderCanvas[0], &VR_render_buffer[0], 0, 0, sw, sh );
-	gr_init_sub_canvas( &RenderCanvas[1], &VR_render_buffer[1], 0, 0, sw, sh );
-
-	// Draw the left eye's view
-	if (VR_switch_eyes)	
-		gr_set_current_canvas(&RenderCanvas[1]);
-	else
-		gr_set_current_canvas(&RenderCanvas[0]);
-
-	if (Rear_view)
-		render_frame(VR_eye_width);	// switch eye positions for rear view
-	else
-		render_frame(-VR_eye_width);		// Left eye
-
-	if (VR_eye_offset > 0 ) {
-		gr_setcolor( gr_getcolor(0,0,0) );
-		gr_rect( grd_curcanv->cv_bitmap.bm_w-labs(VR_eye_offset)*2, 0, 
-               grd_curcanv->cv_bitmap.bm_w-1, grd_curcanv->cv_bitmap.bm_h );
-	} else if (VR_eye_offset < 0 ) {
-		gr_setcolor( gr_getcolor(0,0,0) );
-		gr_rect( 0, 0, labs(VR_eye_offset)*2-1, grd_curcanv->cv_bitmap.bm_h );
-	}
-
-	if ( VR_show_hud )	{
-		grs_canvas tmp;
-		if (VR_eye_offset < 0 ) {
-			gr_init_sub_canvas( &tmp, grd_curcanv, labs(VR_eye_offset*2), 0, grd_curcanv->cv_bitmap.bm_w-(labs(VR_eye_offset)*2), grd_curcanv->cv_bitmap.bm_h );
-		} else {
-			gr_init_sub_canvas( &tmp, grd_curcanv, 0, 0, grd_curcanv->cv_bitmap.bm_w-(labs(VR_eye_offset)*2), grd_curcanv->cv_bitmap.bm_h );
-		}
-		gr_set_current_canvas( &tmp );
-		game_draw_hud_stuff();
-	}
-
-
-	// Draw the right eye's view
-	if (VR_switch_eyes)	
-		gr_set_current_canvas(&RenderCanvas[0]);
-	else
-		gr_set_current_canvas(&RenderCanvas[1]);
-
-	if (Rear_view)
-		render_frame(-VR_eye_width);	// switch eye positions for rear view
-	else
-		render_frame(VR_eye_width);		// Right eye
-
-	if (VR_eye_offset>0) {
-		gr_setcolor( gr_getcolor(0,0,0) );
-		gr_rect( 0, 0, labs(VR_eye_offset)*2-1, grd_curcanv->cv_bitmap.bm_h );
-	} else if ( VR_eye_offset < 0 )	{
-		gr_setcolor( gr_getcolor(0,0,0) );
-		gr_rect( grd_curcanv->cv_bitmap.bm_w-labs(VR_eye_offset)*2, 0, 
-               grd_curcanv->cv_bitmap.bm_w-1, grd_curcanv->cv_bitmap.bm_h );
-	}
-
-	if ( VR_show_hud )	{
-		grs_canvas tmp;
-		if (VR_eye_offset > 0 ) {
-			gr_init_sub_canvas( &tmp, grd_curcanv, labs(VR_eye_offset*2), 0, grd_curcanv->cv_bitmap.bm_w-(labs(VR_eye_offset)*2), grd_curcanv->cv_bitmap.bm_h );
-		} else {
-			gr_init_sub_canvas( &tmp, grd_curcanv, 0, 0, grd_curcanv->cv_bitmap.bm_w-(labs(VR_eye_offset)*2), grd_curcanv->cv_bitmap.bm_h );
-		}
-		gr_set_current_canvas( &tmp );
-		game_draw_hud_stuff();
-	}
-
-
-	// Draws white and black registration encoding lines
-	// and Accounts for pixel-shift adjustment in upcoming bitblts
-	if (Game_simuleyes_flag)	{
-		int width, height, quarter, nibble;
-		void *pixptr, *drawptr;
-
-		width = RenderCanvas[0].cv_bitmap.bm_w;
-		height = RenderCanvas[0].cv_bitmap.bm_h;
-		pixptr = RenderCanvas[0].cv_bitmap.bm_data;
-		quarter = width / 4;
-		nibble = labs(VR_eye_offset); // pixel-shift amount
-
-		// black out left-hand side of left page
-
-		// draw registration code for left eye
-		drawptr = (void*)((int)pixptr + width*(height-1) - VR_eye_offset);
-		memset(drawptr, svr_white, quarter);
-		drawptr = (void*)((int)drawptr + quarter);
-		if (VR_eye_offset < 0) // stay within buffer limit
-			memset(drawptr, svr_black, 3*quarter - nibble);
-		else
-			memset(drawptr, svr_black, 3*quarter);
-
-		// black out right-hand side of right page
-		pixptr = RenderCanvas[1].cv_bitmap.bm_data;
-
-
-		// draw registration code for right eye
-		drawptr = (void*)((int)pixptr + width*(height-1) + VR_eye_offset);
-		memset(drawptr, svr_white, 3*quarter);
-		drawptr = (void*)((int)drawptr + 3*quarter);
-		if (VR_eye_offset > 0) // stay within buffer limit
-			memset(drawptr, svr_black, quarter - nibble);
-		else
-			memset(drawptr, svr_black, quarter);
-   }
-
-		// Copy left eye, then right eye
-	if (  VR_use_paging   )
-		VR_current_page = !VR_current_page;
-	else 
-		VR_current_page = 0;
-	gr_set_current_canvas( &VR_screen_pages[VR_current_page] );
-
-	if ( VR_eye_offset_changed > 0 )	{
-		VR_eye_offset_changed--;
-		gr_clear_canvas(0);
-	}
-
-	if ( VR_low_res & 2 )		// Horizontal stretch
-		gr_bitblt_double = 1;
-
-	// Copy left eye, then right eye
-	if ( VR_low_res & 1 )	{
-		gr_bitblt_dest_step_shift = 2;	// Skip every 4 scanlines.
-		if ( VR_eye_offset > 0 )	{
-			int xoff = labs(VR_eye_offset);
-			gr_bm_ubitblt( dw-xoff, dh/2, xoff, 0, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh/2, 0, 1, xoff, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh/2, xoff, 2, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh/2, 0, 3, xoff, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-		} else if ( VR_eye_offset < 0 )	{
-			int xoff = labs(VR_eye_offset);
-			gr_bm_ubitblt( dw-xoff, dh/2, 0, 0, xoff, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh/2, xoff, 1, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh/2, 0, 2, xoff, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh/2, xoff, 3, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-		} else {
-			gr_bm_ubitblt( dw, dh/2, 0, 0, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw, dh/2, 0, 1, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw, dh/2, 0, 2, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw, dh/2, 0, 3, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-		}
-	} else {
-		gr_bitblt_dest_step_shift = 1;		// Skip every other scanline.
-		if ( VR_eye_offset > 0 )	{
-			int xoff = labs(VR_eye_offset);
-			gr_bm_ubitblt( dw-xoff, dh, xoff, 0, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh, 0, 1, xoff, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-		} else if ( VR_eye_offset < 0 )	{
-			int xoff = labs(VR_eye_offset);
-			gr_bm_ubitblt( dw-xoff, dh, 0, 0, xoff, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw-xoff, dh, xoff, 1, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-		} else {
-			gr_bm_ubitblt( dw, dh, 0, 0, 0, 0, &RenderCanvas[0].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-			gr_bm_ubitblt( dw, dh, 0, 1, 0, 0, &RenderCanvas[1].cv_bitmap, &VR_screen_pages[VR_current_page].cv_bitmap);
-		}
-	}
-
-	gr_bitblt_double = 0;
-	gr_bitblt_dest_step_shift = 0;
-
-	if (  VR_use_paging  )	{
-		gr_wait_for_retrace = 0;
-
-		if ( (VR_screen_pages[VR_current_page].cv_bitmap.bm_type == BM_MODEX) && (Game_3dmax_flag==3) )	{
-			int old_x, old_y, new_x;
-			old_x = VR_screen_pages[VR_current_page].cv_bitmap.bm_x;
-			old_y = VR_screen_pages[VR_current_page].cv_bitmap.bm_y;
-			new_x = old_y*VR_screen_pages[VR_current_page].cv_bitmap.bm_rowsize;
-			new_x += old_x/4;
-			VR_screen_pages[VR_current_page].cv_bitmap.bm_x = new_x;
-			VR_screen_pages[VR_current_page].cv_bitmap.bm_y = 0;
-			VR_screen_pages[VR_current_page].cv_bitmap.bm_type = BM_SVGA;
-			gr_show_canvas( &VR_screen_pages[VR_current_page] );
-			VR_screen_pages[VR_current_page].cv_bitmap.bm_type = BM_MODEX;
-			VR_screen_pages[VR_current_page].cv_bitmap.bm_x = old_x;
-			VR_screen_pages[VR_current_page].cv_bitmap.bm_y = old_y;
-		} else {
-			gr_show_canvas( &VR_screen_pages[VR_current_page] );
-		}
-		gr_wait_for_retrace = 1;
-	}
-	grd_curscreen->sc_aspect=save_aspect;
-}
-
-
 
 //render a frame for the game
 void game_render_frame_mono(void)
@@ -1857,17 +1447,17 @@ void game_render_frame_mono(void)
 	grs_canvas Screen_3d_window;
 
 	gr_init_sub_canvas( &Screen_3d_window, &VR_screen_pages[0],
-			VR_render_sub_buffer[0].cv_bitmap.bm_x, VR_render_sub_buffer[0].
-			cv_bitmap.bm_y, VR_render_sub_buffer[0].cv_bitmap.bm_w,
-			VR_render_sub_buffer[0].cv_bitmap.bm_h);
+			VR_render_sub_buffer.cv_bitmap.bm_x, VR_render_sub_buffer.
+			cv_bitmap.bm_y, VR_render_sub_buffer.cv_bitmap.bm_w,
+			VR_render_sub_buffer.cv_bitmap.bm_h);
 
 	if ( Game_double_buffer )	
-		gr_set_current_canvas(&VR_render_sub_buffer[0]);
+		gr_set_current_canvas(&VR_render_sub_buffer);
 	else	{
 		gr_set_current_canvas(&Screen_3d_window);
 	}
 
-	render_frame(0);
+	render_frame();
 
 	game_draw_hud_stuff();
 
@@ -1876,19 +1466,19 @@ void game_render_frame_mono(void)
 			if ( VR_use_paging )	{		
 				VR_current_page = !VR_current_page;
 				gr_set_current_canvas( &VR_screen_pages[VR_current_page] );
-				gr_bm_ubitblt( VR_render_sub_buffer[0].cv_w,
-					  VR_render_sub_buffer[0].cv_h, VR_render_sub_buffer[0].
-					  cv_bitmap.bm_x, VR_render_sub_buffer[0].cv_bitmap.bm_y,
-					  0, 0, &VR_render_sub_buffer[0].cv_bitmap,
+				gr_bm_ubitblt( VR_render_sub_buffer.cv_w,
+					  VR_render_sub_buffer.cv_h, VR_render_sub_buffer.
+					  cv_bitmap.bm_x, VR_render_sub_buffer.cv_bitmap.bm_y,
+					  0, 0, &VR_render_sub_buffer.cv_bitmap,
 					  &VR_screen_pages[VR_current_page].cv_bitmap );
 				gr_wait_for_retrace = 0;
 				gr_show_canvas( &VR_screen_pages[VR_current_page] );
 				gr_wait_for_retrace = 1;
 			} else {
-				gr_bm_ubitblt( VR_render_sub_buffer[0].cv_w, VR_render_sub_buffer[0].cv_h, VR_render_sub_buffer[0].cv_bitmap.bm_x, VR_render_sub_buffer[0].cv_bitmap.bm_y, 0, 0, &VR_render_sub_buffer[0].cv_bitmap, &VR_screen_pages[0].cv_bitmap );
+				gr_bm_ubitblt( VR_render_sub_buffer.cv_w, VR_render_sub_buffer.cv_h, VR_render_sub_buffer.cv_bitmap.bm_x, VR_render_sub_buffer.cv_bitmap.bm_y, 0, 0, &VR_render_sub_buffer.cv_bitmap, &VR_screen_pages[0].cv_bitmap );
 			}
 		} else	{
-			gr_ibitblt( &VR_render_buffer[0].cv_bitmap, &VR_screen_pages[0].cv_bitmap, Game_cockpit_copy_code );
+			gr_ibitblt( &VR_render_buffer.cv_bitmap, &VR_screen_pages[0].cv_bitmap, Game_cockpit_copy_code );
 		}
 	}
 
@@ -1917,12 +1507,7 @@ void game_render_frame()
 
 	play_homing_warning();
 
-	if (VR_render_mode == VR_INTERLACED )
-		game_render_frame_stereo_interlaced();
-	else if (VR_render_mode == VR_AREA_DET)
-		game_render_frame_stereo_vfx();
-	else if (VR_render_mode == VR_NONE )
-		game_render_frame_mono();		
+	game_render_frame_mono();
 
 	// Make sure palette is faded in
 	stop_time();
@@ -1946,10 +1531,6 @@ void save_screen_shot(int automap_flag)
 	char savename[22];
 	ubyte pal[768];
 	int w,h,aw,x,y;
-
-	// Can't do screen shots in VR modes.
-	if ( VR_render_mode != VR_NONE )
-		return;
 
 	stop_time();
 
@@ -2185,22 +1766,6 @@ void diminish_palette_towards_normal(void)
 	gr_palette_step_up( PaletteRedAdd, PaletteGreenAdd, PaletteBlueAdd );
 
 	//mprintf(0, "%2i %2i %2i\n", PaletteRedAdd, PaletteGreenAdd, PaletteBlueAdd);
-
-	// need to reset black and white palette colors for SVR registration
-	if (Game_simuleyes_flag)  {
-		// make black be black		
-		outp( 0x3c6, 0xff );
-		outp( 0x3c8, svr_black );
-		outp( 0x3c9, 0 );
-		outp( 0x3c9, 0 );
-		outp( 0x3c9, 0 );
-		// make white be white
-		outp( 0x3c6, 0xff );
-		outp( 0x3c8, svr_white );
-		outp( 0x3c9, 63 );
-		outp( 0x3c9, 63 );
-		outp( 0x3c9, 63 );
-	}
 }
 
 int	Redsave, Bluesave, Greensave;
@@ -2443,36 +2008,21 @@ void show_help()
 {
 	newmenu_item m[14];
 
-	if ( VR_render_mode != VR_NONE )	{
-		m[ 0].type = NM_TYPE_TEXT; m[ 0].text = TXT_HELP_ESC;
-		m[ 1].type = NM_TYPE_TEXT; m[ 1].text = TXT_HELP_ALT_F2;
-		m[ 2].type = NM_TYPE_TEXT; m[ 2].text = TXT_HELP_ALT_F3;
-		m[ 3].type = NM_TYPE_TEXT; m[ 3].text = TXT_HELP_F2;
-		m[ 4].type = NM_TYPE_TEXT; m[ 4].text = TXT_HELP_F4;
-		m[ 5].type = NM_TYPE_TEXT; m[ 5].text = TXT_HELP_F5;
-		m[ 6].type = NM_TYPE_TEXT; m[ 6].text = TXT_HELP_PAUSE;
-		m[ 7].type = NM_TYPE_TEXT; m[ 7].text = TXT_HELP_1TO5;
-		m[ 8].type = NM_TYPE_TEXT; m[ 8].text = TXT_HELP_6TO10;
-		m[ 9].type = NM_TYPE_TEXT; m[ 9].text = "";
-		m[10].type = NM_TYPE_TEXT; m[10].text = TXT_HELP_TO_VIEW;
-		newmenu_do( NULL, TXT_KEYS, 11, m, NULL );
-	} else {
-		m[ 0].type = NM_TYPE_TEXT; m[ 0].text = TXT_HELP_ESC;
-		m[ 1].type = NM_TYPE_TEXT; m[ 1].text = TXT_HELP_ALT_F2;
-		m[ 2].type = NM_TYPE_TEXT; m[ 2].text = TXT_HELP_ALT_F3;
-		m[ 3].type = NM_TYPE_TEXT; m[ 3].text = TXT_HELP_F2;
-		m[ 4].type = NM_TYPE_TEXT; m[ 4].text = TXT_HELP_F3;
-		m[ 5].type = NM_TYPE_TEXT; m[ 5].text = TXT_HELP_F4;
-		m[ 6].type = NM_TYPE_TEXT; m[ 6].text = TXT_HELP_F5;
-		m[ 7].type = NM_TYPE_TEXT; m[ 7].text = TXT_HELP_PAUSE;
-		m[ 8].type = NM_TYPE_TEXT; m[ 8].text = TXT_HELP_MINUSPLUS;
-		m[ 9].type = NM_TYPE_TEXT; m[ 9].text = TXT_HELP_PRTSCN;
-		m[10].type = NM_TYPE_TEXT; m[10].text = TXT_HELP_1TO5;
-		m[11].type = NM_TYPE_TEXT; m[11].text = TXT_HELP_6TO10;
-		m[12].type = NM_TYPE_TEXT; m[12].text = "";
-		m[13].type = NM_TYPE_TEXT; m[13].text = TXT_HELP_TO_VIEW;
-		newmenu_do( NULL, TXT_KEYS, 14, m, NULL );
-	}
+	m[ 0].type = NM_TYPE_TEXT; m[ 0].text = TXT_HELP_ESC;
+	m[ 1].type = NM_TYPE_TEXT; m[ 1].text = TXT_HELP_ALT_F2;
+	m[ 2].type = NM_TYPE_TEXT; m[ 2].text = TXT_HELP_ALT_F3;
+	m[ 3].type = NM_TYPE_TEXT; m[ 3].text = TXT_HELP_F2;
+	m[ 4].type = NM_TYPE_TEXT; m[ 4].text = TXT_HELP_F3;
+	m[ 5].type = NM_TYPE_TEXT; m[ 5].text = TXT_HELP_F4;
+	m[ 6].type = NM_TYPE_TEXT; m[ 6].text = TXT_HELP_F5;
+	m[ 7].type = NM_TYPE_TEXT; m[ 7].text = TXT_HELP_PAUSE;
+	m[ 8].type = NM_TYPE_TEXT; m[ 8].text = TXT_HELP_MINUSPLUS;
+	m[ 9].type = NM_TYPE_TEXT; m[ 9].text = TXT_HELP_PRTSCN;
+	m[10].type = NM_TYPE_TEXT; m[10].text = TXT_HELP_1TO5;
+	m[11].type = NM_TYPE_TEXT; m[11].text = TXT_HELP_6TO10;
+	m[12].type = NM_TYPE_TEXT; m[12].text = "";
+	m[13].type = NM_TYPE_TEXT; m[13].text = TXT_HELP_TO_VIEW;
+	newmenu_do( NULL, TXT_KEYS, 14, m, NULL );
 
 }
 
@@ -2739,9 +2289,6 @@ void game()
 
 	if ( setjmp(LeaveGame)==0 )	{
 
-		if (VR_screen_mode != SCREEN_MENU)
-			vr_reset_display();
-
 		while (1) {
 			// GAME LOOP!
 			Automap_flag = 0;
@@ -2759,19 +2306,12 @@ void game()
 
 			if (Automap_flag) {
 				int save_w=Game_window_w,save_h=Game_window_h;
-				if ( Game_3dmax_flag )
-					game_3dmax_off();
 				do_automap(0);
 				Screen_mode=-1; set_screen_mode(SCREEN_GAME);
 				Game_window_w=save_w; Game_window_h=save_h;
 				init_cockpit();
 				last_drawn_cockpit[0] = -1;
 				last_drawn_cockpit[1] = -1;
-				if ( Game_3dmax_flag )
-					game_3dmax_on();
-
-				if (VR_screen_mode != SCREEN_MENU)
-					vr_reset_display();
 			}
 
 			if ( (Function_mode != FMODE_GAME) && Auto_demo && (Newdemo_state != ND_STATE_NORMAL) )	{
@@ -2866,7 +2406,6 @@ grs_canvas * get_current_game_screen()
 ubyte exploding_flag = 0;
 
 extern void dump_used_textures_all(void);
-extern void kconfig_center_headset(void);
 
 void ReadControls()
 {
@@ -3578,125 +3117,6 @@ void ReadControls()
 				case KEY_ALTED+KEY_F3:	state_restore_all(1);		break;
 #endif
 
-				case KEY_SHIFTED+KEY_Z:
-					kconfig_center_headset();
-					break;
-
-
-				case KEY_V + KEY_ALTED: 	// changes 11/9/95
-					if ( Game_victor_flag )		{
-						victor_init_graphics();
-						HUD_init_message( "Victor mode toggled" );
-					}
-					break;
-
-					// changes 11/9/95, 11/10/95
-				case KEY_SHIFTED+KEY_F5:  
-					if ( Game_victor_flag )		{
-						victor_init_graphics();
-						HUD_init_message( "Victor mode toggled" );
-					} else if ( VR_render_mode != VR_NONE )	{
-						simuleyes_offset_ratio = VR_DEFAULT_OFFSET_RATIO;
-						simuleyes_adjusted_offset_ratio = fixdiv (simuleyes_offset_ratio *
-								VR_PIXEL_SHIFT, VR_SEPARATION);
-						VR_eye_width		= VR_SEPARATION;
-						VR_eye_offset = VR_PIXEL_SHIFT;
-						VR_eye_offset_changed = 2;
-						HUD_init_message( "Stereo parameters reset");
-					}
-					break;
-
-				case KEY_SHIFTED+KEY_F6:
-						if ( VR_render_mode != VR_NONE )	{
-							if (Game_simuleyes_flag)	{
-								vr_reset_display();
-							} else {
-								VR_low_res++;
-								if ( VR_low_res > 3 ) VR_low_res = 0;
-								switch( VR_low_res )	{
-									case 0: HUD_init_message( "High Res" ); break;
-									case 1: HUD_init_message( "Low V.Res" ); break;
-									case 2: HUD_init_message( "Low H.Res" ); break;
-									case 3: HUD_init_message( "Low Res" ); break;
-								}
-							}
-						}
-					break;
-
-				case KEY_SHIFTED+KEY_F7:
-					if (!Game_simuleyes_flag)	{  // constraint added
-						if ( VR_render_mode != VR_NONE )	{
-							VR_switch_eyes = !VR_switch_eyes;
-							if ( VR_switch_eyes )
-								HUD_init_message( "Right Eye -- Left Eye" );
-							else
-								HUD_init_message( "Left Eye -- Right Eye" );
-						}
-					}
-					break;
-
-				case KEY_SHIFTED+KEY_F8:
-					if (!Game_simuleyes_flag)	{  // constraint added
-						VR_sensitivity++;
-						if (VR_sensitivity > 2 )
-							VR_sensitivity = 0;
-						HUD_init_message( "Head tracking sensitivy = %d", VR_sensitivity );
-					}
-					break;
-
-				case KEY_SHIFTED+KEY_ENTER:
-					if ( VR_render_mode != VR_NONE )	{
-						VR_show_hud = !VR_show_hud;
-					}
-					break;
-
-				case KEY_SHIFTED+KEY_F1:   // altered 11/9/95, 11/10/95
-						simuleyes_offset_ratio = fixdiv (simuleyes_offset_ratio,
-								VR_ADJUST_OFFSET_RATIO);
-						if (simuleyes_offset_ratio <	VR_MIN_OFFSET_RATIO)
-							simuleyes_offset_ratio = VR_MIN_OFFSET_RATIO;
-						simuleyes_adjusted_offset_ratio = fixdiv (simuleyes_offset_ratio *
-								VR_PIXEL_SHIFT, VR_SEPARATION);
-						VR_eye_offset = (int) ((fixmul (simuleyes_adjusted_offset_ratio,
-								VR_eye_width) - F1_0/2) / F1_0);
-						HUD_init_message( "Stereoscopic balance = %.1f",
-								f2fl(simuleyes_offset_ratio)*10);
-					VR_eye_offset_changed = 2;
-					break;
-				case KEY_SHIFTED+KEY_F2:   // altered 11/9/95, 11/10/95
-						simuleyes_offset_ratio = fixmul (simuleyes_offset_ratio,
-								VR_ADJUST_OFFSET_RATIO);
-						if (simuleyes_offset_ratio > VR_MAX_OFFSET_RATIO)
-							simuleyes_offset_ratio = VR_MAX_OFFSET_RATIO;
-						simuleyes_adjusted_offset_ratio = fixdiv (simuleyes_offset_ratio *
-								VR_PIXEL_SHIFT, VR_SEPARATION);
-						VR_eye_offset = (int) ((fixmul (simuleyes_adjusted_offset_ratio,
-								VR_eye_width) - F1_0/2) / F1_0);
-						HUD_init_message( "Stereoscopic balance = %.1f",
-								f2fl(simuleyes_offset_ratio)*10);
-					VR_eye_offset_changed = 2;
-					break;
-				case KEY_SHIFTED+KEY_F3:
-						VR_eye_width = VR_eye_width * 10 / 11;
-						if ( VR_eye_width < VR_MIN_SEPARATION )
-							VR_eye_width = VR_MIN_SEPARATION;
-						VR_eye_offset = (int) ((fixmul (simuleyes_adjusted_offset_ratio,
-								VR_eye_width) - F1_0/2) / F1_0);
-						VR_eye_offset_changed = 2;
-						HUD_init_message( "Stereo separation = %.1f", f2fl(VR_eye_width)*10);
-					break;
-				case KEY_SHIFTED+KEY_F4:
-						VR_eye_width = VR_eye_width * 11 / 10;
-						if ( VR_eye_width > VR_MAX_SEPARATION )
-							VR_eye_width = VR_MAX_SEPARATION; //11/10/95
-						VR_eye_offset = (int) ((fixmul (simuleyes_adjusted_offset_ratio,
-								VR_eye_width) - F1_0/2) / F1_0);
-						VR_eye_offset_changed = 2;
-						HUD_init_message( "Stereo separation = %.1f", f2fl(VR_eye_width)*10);
-					break;
-
-
-
 				//use function keys for window sizing
 
 				//	================================================================================================
@@ -3899,17 +3319,6 @@ void ReadControls()
 
 			}       //switch (key)
 		}
-}
-
-
-void vr_reset_display()
-{
-	if (VR_render_mode == VR_NONE ) return;
-
-	if (VR_screen_mode == SCREEN_MENU)	// low res 320x200 (overall) mode
-		gr_set_mode( SM_320x400U );
-	set_screen_mode (SCREEN_MENU);
-	set_screen_mode (SCREEN_GAME);
 }
 
 

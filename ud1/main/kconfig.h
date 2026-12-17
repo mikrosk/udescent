@@ -169,9 +169,6 @@ extern void kc_set_controls();
 extern void kconfig_read_fcs(int raw_axis);
 extern void kconfig_set_fcs_button(int btn, int button);
 
-// Tries to use vfx1 head tracking.
-void kconfig_sense_init();
-
 //set the cruise speed to zero
 extern void reset_cruise(void);
 

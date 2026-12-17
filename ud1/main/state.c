@@ -645,7 +645,7 @@ int state_save_all_sub(char *filename, char *desc, int between_levels)
 				}
 			}
 		} else {
-			render_frame(0);
+			render_frame();
 		}
 		fwrite( cnv->cv_bitmap.bm_data, THUMBNAIL_W*THUMBNAIL_H, 1, fp );
 		gr_free_canvas( cnv );

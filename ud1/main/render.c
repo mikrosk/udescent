@@ -429,80 +429,6 @@ draw_outline(int nverts,g3s_point **pointlist)
 }
 #endif
 
-grs_canvas * reticle_canvas = NULL;
-
-void free_reticle_canvas()
-{
-	if (reticle_canvas)	{
-		free( reticle_canvas->cv_bitmap.bm_data );
-		free( reticle_canvas );
-		reticle_canvas	= NULL;
-	}
-}
-
-extern void show_reticle(int force_big);
-
-// Draw the reticle in 3D for head tracking
-void draw_3d_reticle(fix eye_offset)
-{
-	g3s_point 	reticle_points[4];
-	g3s_uvl		uvl[4];
-	g3s_point	*pointlist[4];
-	int 			i;
-	vms_vector v1, v2;
-	grs_canvas *saved_canvas;
-	int saved_interp_method;
-
-//	if (!Use_player_head_angles) return;
-	
-	for (i=0; i<4; i++ )	{
-		pointlist[i] = &reticle_points[i];
-		uvl[i].l = MAX_LIGHT;
-	}
-	uvl[0].u = 0; uvl[0].v = 0;
-	uvl[1].u = F1_0; uvl[1].v = 0;
-	uvl[2].u = F1_0; uvl[2].v = F1_0;
-	uvl[3].u = 0; uvl[3].v = F1_0;
-
-	vm_vec_scale_add( &v1, &Viewer->pos, &Viewer->orient.fvec, F1_0*4 );
-	vm_vec_scale_add2(&v1,&Viewer->orient.rvec,eye_offset);
-
-	vm_vec_scale_add( &v2, &v1, &Viewer->orient.rvec, -F1_0*1 );
-	vm_vec_scale_add2( &v2, &Viewer->orient.uvec, F1_0*1 );
-	g3_rotate_point(&reticle_points[0],&v2);
-
-	vm_vec_scale_add( &v2, &v1, &Viewer->orient.rvec, +F1_0*1 );
-	vm_vec_scale_add2( &v2, &Viewer->orient.uvec, F1_0*1 );
-	g3_rotate_point(&reticle_points[1],&v2);
-
-	vm_vec_scale_add( &v2, &v1, &Viewer->orient.rvec, +F1_0*1 );
-	vm_vec_scale_add2( &v2, &Viewer->orient.uvec, -F1_0*1 );
-	g3_rotate_point(&reticle_points[2],&v2);
-
-	vm_vec_scale_add( &v2, &v1, &Viewer->orient.rvec, -F1_0*1 );
-	vm_vec_scale_add2( &v2, &Viewer->orient.uvec, -F1_0*1 );
-	g3_rotate_point(&reticle_points[3],&v2);
-
-	if ( reticle_canvas == NULL )	{
-		reticle_canvas = gr_create_canvas(64,64);
-		if ( !reticle_canvas )
-			Error( "Couldn't malloc reticle_canvas" );
-		atexit( free_reticle_canvas );
-		reticle_canvas->cv_bitmap.bm_selector = 0;
-		reticle_canvas->cv_bitmap.bm_flags = BM_FLAG_TRANSPARENT;
-	}
-
-	saved_canvas = grd_curcanv;
-	gr_set_current_canvas(reticle_canvas);
-	gr_clear_canvas( 255 );		// Clear to Xparent
-	show_reticle(1);
-	gr_set_current_canvas(saved_canvas);
-	
-	saved_interp_method=Interpolation_method;
-	Interpolation_method	= 3;		// The best, albiet slowest.
-	g3_draw_tmap(4,pointlist,uvl,&reticle_canvas->cv_bitmap);
-	Interpolation_method	= saved_interp_method;
-}
 
 
 fix flash_scale;
@@ -1660,9 +1586,6 @@ void build_object_lists(int n_segs)
 	}
 }
 
-int Use_player_head_angles = 0;
-vms_angvec Player_head_angles;
-
 extern int Num_tmaps_drawn;
 extern int Total_pixels;
 //--unused-- int Total_num_tmaps_drawn=0;
@@ -1673,7 +1596,7 @@ int Rear_view=0;
 fix Zoom_factor=F1_0;
 #endif
 //renders onto current canvas
-void render_frame(fix eye_offset)
+void render_frame(void)
 {
 	int start_seg_num;
 
@@ -1683,17 +1606,15 @@ void render_frame(fix eye_offset)
 //Num_tmaps_drawn = 0;
 
 	if (Endlevel_sequence) {
-		render_endlevel_frame(eye_offset);
+		render_endlevel_frame();
 		FrameCount++;
 		return;
 	}
 
 #ifdef NEWDEMO
 	if ( Newdemo_state == ND_STATE_RECORDING )	{
-		if (eye_offset >= 0 )	{
-			newdemo_record_start_frame(FrameCount, FrameTime );
-			newdemo_record_viewer_object(Viewer);
-		}
+		newdemo_record_start_frame(FrameCount, FrameTime );
+		newdemo_record_viewer_object(Viewer);
 	}
 #endif
 
@@ -1703,10 +1624,6 @@ void render_frame(fix eye_offset)
 
 //	if (Viewer->type == OBJ_PLAYER && (Cockpit_mode!=CM_REAR_VIEW))
 //		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.fvec,(Viewer->size*3)/4);
-
-	if (eye_offset)	{
-		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.rvec,eye_offset);
-	}
 
 	#ifdef EDITOR
 	if (Function_mode==FMODE_EDITOR)
@@ -1718,17 +1635,12 @@ void render_frame(fix eye_offset)
 	if (start_seg_num==-1)
 		start_seg_num = Viewer->segnum;
 
-	if (Viewer==ConsoleObject && Use_player_head_angles) {
+	//@@if ((Cockpit_mode==CM_REAR_VIEW) && (Viewer==ConsoleObject)) {
+	if (Rear_view && (Viewer==ConsoleObject)) {
 		vms_matrix headm,viewm;
-		vm_angles_2_matrix(&headm,&Player_head_angles);
-		vm_matrix_x_matrix(&viewm,&Viewer->orient,&headm);
-		g3_set_view_matrix(&Viewer_eye,&viewm,Render_zoom);
-	//@@} else if ((Cockpit_mode==CM_REAR_VIEW) && (Viewer==ConsoleObject)) {
-	} else if (Rear_view && (Viewer==ConsoleObject)) {
-		vms_matrix headm,viewm;
-		Player_head_angles.p = Player_head_angles.b = 0;
-		Player_head_angles.h = 0x7fff;
-		vm_angles_2_matrix(&headm,&Player_head_angles);
+		vms_angvec angles = {0,0,0x7fff};
+
+		vm_angles_2_matrix(&headm,&angles);
 		vm_matrix_x_matrix(&viewm,&Viewer->orient,&headm);
 		g3_set_view_matrix(&Viewer_eye,&viewm,Render_zoom);
 	} else	{
@@ -1752,10 +1664,7 @@ void render_frame(fix eye_offset)
 		gr_clear_canvas(Clear_window_color);
 	}
 
-	render_mine(start_seg_num,eye_offset);
-
-	if (Use_player_head_angles ) 
-		draw_3d_reticle(eye_offset);
+	render_mine(start_seg_num);
 
 	g3_end_frame();
 
@@ -2006,7 +1915,7 @@ done_list:
 }
 
 //renders onto current canvas
-void render_mine(int start_seg_num,fix eye_offset)
+void render_mine(int start_seg_num)
 {
 	#ifndef NDEBUG
 	int		i;
@@ -2040,7 +1949,7 @@ void render_mine(int start_seg_num,fix eye_offset)
 
 
 	#ifdef EDITOR
-	if (_search_mode || eye_offset>0)	{
+	if (_search_mode)	{
 		//lcnt = lcnt_save;
 		//scnt = scnt_save;
 	}
@@ -2060,7 +1969,7 @@ void render_mine(int start_seg_num,fix eye_offset)
 	#endif
 
 	#ifndef NDEBUG
-	if (!(_search_mode || eye_offset>0)) {
+	if (!(_search_mode)) {
 		int i;
 
 		for (i=0;i<N_render_segs;i++) {
@@ -2077,12 +1986,11 @@ void render_mine(int start_seg_num,fix eye_offset)
 	}
 	#endif
 
-//	if (!(_search_mode || eye_offset>0) && migrate_objects)
+//	if (!(_search_mode) && migrate_objects)
 	if (!(_search_mode))
 		build_object_lists(N_render_segs);
 
-	if (eye_offset<=0)		// Do for left eye or zero.
-		set_dynamic_light();
+	set_dynamic_light();
 
 	if (!_search_mode && Clear_window == 2) {
 		if (first_terminal_seg < N_render_segs) {
@@ -2116,7 +2024,7 @@ void render_mine(int start_seg_num,fix eye_offset)
 		Current_seg_depth = Seg_depth[nn];
 
 		//if (!no_render_flag[nn])
-		if (segnum!=-1 && (_search_mode || eye_offset>0 || visited[segnum]!=255)) {
+		if (segnum!=-1 && (_search_mode || visited[segnum]!=255)) {
 			//set global render window vars
 
 			if (window_check) {
@@ -2242,11 +2150,11 @@ int find_seg_side_face(short x,short y,int *seg,int *side,int *face,int *poly)
 
 		gr_set_current_canvas(&temp_canvas);
 
-		render_frame(0);
+		render_frame();
 	}
 	else {
-		gr_set_current_canvas(&VR_render_sub_buffer[0]);	//render off-screen
-		render_frame(0);
+		gr_set_current_canvas(&VR_render_sub_buffer);	//render off-screen
+		render_frame();
 	}
 
 	_search_mode = 0;

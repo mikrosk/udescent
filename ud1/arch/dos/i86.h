@@ -22,12 +22,7 @@ union REGS {
 	struct BYTEREGS h;
 };
 
-struct SREGS {
-	unsigned short es, cs, ss, ds, fs, gs;
-};
-
 int int386(int intno, union REGS *in, union REGS *out);
-int int386x(int intno, union REGS *in, union REGS *out, struct SREGS *seg);
 void delay(unsigned ms);
 void _disable(void);
 void _enable(void);

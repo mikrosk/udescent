@@ -95,8 +95,8 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 extern int	Clear_window;			//	1 = Clear whole background window, 2 = clear view portals into rest of world, 0 = no clear
 
-extern void render_mine(int start_seg_num,fix eye_offset);
-void render_frame(fix eye_offset);		//draws the world into the current canvas
+extern void render_mine(int start_seg_num);
+void render_frame(void);		//draws the world into the current canvas
 
 //cycle the flashing light for when mine destroyed
 extern void flash_frame(void);
@@ -135,12 +135,6 @@ extern short Render_list[MAX_RENDER_SEGS];
 extern int Render_only_bottom;
 #endif
 
-
-//Set the following to turn on player head turning
-extern int Use_player_head_angles;
-
-//If the above flag is set, these angles specify the orientation of the head
-extern vms_angvec Player_head_angles;
 
 //
 //	Routines for conditionally rotating & projecting points

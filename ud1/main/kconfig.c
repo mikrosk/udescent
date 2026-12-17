@@ -313,26 +313,19 @@ static char rcsid[] = "$Id: kconfig.c 2.11 1995/08/23 16:08:04 john Exp $";
 #include "kconfig.h"
 #include "gauges.h"
 #include "joydefs.h"
-#include "vfx1.h"
 #include "render.h"
 #include "arcade.h"
 #include "digi.h"
 #include "newmenu.h"
-#include "victor.h"
 #include "endlevel.h"
 #include "multi.h"
 #include "timer.h"
 #include "text.h"
 #include "player.h"
 #include "menu.h"
-#include "iglasses.h"
 #include "args.h"
 
 //#define TABLE_CREATION 1
-
-int     sense_function1=0;	
-int	  vfx1_installed=0;
-int     SenseStatus1( void );
 
 // Array used to 'blink' the cursor while waiting for a keypress.
 byte fades[64] = { 1,1,1,2,2,3,4,4,5,6,8,9,10,12,13,15,16,17,19,20,22,23,24,26,27,28,28,29,30,30,31,31,31,31,31,30,30,29,28,28,27,26,24,23,22,20,19,17,16,15,13,12,10,9,8,6,5,4,4,3,2,2,1,1 };
@@ -423,8 +416,6 @@ void kc_change_mouseaxis( kc_item * item );
 void kc_change_joybutton( kc_item * item );
 void kc_change_joyaxis( kc_item * item );
 void kc_change_invert( kc_item * item );
-int SenseGetData( int function, int cls, fix *yaw, fix *pitch, fix *roll, int *buttons );
-int SenseSetZero( int function, int cls );
 
 ubyte kconfig_settings[CONTROL_MAX_TYPES][MAX_CONTROLS];
 
@@ -1398,50 +1389,6 @@ void kconfig_set_fcs_button( int btn, int button )
 
 
 
-fix Last_angles_p = 0;
-fix Last_angles_b = 0;
-fix Last_angles_h = 0;
-ubyte Last_angles_read = 0;
-
-extern int			VR_sensitivity;
-						
-int VR_sense_range[3] = { 25, 50, 75 };
-
-void read_head_tracker()
-{
-	fix yaw, pitch, roll;
-	int buttons;
-//------ read vfx1 helmet --------
-	if (vfx1_installed) {
-		SenseGetData( sense_function1, DCHTD,&yaw,&pitch, &roll, &buttons);
-	} else if (iglasses_headset_installed)	{
-		iglasses_read_headset( &yaw, &pitch, &roll );
-	} else if (Victor_headset_installed)   {
-		victor_read_headset_filtered( &yaw, &pitch, &roll );
-	} else {
-		return;
-	}
-
-	Use_player_head_angles = 0;
-	if ( Last_angles_read )	{
-		fix yaw1 = yaw;
-		
-		yaw1 = yaw;
-		if ( (Last_angles_h < (F1_0/4) ) && (yaw > ((F1_0*3)/4) ) )	
-			yaw1 -= F1_0;
-		else if ( (yaw < (F1_0/4) ) && (Last_angles_h > ((F1_0*3)/4) ) )	
-			yaw1 += F1_0;
-	
-		Controls.pitch_time	+= fixmul((pitch- Last_angles_p)*VR_sense_range[VR_sensitivity],FrameTime);
-		Controls.heading_time+= fixmul((yaw1 -  Last_angles_h)*VR_sense_range[VR_sensitivity],FrameTime);
-		Controls.bank_time	+= fixmul((roll - Last_angles_b)*VR_sense_range[VR_sensitivity],FrameTime);
-	}
-	Last_angles_read = 1;
-	Last_angles_p = pitch;
-	Last_angles_h = yaw;
-	Last_angles_b = roll;
-}
-
 #define	PH_SCALE	8
 #define	JOYSTICK_READ_TIME	(F1_0/10)		//	Read joystick at 10 Hz.
 fix	LastReadTime = 0;
@@ -2094,8 +2041,6 @@ void controls_read_all()
 			Controls.forward_thrust_time = fixmul(Cruise_speed,FrameTime)/100;
 	}
 
-	read_head_tracker();
-
 	// Read external controls
 	if (kc_use_external_control)
 		kconfig_read_external_controls();
@@ -2162,129 +2107,3 @@ void kc_set_controls()
 		}
 	}
 }
-
-
-int SenseStatus1( void )
-{
-	union  REGS     regs;
-	struct SREGS    sregs;
-	int function, result, i;
-
-	for( i=MIN_SENSE_FUNCTION; i <= MAX_SENSE_FUNCTION; i++ )	{
-		result    = i;
-		result   |= (SENSE_DRIVER_STATUS << 8);
-		function  = SENSE_DRIVER_STATUS;
-		function |= (i << 8);        
-		memset( &regs, 0, sizeof(regs));
-		memset( &sregs, 0, sizeof(sregs));
-		regs.x.ecx = 0;
-		regs.x.edx = 0;
-		regs.x.ebx = 0;
-		regs.x.eax = function;
-		int386( SENSE_VECTOR, &regs, &regs );
-        
-		if( regs.x.eax == result )
-			return( function & 0xFF00 );
-	}
-    
-	return( 0 );
-}
-
-int SenseGetData( int function, int cls, fix *yaw, fix *pitch, fix *roll, int *buttons )
-{
-	union  REGS     regs;
-	struct SREGS    sregs;
-	memset( &regs, 0, sizeof(regs));
-	memset( &sregs, 0, sizeof(sregs));
-	regs.x.eax = function | GET_DEVICE_DATA;
-	regs.x.ebx = 1 | (cls << 8);
-
-	int386x( SENSE_VECTOR, &regs, &regs, &sregs);
-    
-	*yaw     = (short)(regs.x.ebx & 0xffff);
-	*pitch   = (short)(regs.x.ecx & 0xffff);
-	*roll    = (short)(regs.x.edx & 0xffff);
-	*yaw *= -1;
-	*pitch *= -1;
-	*roll *= -1;
-	*buttons = regs.x.eax & 0x00FF;
-    
-	return( (int)(regs.x.eax >> 8) );
-}
-
-//--unused-- int SenseSetVideo( int function, int cls, int mode )
-//--unused-- {
-//--unused-- 	union  REGS     regs;
-//--unused-- 	struct SREGS    sregs;
-//--unused-- 	memset( &regs, 0, sizeof(regs));
-//--unused-- 	memset( &sregs, 0, sizeof(sregs));
-//--unused-- 	regs.x.eax = function | SET_DEVICE_DATA;
-//--unused-- 	regs.x.ebx = 1 | (cls << 8);
-//--unused-- 	regs.x.ecx = mode;
-//--unused-- 
-//--unused-- 	int386x( SENSE_VECTOR, &regs, &regs, &sregs);
-//--unused--     
-//--unused-- 	return( (int)(regs.x.eax >> 8) );
-//--unused-- }
-
-void kconfig_center_headset()
-{
-	if (vfx1_installed)
-		SenseSetZero( sense_function1, DCHTD );                    
-//	} else if (iglasses_headset_installed)	{
-//	} else if (Victor_headset_installed)   {
-//	} else {
-//	}
-
-}
-
-int SenseSetZero( int function, int cls )
-{
-	union  REGS     regs;
-	struct SREGS    sregs;
-	memset( &regs, 0, sizeof(regs));
-	memset( &sregs, 0, sizeof(sregs));
-	regs.x.eax = function | SET_ZERO;
-	regs.x.ebx = 1 | (cls << 8);
-
-	int386x( SENSE_VECTOR, &regs, &regs, &sregs);
-    
-	return( (int)(regs.x.eax >> 8) );
-}
-
-//--unused-- int SenseReSetZero( int function, int cls )
-//--unused-- {
-//--unused-- 	union  REGS     regs;
-//--unused-- 	struct SREGS    sregs;
-//--unused-- 	memset( &regs, 0, sizeof(regs));
-//--unused-- 	memset( &sregs, 0, sizeof(sregs));
-//--unused-- 	regs.x.eax = function | RESET_ZERO;
-//--unused-- 	regs.x.ebx = 1 | (cls << 8);
-//--unused-- 
-//--unused-- 	int386x( SENSE_VECTOR, &regs, &regs, &sregs);
-//--unused--     
-//--unused-- 	return( (int)(regs.x.eax >> 8) );
-//--unused-- }
-
-void kconfig_sense_init()
-{
-	int ret;
-	fix htd_y,htd_p,htd_r;
-	int htd_b;
-
-	sense_function1 = SenseStatus1();
-//	printf("Sense installed %x\n", sense_function1 );
-
-	if(sense_function1)	{
-		ret = SenseGetData( sense_function1,DCHTD,&htd_y,&htd_p,&htd_r,&htd_b);
-		if (!ret)	{
-			vfx1_installed = 1;
-			printf("%s\n", TXT_USING_VFX1 );
-		} else {
-			printf("%s\n", TXT_VFX1_ERROR1);
-		}
-	} else {
-		printf( "%s", TXT_VFX1_ERROR2 );
-	}
-}
-

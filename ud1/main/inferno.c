@@ -687,7 +687,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "text.h"
 #include "ipx.h"
 #include "newdemo.h"
-#include "victor.h"
 #include "network.h"
 #include "modem.h"
 #include "gamefont.h"
@@ -702,7 +701,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "config.h"
 #include "joydefs.h"
 #include "multi.h"
-#include "iglasses.h"
 #include "songs.h"
 #include "cfile.h"
 #include "cdrom.h"
@@ -714,8 +712,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #endif
 
 #include "vers_id.h"
-
-extern int Game_simuleyes_flag;
 
 static const char desc_id_checksum_str[] = DESC_ID_CHKSUM;
 char desc_id_exit_num = 0;
@@ -797,21 +793,6 @@ check_id_checksum_and_date()
 	printf ("%s %s\n", TXT_REGISTRATION, name);
 }
 
-int is_3dbios_installed()
-{
-	dpmi_real_regs rregs;
-	memset(&rregs,0,sizeof(dpmi_real_regs));
-	rregs.eax = 0x4ed0;
-	//rregs.ebx = 0x3d10;	
-	dpmi_real_int386x( 0x10, &rregs );
-	if ( (rregs.edx & 0xFFFF) != 0x3344 )
-		return 0;
-	else
-		return 1;
-
-}
-
-
 int init_graphics()
 {
 	int result;
@@ -861,21 +842,6 @@ int init_graphics()
 }
 
 extern fix fixed_frametime;
-
-// Returns 1 if ok, 0 if failed...
-int init_gameport()
-{
-	union REGS regs;
-
-	memset(&regs,0,sizeof(regs));
-	regs.x.eax = 0x8400;
-	regs.x.edx = 0xF0;
-   int386( 0x15, &regs, &regs );
-	if ( ( regs.x.eax & 0xFFFF ) == 'SG' )
-		return 1;
-	else
-		return 0;
-}
 
 void check_dos_version()
 {
@@ -1083,22 +1049,10 @@ void chandler_end (void)  // dummy functions
 
 extern int Network_allow_socket_changes;
 
-extern void vfx_set_palette_sub(ubyte *);
-
-extern int Game_vfx_flag;
-extern int Game_victor_flag;
-extern int Game_vio_flag;
-extern int Game_3dmax_flag;
-extern int VR_low_res;
-extern void vfx_init();
-
 #ifdef USE_CD
 char destsat_cdpath[128] = "";
 int find_descent_cd();
 #endif
-
-extern int Config_vr_type;
-extern int Config_vr_tracking;
 
 int main(int argc,char **argv)
 {
@@ -1172,19 +1126,6 @@ int main(int argc,char **argv)
 	if (FindArg( "-?" ) || FindArg( "-help" ) || FindArg( "?" ) )	{
 
 		printf( "%s\n", TXT_COMMAND_LINE_0 );
-
-		printf("  -SimulEyes     %s\n",
-				"Enables StereoGraphics SimulEyes VR stereo display" );
-
-		printf("  -Iglasses      %s\n", TXT_IGLASSES );
-		printf("  -VioTrack <n>  %s n\n",TXT_VIOTRACK );
-		printf("  -3dmaxLo       %s\n",TXT_KASAN );
-		printf("                 %s\n",TXT_KASAN_2 );
-		printf("  -3dmaxHi       %s\n",TXT_3DMAX );
-		printf( "%s\n", TXT_COMMAND_LINE_1 );
-		printf( "%s\n", TXT_COMMAND_LINE_2 );
-		printf( "%s\n", TXT_COMMAND_LINE_3 );
-		printf( "%s\n", TXT_COMMAND_LINE_4 );
 		printf( "%s\n", TXT_COMMAND_LINE_5 );
 //		printf( "\n");
 		printf( "%s\n", TXT_COMMAND_LINE_6 );
@@ -1206,9 +1147,7 @@ int main(int argc,char **argv)
 		printf( "%s\n", TXT_COMMAND_LINE_18);
       printf( "  -DynamicSockets %s\n", TXT_SOCKET);
       printf( "  -NoFileCheck    %s\n", TXT_NOFILECHECK);
-      printf( "  -GamePort       %s\n", "Use Colorado Spectrum's Notebook Gameport" );
 		printf( "  -NoDoubleBuffer %s\n", "Use only one page of video memory" );
-		printf( "  -LCDBios        %s\n", "Enables LCDBIOS for using LCD shutter glasses" );
 		printf( "  -JoyNice        %s\n", "Joystick poller allows interrupts to occur" );
 		set_exit_message("");
 		return(0);
@@ -1311,13 +1250,6 @@ int main(int argc,char **argv)
 			if (Inferno_verbose) printf( "\n%s", "Using nice joystick poller..." );
 			joy_set_slow_reading(JOY_FRIENDLY_READINGS);
 		}
-		if ( FindArg( "-gameport" ))	{
-			if ( init_gameport() )	{			
-				joy_set_slow_reading(JOY_BIOS_READINGS);
-			} else {
-				Error( "\nCouldn't initialize the Notebook Gameport.\nMake sure the NG driver is loaded.\n" );
-			}
-		}
 	} else {
 		if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_10);
 	}
@@ -1377,103 +1309,12 @@ int main(int argc,char **argv)
 	}
 #endif
 
-	i = FindArg( "-vfxtrak" );
-	if ( i > 0 )
-		kconfig_sense_init();
-	else if ((Config_vr_type==1)&&(Config_vr_tracking>0))
-		kconfig_sense_init();
-		
-	i = FindArg( "-maxxtrak" );
-	if ( i > 0)	
-		victor_init_tracking( atoi(Args[i+1]) );
-	else if ((Config_vr_type==2)&&(Config_vr_tracking>0))
-		victor_init_tracking( Config_vr_tracking );
-
-	i = FindArg( "-viotrack" );
-	if ( i > 0 )
-		iglasses_init_tracking( atoi(Args[i+1]) );
-	else if ((Config_vr_type==3)&&(Config_vr_tracking>0))
-		iglasses_init_tracking( Config_vr_tracking );
-
-	if ( FindArg( "-vfx" ) || (Config_vr_type==1) )	{
-		vfx_init();
-		Game_vfx_flag = 1;
-		game_init_render_buffers(SM_640x480V, 320, 240, 0, VR_AREA_DET, 0 );
-		VR_low_res = 3;
-	} else if ( FindArg( "-cybermaxx" ) || (Config_vr_type==2) )	{
-		Game_victor_flag = 1;
-		game_init_render_buffers(SM_320x200C, 320, 100, 0, VR_INTERLACED, 1 );
-		VR_low_res = 0;
-	} else if ( FindArg( "-iglasses" ) || (Config_vr_type==3) )	{
-		Game_vio_flag = 1;
-		game_init_render_buffers(SM_320x400U, 320, 200, 1, VR_INTERLACED, 0 );
-		VR_low_res = 3;
-	} else if ( FindArg( "-cybermax2" ) || (Config_vr_type==6) )	{
-		game_init_render_buffers(SM_320x400U, 320, 200, 1, VR_INTERLACED, 0 );
-		VR_low_res = 3;
-	} else if ( FindArg( "-3dmaxlo" ) || (Config_vr_type==4) )	{
-		if (!is_3dbios_installed())	{
-			printf( "Error: Kasan 3DBIOS needs to be installed.\n" );
-			exit(1);
-		}
-		Game_3dmax_flag = 1;
-		game_init_render_buffers(SM_320x200C, 320, 100, 0, VR_INTERLACED, 0 );
-		VR_low_res = 0;
-		VR_switch_eyes = 0;
-	} else if ( FindArg( "-3dmaxhi" ) || (Config_vr_type==5) )	{
-		if (!is_3dbios_installed())	{
-			printf( "Error: Kasan's 3DBIOS needs to be installed.\n" );
-			exit(1);
-		}
-		Game_3dmax_flag = 2;
-		game_init_render_buffers(22, 320, 200, 1, VR_INTERLACED, 0 );
-		VR_switch_eyes = 0;
-		VR_low_res = 0;
-	} else {
+	{
 		int screen_mode = SM_320x200C;
 		int screen_width = 320;
 		int screen_height = 200;
-		int vr_mode = VR_NONE;
 		int screen_compatible = 1;
 		int use_double_buffer = 0;
-
-		if ( FindArg( "-lcdbios" ) )	{
-			if (!is_3dbios_installed())	{
-				printf( "Warning: LCDBIOS needs to be installed.\nPress Esc to continue anyway, any other key to exit.\n" );
-				if ( key_getch()!=KEY_ESC )
-					exit(1);
-			}
-
-			if (Inferno_verbose) printf( "Enabling LCDBIOS...\n" );
-			Game_3dmax_flag = 3;
-			screen_compatible = 0;
-			VR_switch_eyes = 0;
-			VR_low_res = 0;
-			vr_mode = VR_INTERLACED;
-		}
-
-		if ( FindArg( "-simuleyes" ))  {
-			Game_simuleyes_flag = 1;
-		}
-
-		if (Game_simuleyes_flag)  {  // default to 320x400 (x200 per eye)
-			screen_mode = SM_320x400U;
-			screen_width = 320;	
-			screen_height = 400;
-			screen_compatible = 0;
-			use_double_buffer = 1;
-
-			if ( FindArg( "-320x200" ))	{
-				if (Inferno_verbose) printf( "Using 320x200...\n" );
-				screen_mode = SM_320x200C;
-				screen_width = 320;
-				screen_height = 200;
-				use_double_buffer = 0;
-			}
-			else  {
-				if (Inferno_verbose) printf( "Using 320x400 ModeX...\n" );
-			}
-		}
 
 		if ( FindArg( "-320x240" ))	{
 			if (Inferno_verbose) printf( "Using 320x240 ModeX...\n" );
@@ -1492,7 +1333,7 @@ int main(int argc,char **argv)
 			use_double_buffer = 1;
 		}
 
-		if (!Game_simuleyes_flag && FindArg( "-640x400" ))	{
+		if ( FindArg( "-640x400" ))	{
 			if (Inferno_verbose) printf( "Using 640x400 VESA...\n" );
 			screen_mode = SM_640x400V; 
 			screen_width = 640;	
@@ -1501,7 +1342,7 @@ int main(int argc,char **argv)
 			use_double_buffer = 1;
 		}
 
-		if (!Game_simuleyes_flag && FindArg( "-640x480" ))	{
+		if ( FindArg( "-640x480" ))	{
 			if (Inferno_verbose) printf( "Using 640x480 VESA...\n" );
 			screen_mode = SM_640x480V; 
 			screen_width = 640;	
@@ -1522,24 +1363,8 @@ int main(int argc,char **argv)
 			use_double_buffer = 0;
 		}
 
-		if ( vr_mode == VR_INTERLACED ) 
-			screen_height /= 2;
-		game_init_render_buffers(screen_mode, screen_width, screen_height, use_double_buffer, vr_mode, screen_compatible );
+		game_init_render_buffers(screen_mode, screen_width, screen_height, use_double_buffer, screen_compatible );
 	}
-
-	if (Game_victor_flag) {
-		char *vswitch = getenv( "CYBERMAXX" );
-		if ( vswitch )	{
-			char *p = strstr( vswitch, "/E:R" ); 
-			if ( p )	{
-				VR_switch_eyes = 1;
-			} else 
-				VR_switch_eyes = 0;
-		} else {		
-		 	VR_switch_eyes = 0;
-		}
-	}
-
 
 #ifdef ARCADE
 	i = FindArg( "-arcade" );
@@ -1593,7 +1418,6 @@ int main(int argc,char **argv)
 		strcpy(filename, "descent.pcx");
 
 		if ((pcx_error=pcx_read_bitmap( filename, &grd_curcanv->cv_bitmap, grd_curcanv->cv_bitmap.bm_type, title_pal ))==PCX_ERROR_NONE)	{
-			vfx_set_palette_sub( title_pal );
 			gr_palette_clear();
 			//gr_bitmap( 0, 0, &title_bm );
 			gr_palette_fade_in( title_pal, 32, 0 );
@@ -1774,7 +1598,6 @@ void show_order_form()
 	#endif
 #endif
 	if ((pcx_error=pcx_read_bitmap( exit_screen, &grd_curcanv->cv_bitmap, grd_curcanv->cv_bitmap.bm_type, title_pal ))==PCX_ERROR_NONE) {
-		vfx_set_palette_sub( title_pal );
 		gr_palette_fade_in( title_pal, 32, 0 );
 		{
 			int done=0;

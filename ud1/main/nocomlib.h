@@ -43,11 +43,8 @@ typedef struct  {
 
 PORT * PortOpenGreenleafFast(int port, int baud,char parity,int databits, int stopbits);
 void SetDtr(PORT *port,int state);
-void SetRts(PORT *port,int state);
 void UseRtsCts(PORT *port,int state);
 void WriteChar(PORT *port,char ch);
-void ClearRXBuffer(PORT *port);
-void ReadBufferTimed(PORT *port, unsigned char *buf,int a, int b);
 int Change8259Priority(int a);
 int FastSetPortHardware(int port,int IRQ, int baseaddr);
 void FastSet16550TriggerLevel(int a);
@@ -66,7 +63,5 @@ void HMReset(PORT *port);
 void HMDial(PORT *port, char *pPhoneNum);
 void HMSendStringNoWait(PORT *port, char *pbuf,int a);
 void HMAnswer(PORT *port);
-void ClearTXBuffer(PORT *port);
-void WriteBuffer(PORT *port, char *pbuff, int len);
 
 #endif

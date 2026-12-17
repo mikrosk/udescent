@@ -292,7 +292,6 @@ static char rcsid[] = "$Id: joydefs.c 2.2 1995/06/30 12:30:22 john Exp $";
 
 #include "controls.h"
 #include "joydefs.h"
-#include "victor.h"
 #include "render.h"
 #include "palette.h"
 #include "newmenu.h"

@@ -263,7 +263,6 @@ static char rcsid[] = "$Id: scores.c 2.2 1995/06/15 12:13:54 john Exp $";
 #include "joy.h"
 #include "timer.h"
 #include "text.h"
-#include "vfx.h"
 #include "scores.h"
 
 #define VERSION_NUMBER 		1

@@ -370,12 +370,6 @@ int int386(int intno, union REGS *in, union REGS *out)
 	return out->x.eax;
 }
 
-int int386x(int intno, union REGS *in, union REGS *out, struct SREGS *seg)
-{
-	(void)seg;
-	return int386(intno, in, out);
-}
-
 void delay(unsigned ms)
 {
 	usleep(ms * 1000);
