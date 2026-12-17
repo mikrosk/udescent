@@ -858,8 +858,6 @@ do_menu_again:
 	return 1;
 }
 
-extern int descent_critical_error;
-
 //load a level off disk. level numbers start at 1.  Secret levels are -1,-2,-3
 void LoadLevel(int level_num) 
 {
@@ -878,13 +876,8 @@ void LoadLevel(int level_num)
 		strcat( fname, "descent.hog" );
 #endif
 		do {
-			descent_critical_error = 0;
 			fp = fopen( fname, "rb" );
-			if ( fp==NULL || descent_critical_error )	{
-				if ( fp )	{
-					fclose(fp);
-					fp = NULL;
-				}
+			if ( fp==NULL )	{
 				gr_set_current_canvas(NULL);
 				gr_clear_canvas( gr_find_closest_color_current(0,0,0) );
 				gr_palette_load( gr_palette );

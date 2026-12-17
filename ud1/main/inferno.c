@@ -717,8 +717,6 @@ int WVIDEO_running=0;		//debugger can set to 1 if running
 
 void install_int3_handler(void);
 
-int __far descent_critical_error_handler( unsigned deverr, unsigned errcode, unsigned far * devhdr );
-
 #ifndef NDEBUG
 do_heap_check()
 {
@@ -839,26 +837,6 @@ int Inferno_verbose = 0;
 
 extern int digi_timer_rate;
 
-int descent_critical_error = 0;
-unsigned descent_critical_deverror = 0;
-unsigned descent_critical_errcode = 0;
-
-
-
-#pragma off (check_stack)
-int __far descent_critical_error_handler(unsigned deverror, unsigned errcode, unsigned __far * devhdr )
-{
-	devhdr = devhdr;
-	descent_critical_error++;
-	descent_critical_deverror = deverror;
-	descent_critical_errcode = errcode;
-	return _HARDERR_FAIL;
-}
-void chandler_end (void)  // dummy functions
-{
-}
-#pragma on (check_stack)
-
 extern int Network_allow_socket_changes;
 
 #ifdef USE_CD
@@ -879,23 +857,6 @@ int main(int argc,char **argv)
 
 	if ( FindArg( "-verbose" ) )
 		Inferno_verbose = 1;
-
-	if (Inferno_verbose) printf( "\n%s...", TXT_INITIALIZING_CRIT);
-	if (!dpmi_lock_region((void near *)descent_critical_error_handler,(char *)chandler_end - (char near *)descent_critical_error_handler))	{
-		Error( "Unable to lock critial error handler" );
-	}
-	if (!dpmi_lock_region(&descent_critical_error,sizeof(int)))	{
-		Error( "Unable to lock critial error handler" );
-	}
-	if (!dpmi_lock_region(&descent_critical_deverror,sizeof(unsigned)))	{
-		Error( "Unable to lock critial error handler" );
-	}
-	if (!dpmi_lock_region(&descent_critical_errcode,sizeof(unsigned)))	{
-		Error( "Unable to lock critial error handler" );
-	}
-	_harderr((void *) descent_critical_error_handler );
-	//Above line modified by KRB, added (void *) cast
-	//for the compiler.
 
 #ifdef USE_CD
 	i=find_descent_cd();

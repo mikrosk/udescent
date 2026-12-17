@@ -810,29 +810,6 @@ void piggy_read_sounds()
 
 }
 
-extern int descent_critical_error;
-extern unsigned descent_critical_deverror;
-extern unsigned descent_critical_errcode;
-
-char * crit_errors[13] = { "Write Protected", "Unknown Unit", "Drive Not Ready", "Unknown Command", "CRC Error", \
-"Bad struct length", "Seek Error", "Unknown media type", "Sector not found", "Printer out of paper", "Write Fault", \
-"Read fault", "General Failure" };
-
-void piggy_critical_error()
-{
-	grs_canvas * save_canv;
-	grs_font * save_font;
-	int i;
-	save_canv = grd_curcanv;
-	save_font = grd_curcanv->cv_font;
-	gr_palette_load( gr_palette );
-	i = nm_messagebox( "Disk Error", 2, "Retry", "Exit", "%s\non drive %c:", crit_errors[descent_critical_errcode&0xf], (descent_critical_deverror&0xf)+'A'  );
-	if ( i == 1 )
-		exit(1);
-	gr_set_current_canvas(save_canv);
-	grd_curcanv->cv_font = save_font;
-}
-
 void piggy_bitmap_page_in( bitmap_index bitmap )
 {
 	grs_bitmap * bmp;
@@ -860,24 +837,14 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 		stop_time();
 
 	ReDoIt:
-		descent_critical_error = 0;
 		cfseek( Piggy_fp, GameBitmapOffset[i], SEEK_SET );
-		if ( descent_critical_error )	{
-			piggy_critical_error();
-			goto ReDoIt;
-		}
 		
 		bmp->bm_data = &Piggy_bitmap_cache_data[Piggy_bitmap_cache_next];
 		bmp->bm_flags = GameBitmapFlags[i];
 	
 		if ( bmp->bm_flags & BM_FLAG_RLE )	{
 			int zsize = 0;
-			descent_critical_error = 0;
 			cfread( &zsize, 1, sizeof(int), Piggy_fp );
-			if ( descent_critical_error )	{
-				piggy_critical_error();
-				goto ReDoIt;
-			}
 	
 			// GET JOHN NOW IF YOU GET THIS ASSERT!!!
 			Assert( Piggy_bitmap_cache_next+zsize < Piggy_bitmap_cache_size );	
@@ -887,12 +854,7 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 			}
 			memcpy( &Piggy_bitmap_cache_data[Piggy_bitmap_cache_next], &zsize, sizeof(int) );
 			Piggy_bitmap_cache_next += sizeof(int);
-			descent_critical_error = 0;
 			cfread( &Piggy_bitmap_cache_data[Piggy_bitmap_cache_next], 1, zsize-4, Piggy_fp );
-			if ( descent_critical_error )	{
-				piggy_critical_error();
-				goto ReDoIt;
-			}
 			Piggy_bitmap_cache_next += zsize-4;
 		} else {
 			// GET JOHN NOW IF YOU GET THIS ASSERT!!!
@@ -901,12 +863,7 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 				piggy_bitmap_page_out_all();
 				goto ReDoIt;
 			}
-			descent_critical_error = 0;
 			cfread( &Piggy_bitmap_cache_data[Piggy_bitmap_cache_next], 1, bmp->bm_h*bmp->bm_w, Piggy_fp );
-			if ( descent_critical_error )	{
-				piggy_critical_error();
-				goto ReDoIt;
-			}
 			Piggy_bitmap_cache_next+=bmp->bm_h*bmp->bm_w;
 		}
 	

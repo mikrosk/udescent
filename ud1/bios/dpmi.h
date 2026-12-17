@@ -75,8 +75,6 @@ typedef struct dpmi_real_regs {
 // Returns a pointer to a temporary dos memory block. Size must be < 1024 bytes.
 extern void *dpmi_get_temp_low_buffer( int size );
 extern void dpmi_real_int386x( ubyte intno, dpmi_real_regs * rregs );
-extern int dpmi_lock_region(void *address, unsigned length);
-extern int dpmi_unlock_region(void *address, unsigned length);
 // returns 0 if failed...
 extern int dpmi_allocate_selector( void * address, int size, ushort * selector );
 extern int dpmi_modify_selector_base( ushort selector, void * address );
