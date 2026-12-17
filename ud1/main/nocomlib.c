@@ -94,7 +94,7 @@ void HMWaitForOK(int a, char *b)
 }
 int HMSendString(PORT *port, char *msg)
 {
-	return;
+	return 1;		//no modem
 }
 void HMReset(PORT *port)
 {	

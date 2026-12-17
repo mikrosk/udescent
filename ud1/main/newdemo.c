@@ -3599,7 +3599,7 @@ void newdemo_stop_playback()
 	#ifdef NETWORK
 	change_playernum_to(0);						//this is reality
 	#endif
-	strncpy(Players[Player_num].callsign, nd_save_callsign, CALLSIGN_LEN);
+	strncpy(Players[Player_num].callsign, nd_save_callsign, CALLSIGN_LEN+1);
 	Cockpit_mode = Newdemo_old_cockpit;
 	Game_mode = GM_GAME_OVER;
 	Function_mode = FMODE_MENU;

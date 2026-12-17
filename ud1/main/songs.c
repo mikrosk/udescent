@@ -52,6 +52,7 @@ static char rcsid[] = "$Id: songs.c 2.1 1995/05/02 16:15:21 john Exp $";
 
 song_info Songs[MAX_SONGS];
 int Songs_initialized = 0;
+static int Num_songs = 0;
 
 void songs_init()
 {
@@ -72,12 +73,13 @@ void songs_init()
 		if (p) *p = '\0';
 		if ( strlen( inputline ) )	{
 			Assert( i < MAX_SONGS );
-			sscanf( inputline, "%s %s %s", Songs[i].filename, Songs[i].melodic_bank_file, Songs[i].drum_bank_file );
+			sscanf( inputline, "%15s %15s %15s", Songs[i].filename, Songs[i].melodic_bank_file, Songs[i].drum_bank_file );
 			//printf( "%d. '%s' '%s' '%s'\n",i,  Songs[i].filename, Songs[i].melodic_bank_file, Songs[i].drum_bank_file );
 			i++;
 		}
 	}
 	Songs_initialized = 1;
+	Num_songs = i;
 	cfclose(fp);
 }
 
@@ -89,16 +91,21 @@ void songs_play_song( int songnum, int repeat )
 
 void songs_play_level_song( int levelnum )
 {
-	int songnum;
+	int songnum, n_level_songs;
 
 	Assert( levelnum != 0 );
 
 	if ( !Songs_initialized ) songs_init();
 
+	// A shorter descent.sng has fewer level songs
+	n_level_songs = NUM_GAME_SONGS;
+	if (Num_songs > SONG_LEVEL_MUSIC && Num_songs - SONG_LEVEL_MUSIC < NUM_GAME_SONGS)
+		n_level_songs = Num_songs - SONG_LEVEL_MUSIC;
+
 	if (levelnum < 0)	
-		songnum = (-levelnum) % NUM_GAME_SONGS;
+		songnum = (-levelnum) % n_level_songs;
 	else 
-		songnum = (levelnum-1) % NUM_GAME_SONGS;
+		songnum = (levelnum-1) % n_level_songs;
 	
 	songnum += SONG_LEVEL_MUSIC;
 	digi_play_midi_song( Songs[songnum].filename, Songs[songnum].melodic_bank_file, Songs[songnum].drum_bank_file, 1 );

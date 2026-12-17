@@ -272,7 +272,7 @@ void kmatrix_view(int network)
 {
 	int i, k, done;
 	fix entry_time = timer_get_approx_seconds();
-	int key;
+	int key = 0;
 
 	set_screen_mode( SCREEN_MENU );
 

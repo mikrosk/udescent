@@ -798,7 +798,7 @@ try_again:
 	if ( !new_player_config() )
 		goto try_again;			// They hit Esc during New player config
 
-	strncpy(Players[Player_num].callsign, text, CALLSIGN_LEN);
+	strncpy(Players[Player_num].callsign, text, CALLSIGN_LEN+1);
 
 	init_game_list();				//init to defaults
 
@@ -827,7 +827,7 @@ int RegisterPlayer()
 		//----------------------------------------------------------------
 
 		// Read the last player's name from config file, not lastplr.txt
-		strncpy( Players[Player_num].callsign, config_last_player, CALLSIGN_LEN );
+		strncpy( Players[Player_num].callsign, config_last_player, CALLSIGN_LEN+1 );
 
 		if (config_last_player[0]==0)
 			allow_abort_flag = 0;
@@ -846,7 +846,10 @@ do_menu_again:
 			//return 0;		// They hit Esc during enter name stage
 			goto do_menu_again;
 	} else {
-		strncpy(Players[Player_num].callsign,filename, CALLSIGN_LEN);
+		char *callsign = Players[Player_num].callsign;
+
+		strncpy(callsign,filename, CALLSIGN_LEN);
+		callsign[CALLSIGN_LEN] = 0;
 	}
 
 	read_player_file();

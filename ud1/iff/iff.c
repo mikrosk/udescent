@@ -425,7 +425,8 @@ int parse_body(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 	} else if (bmheader->type == TYPE_ILBM) {
 		width = (bmheader->w+7)/8;
 		depth=bmheader->nplanes;
-	}
+	} else
+		return IFF_CORRUPT;
 
 	end_cnt = (width&1)?-1:0;
 
@@ -884,6 +885,8 @@ int iff_parse_bitmap(FFILE *ifile,grs_bitmap *bm,int bitmap_type,ubyte *palette,
 		bmheader.w = bm->bm_w;
 		bmheader.h = bm->bm_h;
 	}
+	else
+		bmheader.w = bmheader.h = 0;
 
 	sig=get_sig(ifile);
 

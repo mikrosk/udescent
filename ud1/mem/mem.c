@@ -406,7 +406,7 @@ void mem_print_all()
 static int Initialized = 0;
 static unsigned int SmallestAddress = 0xFFFFFFF;
 static unsigned int LargestAddress = 0x0;
-static unsigned int BytesMalloced = 0;
+static int BlocksMalloced = 0;
 
 void mem_display_blocks();
 
@@ -429,7 +429,6 @@ void * mem_malloc( unsigned int size, char * var, char * filename, int line, int
 {
 	unsigned int base;
 	void *ptr;
-	int * psize;
 
 	if (Initialized==0)
 		mem_init();
@@ -455,9 +454,7 @@ void * mem_malloc( unsigned int size, char * var, char * filename, int line, int
 	if ( (base+size) > LargestAddress ) LargestAddress = base+size;
 
 
-	psize = (int *)ptr;
-	psize--;
-	BytesMalloced += *psize;
+	BlocksMalloced++;
 
 	if (fill_zero)
 		memset( ptr, 0, size );
@@ -468,8 +465,6 @@ void * mem_malloc( unsigned int size, char * var, char * filename, int line, int
 void mem_free( void * buffer )
 {
 	int ErrorCount;
-	int * psize = (int *)buffer;
-	psize--;
 
 	if (Initialized==0)
 		mem_init();
@@ -485,11 +480,11 @@ void mem_free( void * buffer )
 
 	if (ErrorCount)	{
 		fprintf( stderr, "\nMEM_OVERWRITE: Memory after the end of allocated block overwritten.\n" );
-		fprintf( stderr, "\tBlock at 0x%x, size %d\n", (unsigned int)buffer, *psize );
+		fprintf( stderr, "\tBlock at 0x%x\n", (unsigned int)buffer );
 		fprintf( stderr, "\t%d/%d check bytes were overwritten.\n", ErrorCount, CHECKSIZE );
 	}
 
-	BytesMalloced -= *psize;
+	BlocksMalloced--;
 
 	free( buffer );
 }
@@ -498,8 +493,8 @@ void mem_display_blocks()
 {
 	if (Initialized==0) return;
 
-	if (BytesMalloced != 0 )	{
-		fprintf( stderr, "\nMEM_LEAKAGE: %d bytes of memory have not been freed.\n", BytesMalloced );
+	if (BlocksMalloced != 0 )	{
+		fprintf( stderr, "\nMEM_LEAKAGE: %d blocks of memory have not been freed.\n", BlocksMalloced );
 	}
 
 	if (show_mem_info)	{

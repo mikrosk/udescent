@@ -966,7 +966,7 @@ multi_message_feedback(void)
 		}
 		if (Game_mode & GM_TEAM)
 		{
-			for (i = 0; i < N_players; i++)
+			for (i = 0; i < 2; i++)
 			{
 				if (!strnicmp(Netgame.team_name[i], Network_message, colon-Network_message))
 				{
@@ -988,7 +988,7 @@ multi_message_feedback(void)
 				found++;
 				if (!(found % 4))
 					strcat(feedback_result, "\n");
-				sprintf(feedback_result+strlen(feedback_result), "%s", Players[i].callsign);
+				sprintf(feedback_result+strlen(feedback_result), "%.*s", CALLSIGN_LEN, Players[i].callsign);
 			}
 		}
 		if (!found)

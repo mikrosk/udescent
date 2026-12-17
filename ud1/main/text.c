@@ -123,10 +123,11 @@ void load_text()
 		len = cfilelength(ifile);
 
 		//MALLOC(text,char,len);//Won't compile... working on it..-KRB
-		text=malloc(len*sizeof(char));//my hack -KRB
+		text=malloc(len*sizeof(char)+1);//my hack -KRB
 		atexit(free_text);
 
 		cfread(text,1,len,ifile);
+		text[len] = 0;
 
 		cfclose(ifile);
 
@@ -137,7 +138,7 @@ void load_text()
 		len = cfilelength(tfile);
 
 		//MALLOC(text,char,len);//Won't compile... working on it..-KRB
-		text=malloc(len*sizeof(char));//my hack -KRB
+		text=malloc(len*sizeof(char)+1);//my hack -KRB
 
 		atexit(free_text);
 
@@ -148,6 +149,7 @@ void load_text()
 			if ( c != 13 )
 				*p++ = c;
 		} while ( c!=EOF );
+		p[-1] = 0;
 
 		cfclose(tfile);
 	}
@@ -183,7 +185,7 @@ void load_text()
 				Error("Unsupported key sequence <\\%c> on line %d of file <%s>",p[1],i+1,filename); 
 
 			p[0] = newchar;
-			strcpy(p+1,p+2);
+			memmove(p+1,p+2,strlen(p+2)+1);
 			p++;
 		}
  

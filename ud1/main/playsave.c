@@ -366,7 +366,7 @@ int read_player_file()
 
 	Assert(Player_num>=0 && Player_num<MAX_PLAYERS);
 
-	sprintf(filename,"%8s.plr",Players[Player_num].callsign);
+	sprintf(filename,"%s.plr",Players[Player_num].callsign);
 	file = fopen(filename,"rb");
 
 	//check filename
@@ -450,7 +450,7 @@ int read_player_file()
 				{errno_ret = errno; break;}
 		#else
 		i = 0;
-		fseek( file, 48*len, SEEK_CUR );
+		fseek( file, 4*len, SEEK_CUR );
 		#endif
 	}
 

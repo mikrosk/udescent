@@ -1297,7 +1297,7 @@ void do_endlevel_flythrough(int n)
 	if (flydata->first_time || obj->segnum != old_player_seg) {		//moved into new seg
 		vms_vector curcenter,nextcenter;
 		fix step_size,seg_time;
-		short entry_side,exit_side;	//what sides we entry and leave through
+		short entry_side=-1,exit_side;	//what sides we entry and leave through
 		vms_vector dest_point;		//where we are heading (center of exit_side)
 		vms_angvec dest_angles;		//where we want to be pointing
 		vms_matrix dest_orient;
@@ -1313,6 +1313,10 @@ void do_endlevel_flythrough(int n)
 
 		if (flydata->first_time || entry_side==-1 || pseg->children[exit_side]==-1)
 			exit_side = find_exit_side(obj);
+
+		//there is no side we came in through on the first segment: take the one opposite the exit
+		if (flydata->first_time)
+			entry_side = Side_opposite[exit_side];
 
 		{										//find closest side to align to
 			fix d,largest_d=-f1_0;
@@ -1676,7 +1680,10 @@ try_again:
 				break;
 			}
 
-	Assert(exit_segnum!=-1);
+	if (exit_segnum==-1) {		//no exit in this level, so no exit sequence
+		cfclose(ifile);
+		return;
+	}
 
 	compute_segment_center(&mine_exit_point,&Segments[exit_segnum]);
 	extract_orient_from_segment(&mine_exit_orient,&Segments[exit_segnum]);

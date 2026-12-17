@@ -316,7 +316,7 @@ void do_physics_align_object( object * obj )
 	//vms_vector forvec = {0,0,f1_0};
 	vms_matrix temp_matrix;
 	fix d,largest_d=-f1_0;
-	int i,best_side;
+	int i,best_side = -1;
 
 
 	// bank player according to segment orientation
@@ -334,6 +334,9 @@ void do_physics_align_object( object * obj )
 
 		if (d > largest_d) {largest_d = d; best_side=i;}
 	}
+
+	if (best_side == -1)		//no side normal usable
+		return;
 
 	if (floor_levelling) {
 
