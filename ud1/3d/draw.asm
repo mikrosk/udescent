@@ -145,6 +145,8 @@ tmap_drawer_ptr	dd	draw_tmap_
 flat_drawer_ptr	dd	gr_upoly_tmap_
 line_drawer_ptr	dd	gr_line_
 
+clipping_line	db	0	;set while drawing a clipped line
+
 _DATA	ends
 
 
@@ -247,8 +249,12 @@ no_draw_line:	xor	al,al	;not drawn
 	ret
 
 ;jumped here from out of g3_draw_line. esi,edi=points, al=codes_or
-must_clip_line:	call	clip_line	;do the 3d clip
+must_clip_line:	test	clipping_line,-1	;line already clipped?
+	jnz	no_draw_line
+	call	clip_line	;do the 3d clip
+	inc	clipping_line
 	call	g3_draw_line	;try draw again
+	dec	clipping_line
 
 ;free up temp points
 	test	[esi].p3_flags,PF_TEMP_POINT
@@ -446,6 +452,7 @@ face_off_screen:	popm	ebx,edi
 
 ;we require a 3d clip
 must_clip_face2:	pop	edx	;get codes back
+	jmp	face_off_screen	;can't project, so draw nothing
 must_clip_face:	lea	esi,Vbuf0	;src
 	lea	edi,Vbuf1	;dest
 	mov	al,dl	;codes in al
@@ -454,7 +461,7 @@ must_clip_face:	lea	esi,Vbuf0	;src
 	mov	edi,esi	;new list in edi
 
 ;clipped away?
-	jecxz	clipped_away
+	jecxz	face_off_screen
 	or	dh,dh	;check codes_and
 	jnz	clipped_away
  test dl,dl	;check codes or
@@ -592,7 +599,7 @@ t_must_clip_face:	lea	esi,Vbuf0	;src
 	mov	edi,esi	;new list in edi
 
 ;clipped away?
-	jecxz	t_clipped_away
+	jecxz	t_face_off_screen
 	or	dh,dh	;check codes_and
 	jnz	t_clipped_away
  test dl,dl	;check codes or

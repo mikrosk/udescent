@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-38 fixed, 297 open, 83 open and waiting for a decision.
+51 fixed, 284 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -19,13 +19,13 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | open |
 | C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | open |
 | C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | open |
-| A09 | `3d/3d.inc` divcheck | Projection overflow test negates only the upper half of the product, so it is inexact |  | open |
+| A09 | `3d/3d.inc` divcheck | Projection overflow test negates only the upper half of the product, so it is inexact |  | fixed |
 | T01 | `3d/clipper.asm` clip_value | Clipping divides without an overflow check; faults only with out-of-range coordinates |  | open, see REVIEW.md |
 | T04 | `3d/clipper.asm` clip_plane | A clipped polygon gets one vertex twice |  | open, see REVIEW.md |
-| A07 | `3d/draw.asm` g3_draw_line | Line clipping can call itself without limit, crash |  | open |
-| A04 | `3d/draw.asm` g3_draw_poly | Flat polygon that overflows after clipping: clips old lists again, frees points twice |  | open |
-| A02 | `3d/draw.asm` g3_draw_poly | Flat polygon clipped away completely: walks 4 billion entries, crash |  | open |
-| A03 | `3d/draw.asm` g3_draw_tmap | Textured polygon clipped away completely: reads before the list, can free a wrong point |  | open |
+| A07 | `3d/draw.asm` g3_draw_line | Line clipping can call itself without limit, crash |  | fixed |
+| A04 | `3d/draw.asm` g3_draw_poly | Flat polygon that overflows after clipping: clips old lists again, frees points twice |  | fixed |
+| A02 | `3d/draw.asm` g3_draw_poly | Flat polygon clipped away completely: walks 4 billion entries, crash |  | fixed |
+| A03 | `3d/draw.asm` g3_draw_tmap | Textured polygon clipped away completely: reads before the list, can free a wrong point |  | fixed |
 | C0001 | `3d/instance.asm` g3_start_instance_matrix | Polygon model nested deeper than 4 submodels overwrites instance_depth, crash | Chocolate Descent, DXX-Rebirth, DXX-Redux | open |
 | C0007 | `3d/interp.asm` next/call_next | Unknown opcode in a damaged model jumps through data past opcode_table | DXX-Rebirth | open |
 | C0009 | `3d/interp.asm` op_defpoints | Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32 | Chocolate Descent | open |
@@ -33,12 +33,12 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0800 | `3d/interp.asm` op_flatpoly | Model polygon vertex number of 1000 or more reads and writes past robot_points | DXX-Rebirth | open |
 | C0804 | `3d/interp.asm` op_tmappoly | Model texture number past the model's texture count draws a stale, NULL or wild bitmap | DXX-Rebirth | open |
 | C0013 | `3d/interp.asm` op_tmappoly | Glow index other than 0 in a model reads light from past engine_glow_value | DXX-Rebirth | open |
-| A10 | `3d/interp.asm` op_rodbm | Rod drawing: light value is whatever is left in ecx |  | open |
+| A10 | `3d/interp.asm` op_rodbm | Rod drawing: light value is whatever is left in ecx |  | fixed |
 | C0802 | `3d/interp.asm` op_subcall | SUBCALL submodel number of 10 or more reads rotation angles from outside the object | DXX-Rebirth | open |
 | C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | open |
-| A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | open |
+| A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | fixed |
 | T05 | `3d/interp.asm` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | open, see REVIEW.md |
-| A06 | `3d/points.asm` g3_project_point | Projection overflow clears the "temporary point" flag: points leak until the next frame |  | open |
+| A06 | `3d/points.asm` g3_project_point | Projection overflow clears the "temporary point" flag: points leak until the next frame |  | fixed |
 | C0806 | `3d/rod.asm` g3_draw_bitmap | Blob centred just in front of the eye wraps its screen width: one frame of garbage |  | open |
 | T02 | `3d/rod.asm` calc_rod_corners | Rod corner calculation divides without an overflow check |  | open, see REVIEW.md |
 | G19 | `arch/dos/dos.c` dos_rand | Random numbers: own copy of the Watcom generator, same sequence as DOS | D1X bugfix | open, see REVIEW.md |
@@ -47,7 +47,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | O04 | `arch/sdl/midi.c` hmp_track | The 0.1 to 0.6 s lead-in before a song's loop point is skipped |  | open, see REVIEW.md |
 | G27 | `arch/sdl/timer.c` timer_get_fixed_seconds | SDL clock counts whole milliseconds instead of the DOS timer chip ticks | D1X bugfix | open, see REVIEW.md |
 | O02 | `arch/sdl/video.c` video_update | A screen drawn just before a long load (the "Loading" box) is not shown |  | open, see REVIEW.md |
-| A12 | `arch/x86/inline.asm` gr_linear_movsd | Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy | D1X bugfix | open |
+| A12 | `arch/x86/inline.asm` gr_linear_movsd | Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy | D1X bugfix | fixed |
 | C0018 | `arch/x86/inline.asm` gr_linear_rep_movsdm | Zero-width font character or empty picture makes the copy loops run 2^32 times | DXX-Rebirth | open |
 | C0019 | `arch/x86/inline.asm` gr_rle_decode_asm | RLE row without end code in a damaged pig writes past the decode buffer | DXX-Rebirth | open |
 | C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | open |
@@ -415,22 +415,22 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0787 | `main/weapon.c` pick_up_secondary | Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash | DXX-Rebirth | open |
 | W07 | `mem/mem.c` mem_malloc | Memory statistic reads before the allocated block, so it is garbage |  | fixed |
 | C0021 | `texmap/ntmap.c` draw_tmap | Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays | Chocolate Descent | open |
-| A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | open |
+| A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | fixed |
 | C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | open |
 | C0031 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit transparent textures drawn linearly lose the rightmost pixel of each span | DXX-Rebirth, Chocolate Descent | open |
 | C0812 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256 | DXX-Rebirth | open |
 | C0813 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel | DXX-Rebirth, Chocolate Descent | open |
 | C0815 | `texmap/tmap_per.asm` asm_tmap_scanline_per_ | Lit transparent textures in perspective: light gradient stalls on every transparent pixel | Chocolate Descent | open |
 | C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | open |
-| A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | open |
+| A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | fixed |
 | C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | open |
 | C0029 | `texmap/tmapflat.c` tmap_scanline_flat | Flat and cloaked polygon spans starting at x = -1 are one pixel too wide | DXX-Rebirth | open |
 | C0041 | `vecmat/vecmat.asm` vm_vec_avg | Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot | DXX-Rebirth | open |
 | G26 | `vecmat/vecmat.asm` vm_vec_avg | C vector average rounds towards zero, original rounds down | D1X bugfix | open, see REVIEW.md |
 | T03 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 divides without an overflow check |  | open, see REVIEW.md |
-| A05 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 with divisor 0 returns to a garbage address | D1X bugfix | open |
+| A05 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 with divisor 0 returns to a garbage address | D1X bugfix | fixed |
 | G25 | `vecmat/vecmat.asm` vm_vec_dotprod | C dot product wraps on overflow where the original clamps | D1X bugfix | open, see REVIEW.md |
-| A08 | `vecmat/vecmat.asm` check_vec | vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000 |  | open |
+| A08 | `vecmat/vecmat.asm` check_vec | vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000 |  | fixed |
 | G24 | `vecmat/vecmat.asm` check_vec | C cross-product helper shrinks tiny vectors instead of enlarging them | D1X bugfix | open, see REVIEW.md |
 
 ## Open
@@ -658,36 +658,6 @@ scale.c scale_bitmap, both branches:
 	if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>1) && (dtemp<=320) )
 ```
 
-### A09. Projection overflow test negates only the upper half of the product, so it is inexact
-
-`3d/3d.inc` divcheck, line 274
-
-BUGS.md A09 (3d/points.asm, overflow test): the test negates only the upper half of the product, so it is inexact. The test is the macro divcheck in 3d/3d.inc, used by points.asm (g3_project_point) and draw.asm (g3_draw_sphere); the fix negates all of edx:eax.
-
-### A07. Line clipping can call itself without limit, crash
-
-`3d/draw.asm` g3_draw_line, line 252
-
-BUGS.md A07 (3d/draw.asm:250, clipper.asm): line clipping can call itself without limit, and the game crashes. Seen in random tests; nobody has checked how often it happens in the real game. must_clip_line clipped the line and called g3_draw_line again, which could clip again; the fix sets clipping_line while the clipped line is drawn and draws nothing when a line needs clipping a second time.
-
-### A04. Flat polygon that overflows after clipping: clips old lists again, frees points twice
-
-`3d/draw.asm` g3_draw_poly, line 455
-
-BUGS.md A04 (3d/draw.asm:449): a flat polygon whose points overflow after clipping clips the old lists again and frees points twice: memory corruption. The fix draws nothing for such a polygon (jmp face_off_screen at must_clip_face2).
-
-### A02. Flat polygon clipped away completely: walks 4 billion entries, crash
-
-`3d/draw.asm` g3_draw_poly, line 464
-
-BUGS.md A02 (3d/draw.asm:474, free_loop): a flat polygon that is clipped away completely makes the loop that frees the temporary points walk 4 billion entries, and the game crashes. Seen in random tests; nobody has checked how often it happens in the real game. The fix jumps to face_off_screen when clipping leaves no point.
-
-### A03. Textured polygon clipped away completely: reads before the list, can free a wrong point
-
-`3d/draw.asm` g3_draw_tmap, line 602
-
-BUGS.md A03 (3d/draw.asm:615, t_free_loop): a textured polygon that is clipped away completely makes the free loop read before the point list, and it can free a wrong point. Seen in random tests; nobody has checked how often it happens in the real game. The fix jumps to t_face_off_screen when clipping leaves no point.
-
 ### C0001. Polygon model nested deeper than 4 submodels overwrites instance_depth, crash
 
 `3d/instance.asm` g3_start_instance_matrix, line 109 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 326d73b7b](https://github.com/InsanityBringer/ChocolateDescent/commit/326d73b7b430d029de1c9661051c386fe4d4b956), [DXX-Rebirth fa0d57961](https://github.com/dxx-rebirth/dxx-rebirth/commit/fa0d57961dd27b5a1c35715b1d044b2fce962f5d), [DXX-Redux 29b77fc6c](https://github.com/dxx-redux/dxx-redux/commit/29b77fc6c677ca7af41d1b34e7264ddd66d63aca)
@@ -870,12 +840,6 @@ DEFPOINTS/DEFP_START have n > 0 and start+n <= MAX_POLYGON_VECS, FLATPOLY/TMAPPO
 (so clipping by 5 planes stays within MAX_TMAP_VERTS 25), GLOW index 0, SUBCALL nesting <= 4.
 ```
 
-### A10. Rod drawing: light value is whatever is left in ecx
-
-`3d/interp.asm` op_rodbm, line 472
-
-BUGS.md A10 (3d/interp.asm, rod drawing): the light value passed to the rod drawer is whatever is left in ecx. No Descent 1 model has rods. The fix loads f1_0 into ecx before calling g3_draw_rod_tmap.
-
 ### C0802. SUBCALL submodel number of 10 or more reads rotation angles from outside the object
 
 `3d/interp.asm` op_subcall, line 492 · wrong drawing · damaged or hostile file · source: DXX-Rebirth, current code
@@ -924,18 +888,6 @@ DEFPOINTS/DEFP_START have n > 0 and start+n <= MAX_POLYGON_VECS, FLATPOLY/TMAPPO
 (so clipping by 5 planes stays within MAX_TMAP_VERTS 25), GLOW index 0, SUBCALL nesting <= 4.
 ```
 
-### A01. Materialising robots: triangles use a memory address as light value, also written into the model
-
-`3d/interp.asm` morph_tmappoly, line 867
-
-BUGS.md A01 (3d/interp.asm:844, tmap_got3): when a materialising robot is drawn, triangles use a memory address as light value, and it is also written into the model. Seen in random tests; nobody has checked how often it happens in the real game. The fix removed the tmap_got3 path, so polygons with 3 points also go through the triangle loop.
-
-### A06. Projection overflow clears the "temporary point" flag: points leak until the next frame
-
-`3d/points.asm` g3_project_point, line 185
-
-BUGS.md A06 (3d/points.asm, g3_project_point): an overflow clears the "temporary point" flag, so points leak until the next frame. Seen in random tests; nobody has checked how often it happens in the real game. The overflow handler (div_overflow_handler) stored PF_OVERFLOW with mov over all flags; the fix ORs it in.
-
 ### C0806. Blob centred just in front of the eye wraps its screen width: one frame of garbage
 
 `3d/rod.asm` g3_draw_bitmap, line 271 · wrong drawing · normal play, 1.5 data
@@ -960,12 +912,6 @@ after each fixmul (width and height):
 	cmp	eax,3fffffffh	;2*w must fit in 32 bits
 	ja	blob_off_screen	;unsigned, also catches negatives
 ```
-
-### A12. Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy
-
-`arch/x86/inline.asm` gr_linear_movsd, line 42 · source: D1X bugfix
-
-BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the same bug as MAP.md B23 "Copying a strip under 4 pixels wide to an unaligned address overruns memory" (original 2d/bitblt.c:128, D1X 2d/bitblt.c:169, confidence medium, checked); BUGS.md: "B23 is A12". MAP.md B23: the inline assembly block copy first copies 1-3 bytes to align the destination and subtracts them from the count without checking that the count is that large. With 1 or 2 pixels left the count goes negative and REP MOVSD runs over about 4 GB, so the game crashes. It needs an opaque bitmap clipped to a 1-3 pixel strip, which is rare. D1X only avoids it in its C build and in the cockpit copy (both use memcpy); its assembly version in 2d/linear.h still has the fault. The fix copies counts below 4 byte by byte without aligning.
 
 ### C0018. Zero-width font character or empty picture makes the copy loops run 2^32 times
 
@@ -7261,12 +7207,6 @@ In draw_tmap, draw_tmap_flat and gr_upoly_tmap_ylr:
 and limit model polygons to 20 vertices when the models are loaded (see the model validation).
 ```
 
-### A14. Textures drawn without light: the same 320 pixel span limit as A13
-
-`texmap/tmap_lin.asm` asm_tmap_scanline_lin, line 64
-
-BUGS.md A14 (texmap/tmap_lin.asm:173): the same limit as A13 (a span wider than 320 pixels: DOS draws only its first 320 pixels, on Linux the int 3 there kills the program), for textures drawn without light. The fix sets num_iters to 640.
-
 ### C0028. Unlit linear texture spans starting at x = -1 are one pixel too wide
 
 `texmap/tmap_lin.asm` asm_tmap_scanline_lin, line 135 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 612c439c7](https://github.com/InsanityBringer/ChocolateDescent/commit/612c439c7fde0556d799c069b3deae9eadd090d2)
@@ -7448,12 +7388,6 @@ depn_cont:	cmp	ecx,1 shl (ZSHIFT+1)
 depn_ok:
 ```
 
-### A13. Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320
-
-`texmap/tmapfade.asm` asm_tmap_scanline_shaded, line 47
-
-BUGS.md A13 (texmap/tmapfade.asm:127): a span of a cloaked object wider than 320 pixels (640 wide modes): DOS darkens only its first 320 pixels; on Linux the int 3 there kills the program. The fix sets num_iters to 640 so that spans as wide as the 640x480 mode are drawn.
-
 ### C0033. Cloaked object darkening skips the bottom row of the view window
 
 `texmap/tmapfade.asm` asm_tmap_scanline_shaded, line 86 · wrong drawing · normal play, 1.5 data · source: DXX-Rebirth, current code
@@ -7534,19 +7468,79 @@ Proposed repair:
 	endm
 ```
 
-### A05. vm_vec_scale2 with divisor 0 returns to a garbage address
-
-`vecmat/vecmat.asm` vm_vec_scale2, line 393 · source: D1X bugfix
-
-BUGS.md A05 (vecmat/vecmat.asm:382) is the same bug as MAP.md B24 "Scaling a vector by a fraction with a zero divisor returns to a garbage address" (original vecmat/vecmat.asm:385, D1X maths/vecmata.asm:543, confidence medium, checked); BUGS.md: "B24 is A05". MAP.md B24: vm_vec_scale2 has a guard against a zero divisor, but the guard jumps past the two register pops, so the return address is wrong and the game crashes. The only in-game callers are object bumping (needs two objects of zero mass) and the wall hit test, so a player is unlikely to see it. D1X's assembly jumps to the right place. The Mac C version has no guard at all and divides by zero. The fix moves the label vmvs_out in front of the pops.
-
-### A08. vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000
-
-`vecmat/vecmat.asm` check_vec, line 814
-
-BUGS.md A08 (vecmat/vecmat.asm, vm_vec_perp): vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000. The scaling loop in check_vec shifted the value with sar, which never clears the sign bit; the fix uses shr.
-
 ## Fixed
+
+### A09. Projection overflow test negates only the upper half of the product, so it is inexact
+
+`3d/3d.inc` divcheck, line 274
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A09 (3d/points.asm, overflow test): the test negates only the upper half of the product, so it is inexact. The test is the macro divcheck in 3d/3d.inc, used by points.asm (g3_project_point) and draw.asm (g3_draw_sphere); the fix negates all of edx:eax.
+
+### A07. Line clipping can call itself without limit, crash
+
+`3d/draw.asm` g3_draw_line, line 252
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A07 (3d/draw.asm:250, clipper.asm): line clipping can call itself without limit, and the game crashes. Seen in random tests; nobody has checked how often it happens in the real game. must_clip_line clipped the line and called g3_draw_line again, which could clip again; the fix sets clipping_line while the clipped line is drawn and draws nothing when a line needs clipping a second time.
+
+### A04. Flat polygon that overflows after clipping: clips old lists again, frees points twice
+
+`3d/draw.asm` g3_draw_poly, line 455
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A04 (3d/draw.asm:449): a flat polygon whose points overflow after clipping clips the old lists again and frees points twice: memory corruption. The fix draws nothing for such a polygon (jmp face_off_screen at must_clip_face2).
+
+### A02. Flat polygon clipped away completely: walks 4 billion entries, crash
+
+`3d/draw.asm` g3_draw_poly, line 464
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A02 (3d/draw.asm:474, free_loop): a flat polygon that is clipped away completely makes the loop that frees the temporary points walk 4 billion entries, and the game crashes. Seen in random tests; nobody has checked how often it happens in the real game. The fix jumps to face_off_screen when clipping leaves no point.
+
+### A03. Textured polygon clipped away completely: reads before the list, can free a wrong point
+
+`3d/draw.asm` g3_draw_tmap, line 602
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A03 (3d/draw.asm:615, t_free_loop): a textured polygon that is clipped away completely makes the free loop read before the point list, and it can free a wrong point. Seen in random tests; nobody has checked how often it happens in the real game. The fix jumps to t_face_off_screen when clipping leaves no point.
+
+### A10. Rod drawing: light value is whatever is left in ecx
+
+`3d/interp.asm` op_rodbm, line 472
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A10 (3d/interp.asm, rod drawing): the light value passed to the rod drawer is whatever is left in ecx. No Descent 1 model has rods. The fix loads f1_0 into ecx before calling g3_draw_rod_tmap.
+
+### A01. Materialising robots: triangles use a memory address as light value, also written into the model
+
+`3d/interp.asm` morph_tmappoly, line 867
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A01 (3d/interp.asm:844, tmap_got3): when a materialising robot is drawn, triangles use a memory address as light value, and it is also written into the model. Seen in random tests; nobody has checked how often it happens in the real game. The fix removed the tmap_got3 path, so polygons with 3 points also go through the triangle loop.
+
+### A06. Projection overflow clears the "temporary point" flag: points leak until the next frame
+
+`3d/points.asm` g3_project_point, line 185
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A06 (3d/points.asm, g3_project_point): an overflow clears the "temporary point" flag, so points leak until the next frame. Seen in random tests; nobody has checked how often it happens in the real game. The overflow handler (div_overflow_handler) stored PF_OVERFLOW with mov over all flags; the fix ORs it in.
+
+### A12. Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy
+
+`arch/x86/inline.asm` gr_linear_movsd, line 42 · source: D1X bugfix
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the same bug as MAP.md B23 "Copying a strip under 4 pixels wide to an unaligned address overruns memory" (original 2d/bitblt.c:128, D1X 2d/bitblt.c:169, confidence medium, checked); BUGS.md: "B23 is A12". MAP.md B23: the inline assembly block copy first copies 1-3 bytes to align the destination and subtracts them from the count without checking that the count is that large. With 1 or 2 pixels left the count goes negative and REP MOVSD runs over about 4 GB, so the game crashes. It needs an opaque bitmap clipped to a 1-3 pixel strip, which is rare. D1X only avoids it in its C build and in the cockpit copy (both use memcpy); its assembly version in 2d/linear.h still has the fault. The fix copies counts below 4 byte by byte without aligning.
 
 ### W13. Size unset for a picture that is neither PBM nor ILBM
 
@@ -7851,6 +7845,38 @@ BUGS.md section 2 (faults of the original that DOS hid) row H13: "Briefing name 
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): mem/mem.c:462: reads before the allocated block, the statistic is garbage. The fix counts blocks instead of reading a size from in front of the block.
+
+### A14. Textures drawn without light: the same 320 pixel span limit as A13
+
+`texmap/tmap_lin.asm` asm_tmap_scanline_lin, line 64
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A14 (texmap/tmap_lin.asm:173): the same limit as A13 (a span wider than 320 pixels: DOS draws only its first 320 pixels, on Linux the int 3 there kills the program), for textures drawn without light. The fix sets num_iters to 640.
+
+### A13. Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320
+
+`texmap/tmapfade.asm` asm_tmap_scanline_shaded, line 47
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A13 (texmap/tmapfade.asm:127): a span of a cloaked object wider than 320 pixels (640 wide modes): DOS darkens only its first 320 pixels; on Linux the int 3 there kills the program. The fix sets num_iters to 640 so that spans as wide as the 640x480 mode are drawn.
+
+### A05. vm_vec_scale2 with divisor 0 returns to a garbage address
+
+`vecmat/vecmat.asm` vm_vec_scale2, line 393 · source: D1X bugfix
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A05 (vecmat/vecmat.asm:382) is the same bug as MAP.md B24 "Scaling a vector by a fraction with a zero divisor returns to a garbage address" (original vecmat/vecmat.asm:385, D1X maths/vecmata.asm:543, confidence medium, checked); BUGS.md: "B24 is A05". MAP.md B24: vm_vec_scale2 has a guard against a zero divisor, but the guard jumps past the two register pops, so the return address is wrong and the game crashes. The only in-game callers are object bumping (needs two objects of zero mass) and the wall hit test, so a player is unlikely to see it. D1X's assembly jumps to the right place. The Mac C version has no guard at all and divides by zero. The fix moves the label vmvs_out in front of the pops.
+
+### A08. vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000
+
+`vecmat/vecmat.asm` check_vec, line 814
+
+Fixed by the commit "Fix bugs of the PC assembly".
+
+BUGS.md A08 (vecmat/vecmat.asm, vm_vec_perp): vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000. The scaling loop in check_vec shifted the value with sar, which never clears the sign bit; the fix uses shr.
 
 ## Also found in the other ports
 

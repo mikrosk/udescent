@@ -469,6 +469,7 @@ op_rodbm:	lea	esi,20[ebp]	;bot point
 	mov	bx,2[ebp]	;get bitmap number
 	mov	ecx,bitmap_ptr
 	mov	ebx,[ecx+ebx*4]
+	mov	ecx,f1_0	;light value
 
 	call	g3_draw_rod_tmap
 
@@ -865,7 +866,6 @@ not_zero:
 
 	cmp	ecx,3	;3 points is good!
 	jl	tmap_done_draw	;something is bad, abort
-	je	tmap_got3
 	sub	ecx,2	;tri count
 
 	push	edx
@@ -921,21 +921,6 @@ tmap_tri_loop:	xor	edi,edi	;no normal, must compute
 
 	dec	ecx
 	jnz	tmap_tri_loop
-	jmp	tmap_done_draw
-	
-tmap_got3:
-;poke in light values
-	pusha
-tmap_l_loop:	mov	8[ebx],eax
-	add	ebx,12
-	dec	ecx
-	jnz	tmap_l_loop
-	popa
-
-	lea	esi,morph_pointlist
-
-	xor	edi,edi	;no normal
-	call	g3_check_and_draw_tmap
 
 tmap_done_draw:	xor	ecx,ecx
 	mov	cx,2[ebp]	;restore count

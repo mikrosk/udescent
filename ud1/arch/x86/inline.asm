@@ -39,6 +39,8 @@ inlret	macro	value
 	inl	gr_linear_movsd, esi, edi, ecx
 	cld
 	mov	ebx, ecx
+	cmp	ecx, 4
+	jb	@gr_linear_movsd_rest	; too short to align
 	mov	eax, edi
 	and	eax, 011b
 	jz	@gr_linear_movsd_d_aligned
@@ -50,6 +52,7 @@ inlret	macro	value
 	mov	ecx, ebx
 	shr	ecx, 2
 	rep	movsd
+@gr_linear_movsd_rest:
 	mov	ecx, ebx
 	and	ecx, 11b
 	rep	movsb

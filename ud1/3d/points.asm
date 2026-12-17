@@ -182,7 +182,7 @@ no_project:	ret
 
 div_overflow_handler:
 	;int	3
-	mov	[esi].p3_flags,PF_OVERFLOW
+	or	[esi].p3_flags,PF_OVERFLOW
 	popm	eax,edx
 	ret
 
