@@ -70,22 +70,9 @@ static char rcsid[] = "$Id: multi.c 2.10 1995/05/29 16:18:26 john Exp $";
 #include "physics.h"
 #include "config.h"
 #include "state.h"
+#include "nocomlib.h"
 
 //*******************************************
-typedef struct  {
-	char buffer[256];
-	unsigned char write_index;
-	unsigned char read_index;
-} BUFFER;
-
-typedef struct  {
-	void (interrupt far * old_vector)();
-	int uart_base;
-	int irq_mask;
-	int interrupt_number;
-	BUFFER in;
-	BUFFER out;
-} PORT; //I added this from serial.c, it will compile, but I doubt it works. -KRB
 //*******************************************
 //
 // Local macros and prototypes
@@ -97,7 +84,6 @@ typedef struct  {
 
 void reset_player_object(void); // In object.c but not in object.h
 void drop_player_eggs(object *player); // from collide.c
-void StartLevel(void); // From gameseq.c
 void GameLoop(int, int); // From game.c
 
 //
@@ -172,6 +158,7 @@ typedef struct netplayer_stats {
 	ubyte		hostages_on_board;			//	Number of hostages on ship.
 	ubyte		unused[16];
 } netplayer_stats;						  	
+void extract_netplayer_stats( netplayer_stats *ps, player * pd );
 
 int message_length[MULTI_MAX_TYPE+1] = {
 	24, // POSITION
@@ -366,7 +353,7 @@ map_objnum_local_to_local(int local_objnum)
 void
 multi_endlevel_score(void)
 {
-	int old_connect;
+	int old_connect = 0;
 	int i;
 #ifdef SHAREWARE
 	return; // DEBUG
@@ -795,7 +782,7 @@ multi_do_frame(void)
 void
 multi_send_data(char *buf, int len, int repeat)
 {
-	Assert(len == message_length[buf[0]]);
+	Assert(len == message_length[(ubyte)buf[0]]);
 	Assert(buf[0] <= MULTI_MAX_TYPE);
 //	Assert(buf[0] >= 0);
 
@@ -805,7 +792,7 @@ multi_send_data(char *buf, int len, int repeat)
 	if ((Game_mode & GM_SERIAL) || (Game_mode & GM_MODEM))
 		com_send_data(buf, len, repeat);
 	else if (Game_mode & GM_NETWORK)
-		network_send_data(buf, len, repeat);
+		network_send_data((ubyte *)buf, len, repeat);
 }
 
 void
@@ -1195,7 +1182,7 @@ multi_do_fire(char *buf)
 	
 	Assert (pnum < N_players);
 
-	if (Objects[Players[pnum].objnum].type == OBJ_GHOST)
+	if (Objects[Players[(ubyte)pnum].objnum].type == OBJ_GHOST)
 		multi_make_ghost_player(pnum);
 		
 	if (weapon >= MISSILE_ADJUST) 
@@ -1207,12 +1194,12 @@ multi_do_fire(char *buf)
 		}
 		if (weapon == LASER_INDEX) {
 			if (flags & LASER_QUAD)
-				Players[pnum].flags |= PLAYER_FLAGS_QUAD_LASERS;
+				Players[(ubyte)pnum].flags |= PLAYER_FLAGS_QUAD_LASERS;
 			else
-				Players[pnum].flags &= ~PLAYER_FLAGS_QUAD_LASERS;
+				Players[(ubyte)pnum].flags &= ~PLAYER_FLAGS_QUAD_LASERS;
 		}
 
-		do_laser_firing(Players[pnum].objnum, weapon, (int)buf[3], flags, (int)buf[5]);
+		do_laser_firing(Players[(ubyte)pnum].objnum, weapon, (int)buf[3], flags, (int)buf[5]);
 
 		if (weapon == FUSION_INDEX)
 			Fusion_charge = save_charge;
@@ -1233,7 +1220,7 @@ multi_do_message(char *buf)
 	if (((colon = strrchr(buf+loc, ':')) == NULL) || (colon-(buf+loc) < 1) || (colon-(buf+loc) > CALLSIGN_LEN))
 	{
 		digi_play_sample(SOUND_HUD_MESSAGE, F1_0);
-		HUD_init_message("%s %s '%s'", Players[buf[1]].callsign, TXT_SAYS, buf+loc);
+		HUD_init_message("%s %s '%s'", Players[(ubyte)buf[1]].callsign, TXT_SAYS, buf+loc);
 	}
 	else
 	{
@@ -1241,7 +1228,7 @@ multi_do_message(char *buf)
 			  ((Game_mode & GM_TEAM) && ( (get_team(Player_num) == atoi(buf+loc)-1) || !strnicmp(Netgame.team_name[get_team(Player_num)], buf+loc, colon-(buf+loc)))) )
 		{
 			digi_play_sample(SOUND_HUD_MESSAGE, F1_0);	
-			HUD_init_message("%s %s '%s'", Players[buf[1]].callsign, TXT_TELLS_YOU, (colon+1));
+			HUD_init_message("%s %s '%s'", Players[(ubyte)buf[1]].callsign, TXT_TELLS_YOU, (colon+1));
 		}
 	}
 }
@@ -1451,26 +1438,26 @@ multi_do_escape(char *buf)
 {
 	int objnum;
 
-	objnum = Players[buf[1]].objnum;
+	objnum = Players[(ubyte)buf[1]].objnum;
 
 	digi_play_sample(SOUND_HUD_MESSAGE, F1_0);
 
 	if (buf[2] == 0)
 	{
-		HUD_init_message("%s %s", Players[buf[1]].callsign, TXT_HAS_ESCAPED);
+		HUD_init_message("%s %s", Players[(ubyte)buf[1]].callsign, TXT_HAS_ESCAPED);
 #ifndef SHAREWARE
 		if (Game_mode & GM_NETWORK)
-			Players[buf[1]].connected = CONNECT_ESCAPE_TUNNEL;
+			Players[(ubyte)buf[1]].connected = CONNECT_ESCAPE_TUNNEL;
 #endif
 		if (!multi_goto_secret)
 			multi_goto_secret = 2;
 	}
 	else if (buf[2] == 1) 
 	{
-		HUD_init_message("%s %s", Players[buf[1]].callsign, TXT_HAS_FOUND_SECRET);
+		HUD_init_message("%s %s", Players[(ubyte)buf[1]].callsign, TXT_HAS_FOUND_SECRET);
 #ifndef SHAREWARE
 		if (Game_mode & GM_NETWORK)
-			Players[buf[1]].connected = CONNECT_FOUND_SECRET;
+			Players[(ubyte)buf[1]].connected = CONNECT_FOUND_SECRET;
 #endif
 		if (!multi_goto_secret)
 			multi_goto_secret = 1;
@@ -1531,7 +1518,7 @@ multi_do_quit(char *buf)
 
 		digi_play_sample( SOUND_HUD_MESSAGE, F1_0 );
 
-		HUD_init_message( "%s %s", Players[buf[1]].callsign, TXT_HAS_LEFT_THE_GAME);
+		HUD_init_message( "%s %s", Players[(ubyte)buf[1]].callsign, TXT_HAS_LEFT_THE_GAME);
 		
 		network_disconnect_player(buf[1]);
 
@@ -1669,7 +1656,7 @@ multi_do_controlcen_fire(char *buf)
 	gun_num = buf[count];					count += 1;
 	objnum = *(short *)(buf+count);		count += 2;
 
- 	Laser_create_new_easy(&to_target, &Gun_pos[gun_num], objnum, CONTROLCEN_WEAPON_NUM, 1);
+ 	Laser_create_new_easy(&to_target, &Gun_pos[(ubyte)gun_num], objnum, CONTROLCEN_WEAPON_NUM, 1);
 }
 
 void
@@ -1703,7 +1690,7 @@ multi_do_create_powerup(char *buf)
 #endif
 
 	Net_create_loc = 0;
-	my_objnum = call_object_create_egg(&Objects[Players[pnum].objnum], 1, OBJ_POWERUP, powerup_type);
+	my_objnum = call_object_create_egg(&Objects[Players[(ubyte)pnum].objnum], 1, OBJ_POWERUP, powerup_type);
 
 	if (my_objnum < 0) {
 		mprintf((0, "Could not create new powerup!\n"));
@@ -1849,7 +1836,7 @@ void multi_do_req_player(char *buf)
 		extract_netplayer_stats( &ps, &Players[Player_num] );
 		ps.Player_num = Player_num;
 		ps.message_type = MULTI_SEND_PLAYER;		// SET
-		multi_send_data((ubyte*)&ps, sizeof(netplayer_stats), 1);
+		multi_send_data((char *)&ps, sizeof(netplayer_stats), 1);
 	}
 }
 
@@ -1965,76 +1952,76 @@ multi_process_data(char *buf, int len)
 	switch(type) 
 	{
 		case MULTI_POSITION:
-			if (!Endlevel_sequence) multi_do_position(buf); break;
+			if (!Endlevel_sequence) { multi_do_position(buf); } break;
 		case MULTI_REAPPEAR:
-			if (!Endlevel_sequence) multi_do_reappear(buf); break;
+			if (!Endlevel_sequence) { multi_do_reappear(buf); } break;
 		case MULTI_FIRE:
-			if (!Endlevel_sequence) multi_do_fire(buf); break;
+			if (!Endlevel_sequence) { multi_do_fire(buf); } break;
 		case MULTI_KILL:
 			multi_do_kill(buf); break;
 		case MULTI_REMOVE_OBJECT:
-			if (!Endlevel_sequence) multi_do_remobj(buf); break;
+			if (!Endlevel_sequence) { multi_do_remobj(buf); } break;
 		case MULTI_PLAYER_DROP:
 		case MULTI_PLAYER_EXPLODE:
-			if (!Endlevel_sequence) multi_do_player_explode(buf); break;
+			if (!Endlevel_sequence) { multi_do_player_explode(buf); } break;
 		case MULTI_MESSAGE:
-			if (!Endlevel_sequence) multi_do_message(buf); break;
+			if (!Endlevel_sequence) { multi_do_message(buf); } break;
 		case MULTI_QUIT:
-			if (!Endlevel_sequence) multi_do_quit(buf); break;
+			if (!Endlevel_sequence) { multi_do_quit(buf); } break;
 		case MULTI_BEGIN_SYNC:
 		   break;
 		case MULTI_CONTROLCEN:
-			if (!Endlevel_sequence) multi_do_controlcen_destroy(buf); break;
+			if (!Endlevel_sequence) { multi_do_controlcen_destroy(buf); } break;
 		case MULTI_ENDLEVEL_START:
-			if (!Endlevel_sequence) multi_do_escape(buf); break;
+			if (!Endlevel_sequence) { multi_do_escape(buf); } break;
 		case MULTI_END_SYNC:
 			break;
 		case MULTI_CLOAK:
-			if (!Endlevel_sequence) multi_do_cloak(buf); break;
+			if (!Endlevel_sequence) { multi_do_cloak(buf); } break;
 		case MULTI_DECLOAK:
-			if (!Endlevel_sequence) multi_do_decloak(buf); break;
+			if (!Endlevel_sequence) { multi_do_decloak(buf); } break;
 		case MULTI_DOOR_OPEN:
-			if (!Endlevel_sequence) multi_do_door_open(buf); break;
+			if (!Endlevel_sequence) { multi_do_door_open(buf); } break;
 		case MULTI_CREATE_EXPLOSION:
-			if (!Endlevel_sequence) multi_do_create_explosion(buf); break;
+			if (!Endlevel_sequence) { multi_do_create_explosion(buf); } break;
 		case MULTI_CONTROLCEN_FIRE:
-			if (!Endlevel_sequence) multi_do_controlcen_fire(buf); break;
+			if (!Endlevel_sequence) { multi_do_controlcen_fire(buf); } break;
 		case MULTI_CREATE_POWERUP:
-			if (!Endlevel_sequence) multi_do_create_powerup(buf); break;
+			if (!Endlevel_sequence) { multi_do_create_powerup(buf); } break;
 		case MULTI_PLAY_SOUND:
-			if (!Endlevel_sequence) multi_do_play_sound(buf); break;
+			if (!Endlevel_sequence) { multi_do_play_sound(buf); } break;
 
 #ifndef SHAREWARE
 		case MULTI_ROBOT_CLAIM:
-			if (!Endlevel_sequence) multi_do_claim_robot(buf); break;
+			if (!Endlevel_sequence) { multi_do_claim_robot(buf); } break;
 		case MULTI_ROBOT_POSITION:
-			if (!Endlevel_sequence) multi_do_robot_position(buf); break;
+			if (!Endlevel_sequence) { multi_do_robot_position(buf); } break;
 		case MULTI_ROBOT_EXPLODE:
-			if (!Endlevel_sequence) multi_do_robot_explode(buf); break;
+			if (!Endlevel_sequence) { multi_do_robot_explode(buf); } break;
 		case MULTI_ROBOT_RELEASE:
-			if (!Endlevel_sequence) multi_do_release_robot(buf); break;
+			if (!Endlevel_sequence) { multi_do_release_robot(buf); } break;
 		case MULTI_ROBOT_FIRE:
-			if (!Endlevel_sequence) multi_do_robot_fire(buf); break;
+			if (!Endlevel_sequence) { multi_do_robot_fire(buf); } break;
 		case MULTI_SCORE:
-			if (!Endlevel_sequence) multi_do_score(buf); break;
+			if (!Endlevel_sequence) { multi_do_score(buf); } break;
 		case MULTI_CREATE_ROBOT:
-			if (!Endlevel_sequence) multi_do_create_robot(buf); break;
+			if (!Endlevel_sequence) { multi_do_create_robot(buf); } break;
 		case MULTI_TRIGGER:
-			if (!Endlevel_sequence) multi_do_trigger(buf); break;
+			if (!Endlevel_sequence) { multi_do_trigger(buf); } break;
 		case MULTI_BOSS_ACTIONS:
-			if (!Endlevel_sequence) multi_do_boss_actions(buf); break;
+			if (!Endlevel_sequence) { multi_do_boss_actions(buf); } break;
 		case MULTI_CREATE_ROBOT_POWERUPS:
-			if (!Endlevel_sequence) multi_do_create_robot_powerups(buf); break;
+			if (!Endlevel_sequence) { multi_do_create_robot_powerups(buf); } break;
 		case MULTI_HOSTAGE_DOOR:
-			if (!Endlevel_sequence) multi_do_hostage_door_status(buf); break;
+			if (!Endlevel_sequence) { multi_do_hostage_door_status(buf); } break;
 		case MULTI_SAVE_GAME:
-			if (!Endlevel_sequence) multi_do_save_game(buf); break;
+			if (!Endlevel_sequence) { multi_do_save_game(buf); } break;
 		case MULTI_RESTORE_GAME:
-			if (!Endlevel_sequence) multi_do_restore_game(buf); break;
+			if (!Endlevel_sequence) { multi_do_restore_game(buf); } break;
 		case MULTI_REQ_PLAYER:
-			if (!Endlevel_sequence) multi_do_req_player(buf); break;
+			if (!Endlevel_sequence) { multi_do_req_player(buf); } break;
 		case MULTI_SEND_PLAYER:
-			if (!Endlevel_sequence) multi_do_send_player(buf); break;
+			if (!Endlevel_sequence) { multi_do_send_player(buf); } break;
 #endif
 		default:
 			mprintf((1, "Invalid type in multi_process_input().\n"));

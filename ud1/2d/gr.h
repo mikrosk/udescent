@@ -282,6 +282,7 @@ int gr_init(int mode);
 int gr_set_mode(int mode);
 void gr_enable_default_palette_loading();
 void gr_disable_default_palette_loading();
+void gr_sync_display(void);
 
 // These 4 functions actuall change screen colors.
 extern void gr_pal_fade_out(unsigned char * pal);
@@ -363,10 +364,10 @@ grs_bitmap *gr_create_bitmap_raw(int w, int h, unsigned char * raw_data );
 grs_bitmap *gr_create_sub_bitmap(grs_bitmap *bm,int x,int y,int w, int h);
 
 // Free the bitmap and its pixel data
-gr_free_bitmap(grs_bitmap *bm);
+void gr_free_bitmap(grs_bitmap *bm);
 
 // Free the bitmap, but not the pixel data buffer
-gr_free_sub_bitmap(grs_bitmap *bm);
+void gr_free_sub_bitmap(grs_bitmap *bm);
 
 void gr_bm_pixel( grs_bitmap * bm, int x, int y, unsigned char color );
 void gr_bm_upixel( grs_bitmap * bm, int x, int y, unsigned char color );
@@ -387,7 +388,7 @@ void gr_use_palette_table(char * filename );
 // Drawing functions:
 
 // For solid, XOR, or other fill modes.
-gr_set_drawmode(int mode);
+int gr_set_drawmode(int mode);
 
 // Sets the color in the current canvas.  should be a macro
 // Use: gr_setcolor(int color);
@@ -399,8 +400,8 @@ void gr_setcolor(int color);
 // but not necessarily shaded as a concave polygon. It shouldn't hang.
 // probably good solution is to shade from minx to maxx on each scan line.
 // int should really be fix
-gr_poly(int nverts,int *verts);
-gr_upoly(int nverts,int *verts);
+void gr_poly(int nverts,int *verts);
+void gr_upoly(int nverts,int *verts);
 
 
 // Draws a point into the current canvas in the current color and drawmode.
@@ -435,8 +436,8 @@ int gr_disk(fix x,fix y,fix r);
 int gr_udisk(fix x,fix y,fix r);
 
 // Draw an outline circle
-gr_circle(fix x,fix y,fix r);
-gr_ucircle(fix x,fix y,fix r);
+int gr_circle(fix x,fix y,fix r);
+int gr_ucircle(fix x,fix y,fix r);
 
 // Draw an unfilled rectangle into the current canvas
 void gr_box(int left,int top,int right,int bot);
@@ -465,6 +466,12 @@ void rotate_bitmap(grs_bitmap *bp, grs_point *vertbuf, int light_value);
 
 // From scale.c
 void scale_bitmap(grs_bitmap *bp, grs_point *vertbuf );
+void scale_bitmap_asm(grs_bitmap *source_bmp, grs_bitmap *dest_bmp, int x0, int y0, int x1, int y1, fix u0, fix v0,  fix u1, fix v1  );
+void scale_bitmap_asm_rle(grs_bitmap *source_bmp, grs_bitmap *dest_bmp, int x0, int y0, int x1, int y1, fix u0, fix v0,  fix u1, fix v1  );
+void scale_bitmap_cc_asm(grs_bitmap *source_bmp, grs_bitmap *dest_bmp, int x0, int y0, int x1, int y1, fix u0, fix v0,  fix u1, fix v1  );
+void scale_bitmap_cc_asm_rle(grs_bitmap *source_bmp, grs_bitmap *dest_bmp, int x0, int y0, int x1, int y1, fix u0, fix v0,  fix u1, fix v1  );
+
+void build_colormap_good( ubyte * palette, ubyte * colormap, int * freq );
 
 //===========================================================================
 // Global variables

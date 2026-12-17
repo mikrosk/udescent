@@ -597,7 +597,7 @@ void reset_palette_add()
 }
 
 
-game_show_warning(char *s)
+void game_show_warning(char *s)
 {
 
 	if (!((Game_mode & GM_MULTI) && (Function_mode == FMODE_GAME)))
@@ -769,7 +769,7 @@ void reset_cockpit()
 
 void HUD_clear_messages();
 
-toggle_cockpit()
+void toggle_cockpit()
 {
 	int new_mode;
 
@@ -805,7 +805,7 @@ toggle_cockpit()
 
 #define WINDOW_MIN_W		160
 
-grow_window()
+void grow_window()
 {
 	if (Cockpit_mode == CM_FULL_COCKPIT) {
 		Game_window_h = max_window_h;
@@ -849,7 +849,7 @@ grow_window()
 
 grs_bitmap background_bitmap;
 
-copy_background_rect(int left,int top,int right,int bot)
+void copy_background_rect(int left,int top,int right,int bot)
 {
 	grs_bitmap *bm = &background_bitmap;
 	int x,y;
@@ -893,7 +893,7 @@ copy_background_rect(int left,int top,int right,int bot)
 
 }
 
-fill_background(int x,int y,int w,int h,int dx,int dy)
+void fill_background(int x,int y,int w,int h,int dx,int dy)
 {
 	gr_set_current_canvas(&VR_screen_pages[VR_current_page]);
 	copy_background_rect(x-dx,y-dy,x-1,y+h+dy-1);
@@ -902,7 +902,7 @@ fill_background(int x,int y,int w,int h,int dx,int dy)
 	copy_background_rect(x,y+h,x+w-1,y+h+dy-1);
 }
 
-shrink_window()
+void shrink_window()
 {
 	if (Cockpit_mode == CM_FULL_COCKPIT) {
 		Game_window_h = max_window_h;
@@ -1187,7 +1187,7 @@ show_framerate()
 }
 #endif
 
-static timer_paused=0;		
+static int timer_paused=0;		
 
 void stop_time()
 {
@@ -1501,10 +1501,10 @@ void game_draw_hud_stuff()
 			if (Newdemo_vcr_state != ND_STATE_PRINTSCREEN) {
 			  	sprintf(message, "%s (%d%%%% %s)", TXT_DEMO_PLAYBACK, newdemo_get_percent_done(), TXT_DONE);
 			} else {
-				sprintf (message, "");
+				strcpy (message, "");
 			}
 		} else 
-			sprintf (message, TXT_DEMO_RECORDING);
+			sprintf (message, "%s", TXT_DEMO_RECORDING);
 
 		gr_set_curfont( GAME_FONT );    //GAME_FONT );
 		gr_set_fontcolor(gr_getcolor(27,0,0), -1 );
@@ -1577,7 +1577,7 @@ extern int gr_wait_for_retrace;
 extern int gr_bitblt_double;
 
 //render a frame for the game in stereo
-game_render_frame_stereo_vfx()
+void game_render_frame_stereo_vfx()
 {
 	int dw,dh,sw,sh;
 	fix save_aspect;
@@ -1646,7 +1646,7 @@ game_render_frame_stereo_vfx()
 
 
 //render a frame for the game in stereo
-game_render_frame_stereo_interlaced()
+void game_render_frame_stereo_interlaced()
 {
 	int dw,dh,sw,sh;
 	fix save_aspect;
@@ -1941,9 +1941,9 @@ void save_screen_shot(int automap_flag)
 	char message[100];
 	grs_canvas *screen_canv=&grd_curscreen->sc_canvas;
 	grs_font *save_font;
-	static savenum=0;
+	static int savenum=0;
 	grs_canvas *temp_canv,*save_canv;
-	char savename[13];
+	char savename[22];
 	ubyte pal[768];
 	int w,h,aw,x,y;
 
@@ -1998,7 +1998,7 @@ void save_screen_shot(int automap_flag)
 }
 
 //initialize flying
-fly_init(object *obj)
+void fly_init(object *obj)
 {
 	obj->control_type = CT_FLYING;
 	obj->movement_type = MT_PHYSICS;
@@ -2017,21 +2017,21 @@ int sound_nums[] = {10,11,20,21,30,31,32,33,40,41,50,51,60,61,62,70,80,81,82,83,
 
 int test_sound_num=0;
 
-play_test_sound()
+void play_test_sound()
 {
 
 	digi_play_sample(sound_nums[test_sound_num], F1_0);
 }
 
 //	------------------------------------------------------------------------------------
-advance_sound()
+void advance_sound()
 {
 	if (++test_sound_num == N_TEST_SOUNDS)
 		test_sound_num=0;
 
 }
 
-test_anim_states();
+void test_anim_states(void);
 
 #include "fvi.h"
 
@@ -2315,7 +2315,7 @@ typedef struct bkg {
 bkg bg = {0,0,0,0,NULL};
 
 //show a message in a nice little box
-show_boxed_message(char *msg)
+void show_boxed_message(char *msg)
 {	
 	int w,h,aw;
 	int x,y;
@@ -2346,7 +2346,7 @@ show_boxed_message(char *msg)
 
 }
 
-clear_boxed_message()
+void clear_boxed_message()
 {
 
 	if (bg.bmp) {
@@ -2506,7 +2506,7 @@ void arcade_frame_info()
 extern void temp_reset_stuff_on_level();
 
 //deal with rear view - switch it on, or off, or whatever
-check_rear_view()
+void check_rear_view()
 {
 
 	#define LEAVE_TIME 0x4000		//how long until we decide key is down	(Used to be 0x4000)
@@ -2863,8 +2863,8 @@ grs_canvas * get_current_game_screen()
 
 ubyte exploding_flag = 0;
 
-extern dump_used_textures_all();
-extern kconfig_center_headset();
+extern void dump_used_textures_all(void);
+extern void kconfig_center_headset(void);
 
 void ReadControls()
 {

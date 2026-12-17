@@ -170,6 +170,10 @@ static char rcsid[] = "$Id: gamemine.c 2.2 1995/03/06 15:23:14 john Exp $";
 
 #define REMOVE_EXT(s)  (*(strchr( (s), '.' ))='\0')
 
+#ifndef SHAREWARE
+int load_mine_data_compiled_new(CFILE *LoadFile);
+#endif
+
 struct mtfi mine_top_fileinfo;    // Should be same as first two fields below...
 struct mfi mine_fileinfo;
 struct mh mine_header;

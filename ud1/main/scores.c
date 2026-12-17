@@ -264,6 +264,7 @@ static char rcsid[] = "$Id: scores.c 2.2 1995/06/15 12:13:54 john Exp $";
 #include "timer.h"
 #include "text.h"
 #include "vfx.h"
+#include "scores.h"
 
 #define VERSION_NUMBER 		1
 #define SCORES_FILENAME 	"DESCENT.HI"
@@ -327,7 +328,7 @@ void scores_read()
 		int i;
 
 	 	// No error message needed, code will work without a scores file
-		sprintf( Scores.cool_saying, TXT_REGISTER_DESCENT );
+		sprintf( Scores.cool_saying, "%s", TXT_REGISTER_DESCENT );
 		sprintf( Scores.stats[0].name, "Parallax" );
 		sprintf( Scores.stats[1].name, "Mike" );
 		sprintf( Scores.stats[2].name, "Matt" );

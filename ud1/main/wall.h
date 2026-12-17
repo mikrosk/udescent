@@ -273,6 +273,7 @@ extern stuckobj	Stuck_objects[MAX_STUCK_OBJECTS];
 //	An object got stuck in a door (like a flare).
 //	Add global entry.
 extern void add_stuck_object(object *objp, int segnum, int sidenum);
+extern void kill_stuck_objects(int wallnum);
 extern void remove_obsolete_stuck_objects(void);
 
 //set the tmap_num or tmap_num2 field for a wall/door

@@ -485,7 +485,7 @@ void mem_free( void * buffer )
 
 	if (ErrorCount)	{
 		fprintf( stderr, "\nMEM_OVERWRITE: Memory after the end of allocated block overwritten.\n" );
-		fprintf( stderr, "\tBlock at 0x%x, size %d\n", buffer, *psize );
+		fprintf( stderr, "\tBlock at 0x%x, size %d\n", (unsigned int)buffer, *psize );
 		fprintf( stderr, "\t%d/%d check bytes were overwritten.\n", ErrorCount, CHECKSIZE );
 	}
 

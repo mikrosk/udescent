@@ -248,7 +248,7 @@ network_endlevel_poll( int nitems, newmenu_item * menus, int * key, int citem )
 	{
 		if (Fuelcen_seconds_left < 0)
 		{
-			sprintf(menus[N_players].text, TXT_REACTOR_EXPLODED);
+			sprintf(menus[N_players].text, "%s", TXT_REACTOR_EXPLODED);
 			menus[N_players].redraw = 1;
 		}
 		else
@@ -343,7 +343,7 @@ newmenu:
 	m[N_players].text = menu_text[N_players];
 
 	if (Fuelcen_seconds_left < 0)
-		sprintf(m[N_players].text, TXT_REACTOR_EXPLODED);
+		sprintf(m[N_players].text, "%s", TXT_REACTOR_EXPLODED);
 	else
 		sprintf(m[N_players].text, "%s: %d %s  ", TXT_TIME_REMAINING, Fuelcen_seconds_left, TXT_SECONDS);
 
@@ -458,7 +458,6 @@ network_disconnect_player(int playernum)
 void
 network_new_player(sequence_packet *their)
 {
-	int objnum;
 	int pnum;
 
 	pnum = their->player.connected;
@@ -466,7 +465,6 @@ network_new_player(sequence_packet *their)
 	Assert(pnum >= 0);
 	Assert(pnum < MaxNumNetPlayers);	
 	
-	objnum = Players[pnum].objnum;
 
 #ifndef SHAREWARE
 	if (Newdemo_state == ND_STATE_RECORDING) {
@@ -892,7 +890,7 @@ void network_send_objects(void)
 
 			Assert(loc <= IPX_MAX_DATA_SIZE);
 
-			ipx_send_internetwork_packet_data( object_buffer, loc, Network_player_rejoining.player.server, Network_player_rejoining.player.node );
+			ipx_send_internetwork_packet_data( (ubyte *)object_buffer, loc, Network_player_rejoining.player.server, Network_player_rejoining.player.node );
 			// OLD ipx_send_packet_data(object_buffer, loc, &Network_player_rejoining.player.node);
 		}
 
@@ -917,7 +915,7 @@ void network_send_objects(void)
 				*(short *)(object_buffer+3) = -2;	
 				*(short *)(object_buffer+6) = obj_count;
 				//OLD ipx_send_packet_data(object_buffer, 8, &Network_player_rejoining.player.node);
-				ipx_send_internetwork_packet_data(object_buffer, 8, Network_player_rejoining.player.server, Network_player_rejoining.player.node);
+				ipx_send_internetwork_packet_data((ubyte *)object_buffer, 8, Network_player_rejoining.player.server, Network_player_rejoining.player.node);
 			
 				// Send sync packet which tells the player who he is and to start!
 				network_send_rejoin_sync(player_num);
@@ -1692,7 +1690,7 @@ void network_game_param_poll( int nitems, newmenu_item * menus, int * key, int c
 int network_get_game_params( char * game_name, int *mode, int *game_flags, int *level )
 {
 	int i;
-	int opt, opt_name, opt_level, opt_closed, opt_difficulty;
+	int opt, opt_closed, opt_difficulty;
 	newmenu_item m[16];
 	char name[NETGAME_NAME_LEN+1];
 	char slevel[5];
@@ -1719,7 +1717,6 @@ int network_get_game_params( char * game_name, int *mode, int *game_flags, int *
 	opt = 0;
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = TXT_DESCRIPTION; opt++;
 
-	opt_name = opt;
 	m[opt].type = NM_TYPE_INPUT; m[opt].text = name; m[opt].text_len = NETGAME_NAME_LEN; opt++;
 
 	sprintf(level_text, "%s (1-%d)", TXT_LEVEL_, Last_level);
@@ -1732,7 +1729,6 @@ int network_get_game_params( char * game_name, int *mode, int *game_flags, int *
 
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = level_text; opt++;
 
-	opt_level = opt;
 	m[opt].type = NM_TYPE_INPUT; m[opt].text = slevel; m[opt].text_len=4; opt++;
 
 #ifdef ROCKWELL_CODE	
@@ -2360,7 +2356,7 @@ void network_join_poll( int nitems, newmenu_item * menus, int * key, int citem )
 	{
 		int game_status = Active_games[i].game_status;
 		int j, nplayers = 0;
-		char levelname[4];
+		char levelname[12];
 
 		for (j = 0; j < Active_games[i].numplayers; j++)
 			if (Active_games[i].players[j].connected)
@@ -2603,7 +2599,7 @@ void network_join_game()
 	if (Network_allow_socket_changes)
 		sprintf( m[0].text, "Current IPX Socket is default%+d", Network_socket );
 	else
-		sprintf( m[0].text, "" );
+		strcpy( m[0].text, "" );
 
 	for (i = 0; i < MAX_ACTIVE_NETGAMES; i++) {
 		m[2*i+1].text = menu_text[2*i+1];
@@ -2698,7 +2694,7 @@ void network_leave_game()
 	network_flush();
 }
 
-void network_flush()
+void network_flush(void)
 {
 	ubyte packet[IPX_MAX_DATA_SIZE];
 
@@ -2709,7 +2705,7 @@ void network_flush()
 		;
 }
 
-void network_listen()
+void network_listen(void)
 {
 	int size;
 	ubyte packet[IPX_MAX_DATA_SIZE];
@@ -2923,7 +2919,7 @@ void network_read_pdata_packet(frame_info *pd )
 		Endlevel_sequence = 1;
 		if ( pd->data_size>0 )	{
 			// pass pd->data to some parser function....
-			multi_process_bigdata( pd->data, pd->data_size );
+			multi_process_bigdata( (char *)pd->data, pd->data_size );
 		}
 		Endlevel_sequence = old_Endlevel_sequence;
 		return;
@@ -2996,7 +2992,7 @@ void network_read_pdata_packet(frame_info *pd )
 
 	if ( pd->data_size>0 )	{
 		// pass pd->data to some parser function....
-		multi_process_bigdata( pd->data, pd->data_size );
+		multi_process_bigdata( (char *)pd->data, pd->data_size );
 	}
 //	mprintf( (0, "Got packet with %d bytes on it!\n", pd->data_size ));
 

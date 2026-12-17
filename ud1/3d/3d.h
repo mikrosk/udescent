@@ -287,7 +287,7 @@ bool g3_draw_tmap(int nv,g3s_point **pointlist,g3s_uvl *uvl_list,grs_bitmap *bm)
 
 //draw a sortof sphere - i.e., the 2d radius is proportional to the 3d
 //radius, but not to the distance from the eye
-g3_draw_sphere(g3s_point *pnt,fix rad);
+int g3_draw_sphere(g3s_point *pnt,fix rad);
 
 //@@//return ligting value for a point
 //@@fix g3_compute_lighting_value(g3s_point *rotated_point,fix normval);
@@ -306,17 +306,17 @@ bool g3_check_and_draw_tmap(int nv,g3s_point **pointlist,g3s_uvl *uvl_list,grs_b
 bool g3_draw_line(g3s_point *p0,g3s_point *p1);
 
 //draw a polygon that is always facing you
-g3_draw_rod_flat(g3s_point *bot_point,fix bot_width,g3s_point *top_point,fix top_width);
+int g3_draw_rod_flat(g3s_point *bot_point,fix bot_width,g3s_point *top_point,fix top_width);
 
 //draw a bitmap object that is always facing you
-g3_draw_rod_tmap(grs_bitmap *bitmap,g3s_point *bot_point,fix bot_width,g3s_point *top_point,fix top_width,fix light);
+int g3_draw_rod_tmap(grs_bitmap *bitmap,g3s_point *bot_point,fix bot_width,g3s_point *top_point,fix top_width,fix light);
 
 //draws a bitmap with the specified 3d width & height 
-g3_draw_bitmap(vms_vector *pos,fix width,fix height,grs_bitmap *bm);
+int g3_draw_bitmap(vms_vector *pos,fix width,fix height,grs_bitmap *bm);
 
 //specifies 2d drawing routines to use instead of defaults.  Passing
 //NULL for either or both restores defaults
-g3_set_special_render(void *tmap_drawer(),void *flat_drawer(),void *line_drawer());
+void g3_set_special_render(void tmap_drawer(),void flat_drawer(),void line_drawer());
 
 //Object functions:
 

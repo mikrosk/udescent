@@ -95,10 +95,11 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 extern int	Clear_window;			//	1 = Clear whole background window, 2 = clear view portals into rest of world, 0 = no clear
 
+extern void render_mine(int start_seg_num,fix eye_offset);
 void render_frame(fix eye_offset);		//draws the world into the current canvas
 
 //cycle the flashing light for when mine destroyed
-flash_frame();
+extern void flash_frame(void);
 
 int find_seg_side_face(short x,short y,int *seg,int *side,int *face,int *poly);
 

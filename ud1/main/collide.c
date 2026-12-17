@@ -514,7 +514,7 @@ int apply_damage_to_clutter(object *clutter, fix damage)
 
 
 //given the specified force, apply damage from that force to an object
-apply_force_damage(object *obj,fix force,object *other_obj)
+void apply_force_damage(object *obj,fix force,object *other_obj)
 {
 	int	result;
 	fix damage;
@@ -579,6 +579,7 @@ void bump_this_object(object *objp, object *other_objp, vms_vector *force, int d
 	fix force_mag;
 
 	if (! (objp->mtype.phys_info.flags & PF_PERSISTENT))
+	{
 		if (objp->type == OBJ_PLAYER) {
 			vms_vector force2;
 			force2.x = force->x/4;
@@ -604,6 +605,7 @@ void bump_this_object(object *objp, object *other_objp, vms_vector *force, int d
 				}
 			}
 		}
+	}
 }
 
 //	-----------------------------------------------------------------------------
@@ -612,7 +614,7 @@ void bump_this_object(object *objp, object *other_objp, vms_vector *force, int d
 //the collision.
 void bump_two_objects(object *obj0,object *obj1,int damage_flag)
 {
-	vms_vector	dv, force;
+	vms_vector	force;
 	object		*t=NULL;
 
 	if (obj0->movement_type != MT_PHYSICS)
@@ -698,7 +700,7 @@ void collide_weapon_and_wall( object * weapon, fix hitspeed, short hitseg, short
 void collide_debris_and_wall( object * debris, fix hitspeed, short hitseg, short hitwall, vms_vector * hitpt);
 
 //this gets called when an object is scraping along the wall
-scrape_object_on_wall(object *obj, short hitseg, short hitside, vms_vector * hitpt )
+void scrape_object_on_wall(object *obj, short hitseg, short hitside, vms_vector * hitpt )
 {
 	switch (obj->type) {
 
@@ -1073,7 +1075,6 @@ void collide_robot_and_player( object * robot, object * player, vms_vector *coll
 void net_destroy_controlcen(object *controlcen)
 {
 	if (Fuelcen_control_center_destroyed != 1) {
-		int i;
 
 		do_controlcen_destroyed_stuff(controlcen);
 
@@ -1122,7 +1123,6 @@ void apply_damage_to_controlcen(object *controlcen, fix damage, short who)
 		controlcen->shields -= damage;
 
 	if ( (controlcen->shields < 0) && !(controlcen->flags&(OF_EXPLODING|OF_DESTROYED)) ) {
-		int i;
 
 		do_controlcen_destroyed_stuff(controlcen);
 
@@ -1602,10 +1602,12 @@ void collide_player_and_weapon( object * player, object * weapon, vms_vector *co
 	damage = fixmul(damage, weapon->ctype.laser_info.multiplier);
 
 	if (weapon->mtype.phys_info.flags & PF_PERSISTENT)
+	{
 		if (weapon->ctype.laser_info.last_hitobj == player-Objects)
 			return;
 		else
 			weapon->ctype.laser_info.last_hitobj = player-Objects;
+	}
 
 	if (player->id == Player_num)
 	{

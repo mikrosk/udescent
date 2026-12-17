@@ -300,7 +300,7 @@ int floor_levelling=0;
 //--unused-- }
 
 //make sure matrix is orthogonal
-check_and_fix_matrix(vms_matrix *m)
+void check_and_fix_matrix(vms_matrix *m)
 {
 	vms_matrix tempm;
 
@@ -373,12 +373,11 @@ void do_physics_align_object( object * obj )
 			#endif
 
 	if (labs(vm_vec_dot(&desired_upvec,&obj->orient.fvec)) < f1_0/2) {
-		fixang save_delta_ang;
 		vms_angvec tangles;
 		
 		vm_vector_2_matrix(&temp_matrix,&obj->orient.fvec,&desired_upvec,NULL);
 
-		save_delta_ang = delta_ang = vm_vec_delta_ang(&obj->orient.uvec,&temp_matrix.uvec,&obj->orient.fvec);
+		delta_ang = vm_vec_delta_ang(&obj->orient.uvec,&temp_matrix.uvec,&obj->orient.fvec);
 
 		delta_ang += obj->mtype.phys_info.turnroll;
 
@@ -401,7 +400,7 @@ void do_physics_align_object( object * obj )
 
 }
 
-set_object_turnroll(object *obj)
+void set_object_turnroll(object *obj)
 {
 	fixang desired_bank;
 
@@ -550,7 +549,7 @@ void do_physics_sim_rot(object *obj)
 
 //	-----------------------------------------------------------------------------------------------------------
 //Simulate a physics object for this frame
-do_physics_sim(object *obj)
+void do_physics_sim(object *obj)
 {
 	int ignore_obj_list[MAX_IGNORE_OBJS],n_ignore_objs;
 	int iseg;
@@ -570,7 +569,6 @@ do_physics_sim(object *obj)
 	vms_vector start_pos;
 	int obj_stopped=0;
 	fix moved_time;			//how long objected moved before hit something
-	vms_vector save_p0,save_p1;
 	physics_info *pi;
 	int orig_segnum = obj->segnum;
 
@@ -742,8 +740,6 @@ if (Dont_move_ai_objects)
 //@@			if (get_seg_masks(&obj->pos,obj->segnum,0).centermask!=0)
 //@@				Int3();
 
-save_p0 = *fq.p0;
-save_p1 = *fq.p1;
 
 
 		fate = find_vector_intersection(&fq,&hit_info);
@@ -1160,7 +1156,7 @@ save_p1 = *fq.p1;
 
 //Applies an instantaneous force on an object, resulting in an instantaneous
 //change in velocity.
-phys_apply_force(object *obj,vms_vector *force_vec)
+void phys_apply_force(object *obj,vms_vector *force_vec)
 {
 
 	if (obj->movement_type != MT_PHYSICS)
@@ -1236,7 +1232,7 @@ void physics_turn_towards_vector(vms_vector *goal_vector, object *obj, fix rate)
 //	-----------------------------------------------------------------------------
 //	Applies an instantaneous whack on an object, resulting in an instantaneous
 //	change in orientation.
-phys_apply_rot(object *obj,vms_vector *force_vec)
+void phys_apply_rot(object *obj,vms_vector *force_vec)
 {
 	fix	rate, vecmag;
 
@@ -1269,7 +1265,7 @@ phys_apply_rot(object *obj,vms_vector *force_vec)
 
 //this routine will set the thrust for an object to a value that will
 //(hopefully) maintain the object's current velocity
-set_thrust_from_velocity(object *obj)
+void set_thrust_from_velocity(object *obj)
 {
 	fix k;
 

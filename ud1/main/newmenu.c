@@ -743,7 +743,7 @@ void nm_rstring( bkg * b,int w1,int x, int y, char * s )
 #include "timer.h"
 
 //for text items, constantly redraw cursor (to achieve flash)
-update_cursor( newmenu_item *item)
+void update_cursor( newmenu_item *item)
 {
 	int w,h,aw;
 	fix time = timer_get_approx_seconds();
@@ -861,7 +861,7 @@ void draw_item( bkg * b, newmenu_item *item, int is_current )
 char *Newmenu_allowed_chars=NULL;
 
 //returns true if char is allowed
-char_allowed(char c)
+int char_allowed(char c)
 {
 	char *p = Newmenu_allowed_chars;
 
@@ -912,7 +912,7 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 {
 	int old_keyd_repeat, done;
 	int  choice,old_choice,i,j,x,y,w,h,aw, tw, th, twidth,fm,right_offset;
-	int k, nmenus, nothers;
+	int k;
 	grs_canvas * save_canvas;
 	grs_font * save_font;
 	int string_width, string_height, average_width;
@@ -963,7 +963,6 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 
 	w = aw = 0;
 	h = th;
-	nmenus = nothers = 0;
 
 	// Find menu height & width (store in w,h)
 	for (i=0; i<nitems; i++ )	{
@@ -976,7 +975,6 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 
 		if ( item[i].type == NM_TYPE_SLIDER )	{
 			int w1,h1,aw1;
-			nothers++;
 			sprintf( item[i].saved_text, "%s", SLIDER_LEFT );
 			for (j=0; j<(item[i].max_value-item[i].min_value+1); j++ )	{
 				sprintf( item[i].saved_text, "%s%s", item[i].saved_text,SLIDER_MIDDLE );
@@ -986,13 +984,8 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 			string_width += w1 + aw;
 		}
 
-		if ( item[i].type == NM_TYPE_MENU )	{
-			nmenus++;
-		}
-
 		if ( item[i].type == NM_TYPE_CHECK )	{
 			int w1,h1,aw1;
-			nothers++;
 			gr_get_string_size(NORMAL_CHECK_BOX, &w1, &h1, &aw1  );
 			item[i].right_offset = w1;
 			gr_get_string_size(CHECKED_CHECK_BOX, &w1, &h1, &aw1  );
@@ -1002,7 +995,6 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 		
 		if (item[i].type == NM_TYPE_RADIO ) {
 			int w1,h1,aw1;
-			nothers++;
 			gr_get_string_size(NORMAL_RADIO_BOX, &w1, &h1, &aw1  );
 			item[i].right_offset = w1;
 			gr_get_string_size(CHECKED_RADIO_BOX, &w1, &h1, &aw1  );
@@ -1013,7 +1005,6 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 		if  (item[i].type==NM_TYPE_NUMBER )	{
 			int w1,h1,aw1;
 			char test_text[20];
-			nothers++;
 			sprintf( test_text, "%d", item[i].max_value );
 			gr_get_string_size( test_text, &w1, &h1, &aw1 );
 			item[i].right_offset = w1;
@@ -1026,7 +1017,6 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 		if ( item[i].type == NM_TYPE_INPUT )	{
 			Assert( strlen(item[i].text) < NM_MAX_TEXT_LEN );
 			strcpy(item[i].saved_text, item[i].text );
-			nothers++;
 			string_width = item[i].text_len*grd_curcanv->cv_font->ft_w+item[i].text_len;
 			if ( string_width > MAX_TEXT_WIDTH ) 
 				string_width = MAX_TEXT_WIDTH;
@@ -1036,7 +1026,6 @@ int newmenu_do3( char * title, char * subtitle, int nitems, newmenu_item * item,
 		if ( item[i].type == NM_TYPE_INPUT_MENU )	{
 			Assert( strlen(item[i].text) < NM_MAX_TEXT_LEN );
 			strcpy(item[i].saved_text, item[i].text );
-			nmenus++;
 			string_width = item[i].text_len*grd_curcanv->cv_font->ft_w+item[i].text_len;
 			item[i].value = -1;
 			item[i].group = 0;
@@ -1504,7 +1493,7 @@ int nm_messagebox1( char *title, void (*subfunction)(int nitems,newmenu_item * i
 		nm_message_items[i].type = NM_TYPE_MENU; nm_message_items[i].text = s;
 	}
 	format = va_arg( args, char * );
-	sprintf(	nm_text, "" );
+	strcpy(	nm_text, "" );
 	vsprintf(nm_text,format,args);
 	va_end(args);
 
@@ -1531,7 +1520,7 @@ int nm_messagebox( char *title, int nchoices, ... )
 		nm_message_items[i].type = NM_TYPE_MENU; nm_message_items[i].text = s;
 	}
 	format = va_arg( args, char * );
-	sprintf(	nm_text, "" );
+	strcpy(	nm_text, "" );
 	vsprintf(nm_text,format,args);
 	va_end(args);
 

@@ -654,6 +654,7 @@ codex(code_05s, code_05e)
 extern ubyte cockpit_mode_save; // From object.c
 extern int old_cockpit_mode; // From game.c
 
+void
 com_reset_game(void)
 {
 	int i;
@@ -877,6 +878,7 @@ com_send_data(char *ptr, int len, int repeat)
 			com_send_ptr(ptr, len);
 }
 
+void
 com_send_ptr(char *ptr, int len)
 {
 	register	int count;
@@ -900,7 +902,9 @@ com_flush()
 {
 	// Get rid of all waiting data in the serial buffer
 
+#if !(defined(NDEBUG) || defined(NMONO))
 	int i = 0;
+#endif
 
 	if (!com_open)	
 		return;
@@ -908,7 +912,11 @@ com_flush()
 	mprintf((0, "COM FLUSH:"));
 
 	while (ReadCharTimed(com_port, 100) >= 0)
+#if !(defined(NDEBUG) || defined(NMONO))
 		i++;
+#else
+		;
+#endif
 	mprintf((0, "%d characters.\n", i));
 }
 
@@ -1040,7 +1048,7 @@ com_check_message(char *checkbuf, int len)
 		goto error;
 	}
 
-	if ( (len-3) != message_length[checkbuf[0]])
+	if ( (len-3) != message_length[(ubyte)checkbuf[0]])
 	{
 		#ifndef NDEBUG
 		mprintf((1, "message length %d != %d.\n", len-3, message_length[checkbuf[0]]));
@@ -1165,9 +1173,9 @@ nextmessage:
 				case COM_PROCESS_ENDLEVEL:
 					multi_process_data(syncbuffer, len); break;
 				case COM_PROCESS_MENU:
-					if (!Endlevel_sequence) com_process_menu(syncbuffer, len); break;
+					if (!Endlevel_sequence) { com_process_menu(syncbuffer, len); } break;
 				case COM_PROCESS_SYNC:
-					if (!Endlevel_sequence) com_process_sync(syncbuffer, len); break;
+					if (!Endlevel_sequence) { com_process_sync(syncbuffer, len); } break;
 				default:
 					Int3(); // Bad com_process_mode switch set!
 			}
@@ -1324,7 +1332,6 @@ com_main_menu(void)
 	int menu_choice[10];
 	int num_options = 0;
 	int choice=0;
-	int old_game_mode;
 	char subtitle[SUBTITLE_LEN];
 	int pcx_error;
 
@@ -1368,7 +1375,7 @@ newmenu:
 	else if (Game_mode & GM_MODEM)
 		sprintf(subtitle+strlen(subtitle), "%d %s %s %s\n%s", com_baud_rate, TXT_BAUD, TXT_MODEM, TXT_LINK_ACTIVE, Players[OtherPlayer].callsign);	
 	else
-		sprintf(subtitle+strlen(subtitle), TXT_NOT_CONNECTED);
+		sprintf(subtitle+strlen(subtitle), "%s", TXT_NOT_CONNECTED);
 
 	multi_leave_menu = 0;
 
@@ -1424,7 +1431,6 @@ newmenu:
 
 	if (choice > -1) 
 	{
-		old_game_mode=Game_mode;
 		switch (menu_choice[choice])
 		{
 			case MENU_SERIAL_SETUP:
@@ -2458,14 +2464,14 @@ com_level_sync(void)
 		my_sync.difficulty = (my_sync.difficulty+1) % MAX_NUM_NET_PLAYERS;
 	}
 
-	Objects[Players[OtherPlayer].objnum].pos = Player_init[other_sync.difficulty].pos;
-	Objects[Players[OtherPlayer].objnum].orient = Player_init[other_sync.difficulty].orient;
-	obj_relink(Players[OtherPlayer].objnum,Player_init[other_sync.difficulty].segnum);
+	Objects[Players[OtherPlayer].objnum].pos = Player_init[(ubyte)other_sync.difficulty].pos;
+	Objects[Players[OtherPlayer].objnum].orient = Player_init[(ubyte)other_sync.difficulty].orient;
+	obj_relink(Players[OtherPlayer].objnum,Player_init[(ubyte)other_sync.difficulty].segnum);
 	Objects[Players[OtherPlayer].objnum].type = OBJ_PLAYER;
 
-	Objects[Players[Player_num].objnum].pos = Player_init[my_sync.difficulty].pos;
-	Objects[Players[Player_num].objnum].orient = Player_init[my_sync.difficulty].orient;
-	obj_relink(Players[Player_num].objnum, Player_init[my_sync.difficulty].segnum);
+	Objects[Players[Player_num].objnum].pos = Player_init[(ubyte)my_sync.difficulty].pos;
+	Objects[Players[Player_num].objnum].orient = Player_init[(ubyte)my_sync.difficulty].orient;
+	obj_relink(Players[Player_num].objnum, Player_init[(ubyte)my_sync.difficulty].segnum);
 	Objects[Players[Player_num].objnum].type = OBJ_PLAYER;
 
 	SerialLastMessage = GameTime;
@@ -2539,7 +2545,7 @@ com_process_sync(char *buf, int len)
 	{
 		case MULTI_END_SYNC:
 		{
-			com_process_end_sync(buf);
+			com_process_end_sync((byte *)buf);
 			break;
 		}
 		case MULTI_BEGIN_SYNC:

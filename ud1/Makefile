@@ -34,7 +34,8 @@ OPT := -O2
 endif
 
 CFLAGS := -std=gnu89 -funsigned-char -fno-strict-aliasing -fwrapv \
-          -Wall $(OPT) $(SANFLAGS) $(DEFS) \
+          -Wall -Wno-unused-result -Wno-multichar -Wno-unknown-pragmas -Wno-pragmas \
+          -Wno-comment -Wno-unused-variable $(OPT) $(SANFLAGS) $(DEFS) \
           $(addprefix -I,$(INCDIRS)) -include arch/dos/watcom.h
 LDFLAGS := $(SANFLAGS)
 LIBS    := -lm

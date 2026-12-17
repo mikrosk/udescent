@@ -566,7 +566,7 @@ extern int find_object_seg(object * obj );
 
 //go through all objects and make sure they have the correct segment numbers
 //used when debugging is on
-fix_object_segs();
+void fix_object_segs(void);
 
 //	Drops objects contained in objp.
 int object_create_egg(object *objp);
@@ -606,6 +606,10 @@ void special_reset_objects(void);
 
 //attaches an object, such as a fireball, to another object, such as a robot
 void obj_attach(object *parent,object *sub);
+
+void obj_detach_one(object *sub);
+
+void obj_detach_all(object *parent);
 
 extern void create_small_fireball_on_object(object *objp, fix size_scale, int sound_flag);
 

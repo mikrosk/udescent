@@ -1012,7 +1012,7 @@ void nd_write_shortpos(object *obj)
 	nd_write_short(sp.velz);
 }
 
-static void nd_read_byte(byte *b)
+static void nd_read_byte(void *b)
 {
 	newdemo_read(b, 1, 1);
 }
@@ -2401,7 +2401,7 @@ int newdemo_read_frame_information()
 			oflags = Players[Player_num].flags >> 16;
 			Players[Player_num].flags &= 0xffff;
 
-			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD) && (oflags != 0xffff)) {
+			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || ((Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD) && (oflags != 0xffff))) {
 				if (!(oflags & PLAYER_FLAGS_CLOAKED) && (Players[Player_num].flags & PLAYER_FLAGS_CLOAKED)) {
 					Players[Player_num].cloak_time = 0;
 					Newdemo_players_cloaked &= ~(1 << Player_num);
@@ -3592,7 +3592,7 @@ void newdemo_start_playback(char * filename)
 		if( !_dos_findfirst( "*.DEM", _A_NORMAL, &find ) )	{
 			do	{
 				if ( NumFiles==RandFileNum )	{
-					filename = &find.name;
+					filename = find.name;
 					break;
 				}
 				NumFiles++;
@@ -3606,7 +3606,7 @@ void newdemo_start_playback(char * filename)
 			if( !_dos_findfirst( temp_spec, _A_NORMAL, &find ) )	{
 				do	{
 					if ( NumFiles==RandFileNum )	{
-						filename = &find.name;
+						filename = find.name;
 						break;
 					}
 					NumFiles++;

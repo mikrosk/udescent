@@ -200,6 +200,8 @@ extern int	N_robot_joints;
 void calc_gun_point(vms_vector *gun_point,object *obj,int gun_num);
 //void calc_gun_point(vms_vector *gun_point,int objnum,int gun_num);
 
+extern void set_robot_state(object *obj,int state);
+
 //	Tells joint positions for a gun to be in a specified state.
 //	A gun can have associated with it any number of joints.  In order to tell whether a gun is a certain
 //	state (such as FIRE or ALERT), you should call this function and check the returned joint positions

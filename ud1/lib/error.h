@@ -65,7 +65,7 @@ void Warning(char *fmt,...);				//print out warning message to user
 void set_warn_func(void (*f)(char *s));//specifies the function to call with warning messages
 void clear_warn_func(void (*f)(char *s));//say this function no longer valid
 void _Assert(int expr,char *expr_text,char *filename,int linenum);	//assert func
-void Error(char *fmt,...);					//exit with error code=1, print message
+void Error(char *fmt,...) __attribute__((noreturn));	//exit with error code=1, print message
 void Assert(int expr);
 void Int3();
 #ifndef NDEBUG		//macros for debugging

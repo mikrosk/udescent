@@ -145,6 +145,12 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 //returns number of item chosen
 extern int DoMenu();
 extern void do_options_menu();
+extern void do_option(int select);
+extern void do_new_game_menu(void);
+extern void do_load_game_menu(void);
+extern void do_save_game_menu(void);
+extern void do_multi_player_menu(void);
+extern void do_detail_level_menu_custom(void);
 
 extern void set_detail_level_parameters(int detail_level);
 

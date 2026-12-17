@@ -681,7 +681,7 @@ void DoGameOver()
 
 }
 
-extern do_save_game_menu();
+extern void do_save_game_menu(void);
 
 //update various information about the player
 void update_player_stats()
@@ -720,7 +720,7 @@ void update_player_stats()
 }
 
 //go through this level and start any eclip sounds
-set_sound_sources()
+void set_sound_sources()
 {
 	int segnum,sidenum;
 	segment *seg;
@@ -839,7 +839,7 @@ try_again:
 }
 
 //Inputs the player's name, without putting up the background screen
-RegisterPlayer()
+int RegisterPlayer()
 {
 	int i,j;
 	char filename[14];
@@ -971,7 +971,7 @@ void LoadLevel(int level_num)
 }
 
 //sets up Player_num & ConsoleObject  
-InitPlayerObject()
+void InitPlayerObject()
 {
 	Assert(Player_num>=0 && Player_num<MAX_PLAYERS);
 
@@ -993,7 +993,7 @@ InitPlayerObject()
 extern void game_disable_cheats();
 
 //starts a new game on the given level
-StartNewGame(int start_level)
+void StartNewGame(int start_level)
 {
 	Game_mode = GM_NORMAL;
 	Function_mode = FMODE_GAME;
@@ -1017,7 +1017,7 @@ StartNewGame(int start_level)
 }
 
 //starts a resumed game loaded from disk
-ResumeSavedGame(int start_level)
+void ResumeSavedGame(int start_level)
 {
 	Game_mode = GM_NORMAL;
 	Function_mode = FMODE_GAME;
@@ -1133,7 +1133,7 @@ void DoEndLevelScoreGlitz(int network)
 }
 
 //give the player the opportunity to save his game
-DoEndlevelMenu()
+void DoEndlevelMenu()
 {
 #ifdef SHAREWARE
 	if (!Cheats_enabled)
@@ -1144,7 +1144,7 @@ DoEndlevelMenu()
 }
 
 //called when the player has finished a level
-PlayerFinishedLevel(int secret_flag)
+void PlayerFinishedLevel(int secret_flag)
 {
 	int	rval;
 	int 	was_multi = 0;
@@ -1164,10 +1164,12 @@ PlayerFinishedLevel(int secret_flag)
 // -- mk mk mk -- used to be here -- mk mk mk --
 
 	if (Game_mode & GM_NETWORK)
+	{
 		if (secret_flag)
 			Players[Player_num].connected = 4; // Finished and went to secret level
 		else
 			Players[Player_num].connected = 2; // Finished but did not die
+	}
 
 	last_drawn_cockpit = -1;
 
@@ -1302,7 +1304,7 @@ died_in_mine_message(void)
 }
 
 //called when the player has died
-DoPlayerDead()
+void DoPlayerDead()
 {
 	reset_palette_add();
 
@@ -1394,7 +1396,7 @@ DoPlayerDead()
 }
 
 //called when the player is starting a new level for normal game mode and restore state
-StartNewLevelSub(int level_num, int page_in_textures)
+void StartNewLevelSub(int level_num, int page_in_textures)
 {
 	if (!(Game_mode & GM_MULTI)) {
 		last_drawn_cockpit = -1;
@@ -1513,7 +1515,7 @@ StartNewLevelSub(int level_num, int page_in_textures)
 }
 
 //called when the player is starting a new level for normal game model
-StartNewLevel(int level_num)
+void StartNewLevel(int level_num)
 {
 	if (!(Game_mode & GM_MULTI)) {
 		do_briefing_screens(level_num);
@@ -1523,7 +1525,7 @@ StartNewLevel(int level_num)
 }
 
 //initialize the player object position & orientation (at start of game, or new ship)
-InitPlayerPosition(int random)
+void InitPlayerPosition(int random)
 {
 	int NewPlayer;
 
@@ -1532,7 +1534,10 @@ InitPlayerPosition(int random)
 #ifdef NETWORK
 	else if (random == 1)
 	{
-		int i, closest = -1, trys=0;
+		int i, trys=0;
+#if !(defined(NDEBUG) || defined(NMONO))
+		int closest = -1;
+#endif
 		fix closest_dist = 0x7ffffff, dist;
 
 		srand(clock());
@@ -1553,7 +1558,9 @@ InitPlayerPosition(int random)
 			trys++;
 			NewPlayer = rand() % NumNetPlayerPositions;
 
+#if !(defined(NDEBUG) || defined(NMONO))
 			closest = -1;
+#endif
 			closest_dist = 0x7fffffff;
 	
 			for (i=0; i<N_players; i++ )	{
@@ -1562,7 +1569,9 @@ InitPlayerPosition(int random)
 //					mprintf((0, "Distance from start location %d to player %d is %f.\n", NewPlayer, i, f2fl(dist)));
 					if ( (dist < closest_dist) && (dist >= 0) )	{
 						closest_dist = dist;
+#if !(defined(NDEBUG) || defined(NMONO))
 						closest = i;
+#endif
 					}
 				}
 			}
@@ -1627,7 +1636,7 @@ extern void vr_reset_display();
 
 //	-----------------------------------------------------------------------------------------------------
 //called when the player is starting a level (new game or new ship)
-StartLevel(int random)
+void StartLevel(int random)
 {
 	Assert(!Player_is_dead);
 

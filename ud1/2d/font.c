@@ -151,7 +151,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 int gr_internal_string_clipped(int x, int y, char *s );
 int gr_internal_string_clipped_m(int x, int y, char *s );
 
-char *find_kern_entry(grs_font *font,char first,char second)
+ubyte *find_kern_entry(grs_font *font,char first,char second)
 {
 	ubyte *p=font->ft_kerndata;
 
@@ -168,7 +168,7 @@ char *find_kern_entry(grs_font *font,char first,char second)
 #define INFONT(_c) ((_c >= 0) && (_c <= FMAXCHAR-FMINCHAR))
 
 //takes the character BEFORE being offset into current font
-get_char_width(int c,int c2,int *width,int *spacing)
+void get_char_width(int c,int c2,int *width,int *spacing)
 {
 	int letter;
 
@@ -922,7 +922,7 @@ int gr_ustring(int x, int y, char *s )
 
 void gr_get_string_size(char *s, int *string_width, int *string_height, int *average_width )
 {
-	int i = 0, longest_width = 0;
+	int longest_width = 0;
 	int width,spacing;
 
 	*string_height = FHEIGHT;
@@ -952,7 +952,6 @@ void gr_get_string_size(char *s, int *string_width, int *string_height, int *ave
 			if (*string_width > longest_width)
 				longest_width = *string_width;
 
-			i++;
 			s++;
 		}
 	}
@@ -1069,7 +1068,7 @@ grs_font * gr_init_font( char * fontname )
 
 		cfread(palette,3,256,fontfile);		//read the palette
 
-		build_colormap_good( &palette, colormap, freq );
+		build_colormap_good( palette, colormap, freq );
 	
 		colormap[255] = 255;
 

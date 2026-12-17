@@ -395,7 +395,7 @@ multi_send_robot_frame(int sent)
 			if (robot_fired[sending])
 			{
 				robot_fired[sending] = 0;
-				multi_send_data(robot_fire_buf[sending], 18, 0);
+				multi_send_data((char *)robot_fire_buf[sending], 18, 0);
 			}
 
 			if (!(Game_mode & GM_NETWORK))
@@ -729,11 +729,11 @@ multi_do_robot_fire(char *buf)
 {
 	// Send robot fire event
 	int loc = 1;
-	int botnum, pnum, gun_num;
+	int botnum, gun_num;
 	vms_vector fire, gun_point;
 	robot_info *robptr;
 
-	pnum = buf[loc];												loc += 1;
+	loc += 1;
 	botnum = objnum_remote_to_local(*(short *)(buf+loc), (byte)buf[loc+2]);
 																		loc += 3;
 	gun_num = (byte)buf[loc];											loc += 1;
@@ -828,10 +828,9 @@ multi_do_robot_explode(char *buf)
 	int botnum;
 	int loc = 1;
 	short killer;
-	int pnum;
 	int rval;
 
-	pnum = buf[loc]; 					loc += 1;
+	loc += 1;
 	killer = objnum_remote_to_local(*(short *)(buf+loc), (byte)buf[loc+2]);
 											loc += 3;
 	botnum = objnum_remote_to_local(*(short *)(buf+loc), (byte)buf[loc+2]);
@@ -896,7 +895,7 @@ multi_do_create_robot(char *buf)
 	if (obj == NULL)
 		return; // Cannot create object!
 	
-	obj->matcen_creator = robotcen-Station | 0x80;
+	obj->matcen_creator = (robotcen-Station) | 0x80;
 //	extract_orient_from_segment(&obj->orient, &Segments[robotcen->segnum]);
 	vm_vec_sub( &direction, &ConsoleObject->pos, &obj->pos );
 	vm_vector_2_matrix( &obj->orient, &direction, &obj->orient.uvec, NULL);

@@ -331,6 +331,7 @@ void network_join_game();
 void network_rejoin_game();
 void network_leave_game();
 int network_endlevel(int *secret);
+struct newmenu_item;
 void network_endlevel_poll2( int nitems, struct newmenu_item * menus, int * key, int citem );
 
 
@@ -341,6 +342,18 @@ int network_delete_extra_objects();
 int network_find_max_net_players();
 int network_objnum_is_past(int objnum);
 char * network_get_player_name( int objnum );
+void network_flush(void);
+void network_listen(void);
+void network_send_endlevel_sub(int player_num);
+void network_update_netgame(void);
+void network_dump_player(ubyte * server, ubyte *node, int why);
+void network_send_objects(void);
+void network_send_rejoin_sync(int player_num);
+void network_send_game_info(sequence_packet *their);
+void network_read_sync_packet(netgame_info * sp);
+void network_read_pdata_packet(frame_info *pd);
+void network_read_object_packet(ubyte *data);
+void network_read_endlevel_packet(ubyte *data);
 
 void network_disconnect_player(int playernum);
 

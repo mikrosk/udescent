@@ -761,7 +761,7 @@ void robotmaker_proc( FuelCenter * robotcen )
 						multi_send_create_robot(robotcen-Station, obj-Objects, type);
 #endif
 #endif
-					obj->matcen_creator = robotcen-Station | 0x80;
+					obj->matcen_creator = (robotcen-Station) | 0x80;
 
 					// Make object faces player...
 					vm_vec_sub( &direction, &ConsoleObject->pos,&obj->pos );
@@ -853,6 +853,7 @@ void controlcen_proc( FuelCenter * controlcen )
 	}
 }
 
+#undef M_PI
 #define M_PI 3.14159
 
 //-------------------------------------------------------------

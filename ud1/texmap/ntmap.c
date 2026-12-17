@@ -472,14 +472,9 @@ int Skip_short_flag=0;
 // -------------------------------------------------------------------------------------
 void ntmap_scanline_lighted(grs_bitmap *srcb, int y, fix xleft, fix xright, fix uleft, fix uright, fix vleft, fix vright, fix zleft, fix zright, fix lleft, fix lright)
 {
-	fix	u,v,l;
 	fix	dx,recip_dx;
 
-	fix	du_dx,dv_dx,dz_dx,z;
-
-	u = uleft;
-	v = vleft;
-	l = lleft;
+	fix	du_dx,dv_dx,dz_dx;
 
 	fx_xright = f2i(xright);
 	fx_xleft = f2i(xleft);
@@ -497,8 +492,6 @@ void ntmap_scanline_lighted(grs_bitmap *srcb, int y, fix xleft, fix xright, fix 
 	du_dx = fixmul(uright - uleft,recip_dx);
 	dv_dx = fixmul(vright - vleft,recip_dx);
 	dz_dx = fixmul(zright - zleft,recip_dx);
-
-	z = zleft;
 
 	fx_u = uleft;
 	fx_v = vleft;
@@ -585,10 +578,10 @@ void ntexture_map_lighted(grs_bitmap *srcb, g3ds_tmap *t)
 	fix	du_dy_left,du_dy_right;
 	fix	dv_dy_left,dv_dy_right;
 	fix	dz_dy_left,dz_dy_right;
-	fix	dl_dy_left,dl_dy_right;
+	fix	dl_dy_left=0,dl_dy_right=0;
 	fix	recip_dyl, recip_dyr;
 	int	max_y_vertex;
-	fix	xleft,xright,uleft,vleft,uright,vright,zleft,zright,lleft,lright;
+	fix	xleft,xright,uleft,vleft,uright,vright,zleft,zright,lleft=0,lright=0;
 	int	next_break_left, next_break_right;
 
 	g3ds_vertex *v3d;
@@ -773,18 +766,13 @@ if (Do_vertical_scan) {
 // -------------------------------------------------------------------------------------
 void ntmap_scanline_lighted_linear(grs_bitmap *srcb, int y, fix xleft, fix xright, fix uleft, fix uright, fix vleft, fix vright, fix lleft, fix lright)
 {
-	fix	u,v,l;
 	fix	dx,recip_dx;
 
 	fix	du_dx,dv_dx,dl_dx;
 
-	u = uleft;
-	v = vleft;
-	l = lleft;
-
 	dx = f2i(xright) - f2i(xleft);
 	if ((dx < 0) || (xright < 0) || (xleft > xright))		// the (xleft > xright) term is not redundant with (dx < 0) because dx is computed using integers
-		return;
+		{ return; }
 
 		// setup to call assembler scanline renderer
 		if (dx < FIX_RECIP_TABLE_SIZE)
@@ -854,9 +842,9 @@ void ntexture_map_lighted_linear(grs_bitmap *srcb, g3ds_tmap *t)
 	fix	dx_dy_left,dx_dy_right;
 	fix	du_dy_left,du_dy_right;
 	fix	dv_dy_left,dv_dy_right;
-	fix	dl_dy_left,dl_dy_right;
+	fix	dl_dy_left=0,dl_dy_right=0;
 	int	max_y_vertex;
-	fix	xleft,xright,uleft,vleft,uright,vright,lleft,lright;
+	fix	xleft,xright,uleft,vleft,uright,vright,lleft=0,lright=0;
 	int	next_break_left, next_break_right;
 	fix	recip_dyl, recip_dyr;
 

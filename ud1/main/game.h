@@ -283,7 +283,7 @@ void close_game(void);
 
 void calc_frame_time(void);
 
-do_flythrough(object *obj,int first_time);
+void do_flythrough(object *obj,int first_time);
 
 extern jmp_buf LeaveGame;					// Do a long jump to this when game is over.
 extern int	Difficulty_level;				//	Difficulty level in 0..NDL-1, 0 = easiest, NDL-1 = hardest
@@ -355,6 +355,8 @@ void select_cockpit(int mode);
 
 //force cockpit redraw next time. call this if you've trashed the screen
 void reset_cockpit(void);		//called if you've trashed the screen
+void init_cockpit(void);
+void fill_background(int x,int y,int w,int h,int dx,int dy);
 
 //functions to save, clear, and resture palette flash effects
 void palette_save(void);
@@ -365,10 +367,10 @@ void palette_restore(void);
 void do_show_help();
 
 //show a message in a nice little box
-show_boxed_message(char *msg);
+void show_boxed_message(char *msg);
 
 //erases message drawn with show_boxed_message()
-clear_boxed_message();
+void clear_boxed_message(void);
 
 //turns off rear view & rear view cockpit
 void reset_rear_view(void);
@@ -395,6 +397,11 @@ extern grs_canvas	VR_screen_pages[2];					//  Two pages of VRAM if paging is ava
 extern grs_canvas	VR_screen_sub_pages[2];				//  Two sub pages of VRAM if paging is available
 
 void game_init_render_buffers(int screen_mode, int render_max_w, int render_max_h, int use_paging, int render_method, int compatible_menus );
+void game_init_render_sub_buffers( int x, int y, int w, int h );
+void draw_centered_text( int y, char * s );
+void GameLoop(int RenderFlag, int ReadControlsFlag );
+int create_special_path(void);
+void powerup_grab_cheat_all(void);
 
 
 #endif
