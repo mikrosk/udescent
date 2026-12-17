@@ -403,12 +403,6 @@ unsigned inp(unsigned port)
 	return 0;
 }
 
-/* Mode X and VESA entry points; only linear modes exist here */
-void gr_modex_setplane(short plane)
-{
-	(void)plane;
-}
-
 /* Selects the page shown at x, y in the modes with pages */
 void gr_modex_setstart(short x, short y, int wait_for_retrace)
 {
@@ -416,42 +410,4 @@ void gr_modex_setstart(short x, short y, int wait_for_retrace)
 		screen_start = y * mode_w + x;
 	if (wait_for_retrace)
 		gr_sync_display();
-}
-
-void gr_modex_uscanline(short x1, short x2, short y, unsigned char color)
-{
-	(void)x1; (void)x2; (void)y; (void)color;
-}
-
-void gr_modex_line()
-{
-}
-
-void gr_vesa_setpage(int page)
-{
-	(void)page;
-}
-
-void gr_vesa_incpage()
-{
-}
-
-void gr_vesa_setstart(short x, short y)
-{
-	(void)x; (void)y;
-}
-
-void gr_vesa_scanline(short x1, short x2, short y, unsigned char color)
-{
-	(void)x1; (void)x2; (void)y; (void)color;
-}
-
-void gr_vesa_pixel(unsigned char color, unsigned int offset)
-{
-	(void)color; (void)offset;
-}
-
-void gr_vesa_bitmap(grs_bitmap *source, grs_bitmap *dest, int x, int y)
-{
-	(void)source; (void)dest; (void)x; (void)y;
 }

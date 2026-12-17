@@ -140,10 +140,7 @@ void gr_init_canvas(grs_canvas *canv, unsigned char * pixdata, int pixtype, int 
 
 	canv->cv_bitmap.bm_x = 0;
 	canv->cv_bitmap.bm_y = 0;
-	if (pixtype==BM_MODEX)
-		canv->cv_bitmap.bm_rowsize = w / 4;
-	else
-		canv->cv_bitmap.bm_rowsize = w;
+	canv->cv_bitmap.bm_rowsize = w;
 	canv->cv_bitmap.bm_w = w;
 	canv->cv_bitmap.bm_h = h;
 	canv->cv_bitmap.bm_flags = 0;
@@ -189,13 +186,7 @@ int gr_wait_for_retrace = 1;
 
 void gr_show_canvas( grs_canvas *canv )
 {
-	if (canv->cv_bitmap.bm_type == BM_MODEX )
-		gr_modex_setstart( canv->cv_bitmap.bm_x, canv->cv_bitmap.bm_y, gr_wait_for_retrace );
-
-	else if (canv->cv_bitmap.bm_type == BM_SVGA )
-		gr_vesa_setstart( canv->cv_bitmap.bm_x, canv->cv_bitmap.bm_y );
-
-	else if (canv->cv_bitmap.bm_type == BM_LINEAR )
+	if (canv->cv_bitmap.bm_type == BM_LINEAR )
 		gr_modex_setstart( canv->cv_bitmap.bm_x, canv->cv_bitmap.bm_y, gr_wait_for_retrace );
 
 		//	else if (canv->cv_bitmap.bm_type == BM_LINEAR )

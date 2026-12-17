@@ -118,8 +118,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 ubyte *gr_bitblt_fade_table=NULL;
 
-extern void gr_vesa_bitmap( grs_bitmap * source, grs_bitmap * dest, int x, int y );
-
 // This code aligns edi so that the destination is aligned to a dword boundry before rep movsd
 void gr_linear_movsd(ubyte * src, ubyte * dest, int num_pixels );
 #pragma aux gr_linear_movsd parm [esi] [edi] [ecx] modify exact [ecx esi edi eax ebx] = \
@@ -170,30 +168,6 @@ void gr_linear_rep_movsdm_faded(ubyte * src, ubyte * dest, int num_pixels, ubyte
 	"jne	nextpixel";
 
 
-void modex_copy_column(ubyte * src, ubyte * dest, int num_pixels, int src_rowsize, int dest_rowsize );
-#pragma aux modex_copy_column parm [esi] [edi] [ecx] [ebx] [edx] modify exact [ecx esi edi] = \
-"nextpixel:"							\
-	"mov	al,[esi]"			\
-	"add	esi, ebx"	\
-	"mov	[edi], al"	\
-	"add	edi, edx"	\
-	"dec	ecx"			\
-	"jne	nextpixel"	
-
-void modex_copy_column_m(ubyte * src, ubyte * dest, int num_pixels, int src_rowsize, int dest_rowsize );
-#pragma aux modex_copy_column_m parm [esi] [edi] [ecx] [ebx] [edx] modify exact [ecx esi edi] = \
-"nextpixel:"							\
-	"mov	al,[esi]"			\
-	"add	esi, ebx"	\
-	"cmp	al, 255"		\
-	"je	skip_itx"		\
-	"mov	[edi], al"	\
-"skip_itx:"				\
-	"add	edi, edx"	\
-	"dec	ecx"			\
-	"jne	nextpixel"	
-
-
 void gr_ubitmap00( int x, int y, grs_bitmap *bm )
 {
 	register int y1;
@@ -241,120 +215,6 @@ void gr_ubitmap00m( int x, int y, grs_bitmap *bm )
 		}
 	}
 }
-
-//"		jmp 	aligned4				"	\
-//"		mov	eax, edi				"	\
-//"		and	eax, 11b				"	\
-//"		jz		aligned4				"	\
-//"		mov	ebx, 4				"	\
-//"		sub	ebx, eax				"	\
-//"		sub	ecx, ebx				"	\
-//"alignstart:						"	\
-//"		mov	al, [esi]			"	\
-//"		add	esi, 4				"	\
-//"		mov	[edi], al			"	\
-//"		inc	edi					"	\
-//"		dec	ebx					"	\
-//"		jne	alignstart			"	\
-//"aligned4:							"	\
-
-void modex_copy_scanline( ubyte * src, ubyte * dest, int npixels );
-#pragma aux modex_copy_scanline parm [esi] [edi] [ecx] modify exact [ecx esi edi eax ebx edx] = \
-"		mov	ebx, ecx				"	\
-"		and	ebx, 11b				"	\
-"		shr	ecx, 2				"	\
-"		cmp	ecx, 0				"	\
-"		je		no2group				"	\
-"next4pixels:						"	\
-"		mov	al, [esi+8]			"	\
-"		mov	ah, [esi+12]		"	\
-"		shl	eax, 16				"	\
-"		mov	al, [esi]			"	\
-"		mov	ah, [esi+4]			"	\
-"		mov	[edi], eax			"	\
-"		add	esi, 16				"	\
-"		add	edi, 4				"	\
-"		dec	ecx					"	\
-"		jne	next4pixels			"	\
-"no2group:							"	\
-"		cmp	ebx, 0				"	\
-"		je		done2					"	\
-"finishend:							"	\
-"		mov	al, [esi]			"	\
-"		add	esi, 4				"	\
-"		mov	[edi], al			"	\
-"		inc	edi					"	\
-"		dec	ebx					"	\
-"		jne	finishend			"	\
-"done2:								";
-
-
-
-
-// From Linear to ModeX
-void gr_bm_ubitblt01(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * src, grs_bitmap * dest)
-{
-	ubyte * dbits;
-	ubyte * sbits;
-	int sstep,dstep;
-	int y,plane;
-	int w1;
-
-	if ( w < 4 ) return;
-
-	sstep = src->bm_rowsize;
-	dstep = dest->bm_rowsize;
-
-	for (plane=0; plane<4; plane++ )	{
-		gr_modex_setplane( (plane+dx)&3 );
-		sbits = src->bm_data + (src->bm_rowsize * sy) + sx + plane;
-		dbits = &gr_video_memory[(dest->bm_rowsize * dy) + ((plane+dx)/4) ];
-		w1 = w >> 2;
-		if ( (w&3) > plane ) w1++;
-		for (y=dy; y < dy+h; y++ )		{
-			modex_copy_scanline( sbits, dbits, w1 );		
-			dbits += dstep;
-			sbits += sstep;
-		}
-	}
-}
-
-
-// From Linear to ModeX masked
-void gr_bm_ubitblt01m(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * src, grs_bitmap * dest)
-{
-	//ubyte * dbits1;
-	//ubyte * sbits1;
-	
-	ubyte * dbits;
-	ubyte * sbits;
-
-	int x;
-//	int y;
-
-	sbits =   src->bm_data  + (src->bm_rowsize * sy) + sx;
-	dbits =   &gr_video_memory[(dest->bm_rowsize * dy) + dx/4];
-
-	for (x=dx; x < dx+w; x++ )	{	
-		gr_modex_setplane( x&3 );
-
-		//sbits1 = sbits;
-		//dbits1 = dbits;
-		//for (y=0; y < h; y++ )    {
-		//	*dbits1 = *sbits1;
-		//	sbits1 += src_bm_rowsize;
-		//	dbits1 += dest_bm_rowsize;
-		//	}
-		modex_copy_column_m(sbits, dbits, h, src->bm_rowsize, dest->bm_rowsize );
-
-		sbits++;
-		if ( (x&3)==3 )
-			dbits++;
-	}
-}
-
-
-
 
 void gr_ubitmap012( int x, int y, grs_bitmap *bm )
 {
@@ -434,15 +294,6 @@ void gr_ubitmap( int x, int y, grs_bitmap *bm )
 			else
 				gr_ubitmap00( x, y, bm );
 			return;
-		case BM_SVGA:
-			if ( bm->bm_flags & BM_FLAG_RLE )
-				gr_bm_ubitblt0x_rle(bm->bm_w, bm->bm_h, x, y, 0, 0, bm, &grd_curcanv->cv_bitmap );
-			else
-				gr_vesa_bitmap( bm, &grd_curcanv->cv_bitmap, x, y );
-			return;
-		case BM_MODEX:
-			gr_bm_ubitblt01(bm->bm_w, bm->bm_h, x+XOFFSET, y+YOFFSET, 0, 0, bm, &grd_curcanv->cv_bitmap);
-			return;
 		default:
 			gr_ubitmap012( x, y, bm );
 			return;
@@ -467,12 +318,6 @@ void gr_ubitmapm( int x, int y, grs_bitmap *bm )
 			else
 				gr_ubitmap00m( x, y, bm );
 			return;
-		case BM_SVGA:
-			gr_ubitmapGENERICm(x, y, bm);
-			return;
-		case BM_MODEX:
-			gr_bm_ubitblt01m(bm->bm_w, bm->bm_h, x+XOFFSET, y+YOFFSET, 0, 0, bm, &grd_curcanv->cv_bitmap);
-			return;
 		default:
 			gr_ubitmap012m( x, y, bm );
 			return;
@@ -483,94 +328,6 @@ void gr_ubitmapm( int x, int y, grs_bitmap *bm )
 }
 
 
-
-// From linear to SVGA
-void gr_bm_ubitblt02(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * src, grs_bitmap * dest)
-{
-	unsigned char * sbits;
-
-	unsigned int offset, EndingOffset, VideoLocation;
-
-	int sbpr, dbpr, y1, page, BytesToMove;
-
-	sbpr = src->bm_rowsize;
-
-	dbpr = dest->bm_rowsize;
-
-	VideoLocation = (unsigned int)dest->bm_data + (dest->bm_rowsize * dy) + dx;
-
-	sbits = src->bm_data + ( sbpr*sy ) + sx;
-
-	for (y1=0; y1 < h; y1++ )    {
-
-		page    = VideoLocation >> 16;
-		offset  = VideoLocation & 0xFFFF;
-
-		gr_vesa_setpage( page );
-
-		EndingOffset = offset+w-1;
-
-		if ( EndingOffset <= 0xFFFF )
-		{
-			gr_linear_movsd( (void *)sbits, (void *)(offset+0xA0000), w );
-
-			VideoLocation += dbpr;
-			sbits += sbpr;
-		}
-		else
-		{
-			BytesToMove = 0xFFFF-offset+1;
-
-			gr_linear_movsd( (void *)sbits, (void *)(offset+0xA0000), BytesToMove );
-
-			page++;
-			gr_vesa_setpage(page);
-
-			gr_linear_movsd( (void *)(sbits+BytesToMove), (void *)0xA0000, EndingOffset - 0xFFFF );
-
-			VideoLocation += dbpr;
-			sbits += sbpr;
-		}
-	}
-}
-
-// From SVGA to linear
-void gr_bm_ubitblt20(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * src, grs_bitmap * dest)
-{
-	unsigned char * dbits;
-
-	unsigned int offset, offset1, offset2;
-
-	int sbpr, dbpr, y1, page;
-
-	dbpr = dest->bm_rowsize;
-
-	sbpr = src->bm_rowsize;
-
-	for (y1=0; y1 < h; y1++ )    {
-
-		offset2 =   (unsigned int)src->bm_data  + (sbpr * (y1+sy)) + sx;
-		dbits   =   dest->bm_data + (dbpr * (y1+dy)) + dx;
-
-		page = offset2 >> 16;
-		offset = offset2 & 0xFFFF;
-		offset1 = offset+w-1;
-		gr_vesa_setpage( page );
-
-		if ( offset1 > 0xFFFF )  {
-			// Overlaps two pages
-			while( offset <= 0xFFFF )
-				*dbits++ = gr_video_memory[offset++];
-			offset1 -= (0xFFFF+1);
-			offset = 0;
-			page++;
-			gr_vesa_setpage(page);
-		}
-		while( offset <= offset1 )
-			*dbits++ = gr_video_memory[offset++];
-
-	}
-}
 
 //@extern int Interlacing_on;
 
@@ -679,24 +436,6 @@ void gr_bm_ubitblt(int w, int h, int dx, int dy, int sx, int sy, grs_bitmap * sr
 	if ( (src->bm_flags & BM_FLAG_RLE ) && (src->bm_type == BM_LINEAR) )	{
 		gr_bm_ubitblt0x_rle(w, h, dx, dy, sx, sy, src, dest );
 	 	return;
-	}
-
-	if ( (src->bm_type == BM_LINEAR) && (dest->bm_type == BM_SVGA ))
-	{
-		gr_bm_ubitblt02( w, h, dx, dy, sx, sy, src, dest );
-		return;
-	}
-
-	if ( (src->bm_type == BM_SVGA) && (dest->bm_type == BM_LINEAR ))
-	{
-		gr_bm_ubitblt20( w, h, dx, dy, sx, sy, src, dest );
-		return;
-	}
-
-	if ( (src->bm_type == BM_LINEAR) && (dest->bm_type == BM_MODEX ))
-	{
-		gr_bm_ubitblt01( w, h, dx+XOFFSET, dy+YOFFSET, sx, sy, src, dest );
-		return;
 	}
 
 	for (y1=0; y1 < h; y1++ )    {
