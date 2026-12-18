@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-339 fixed, 5 open, 74 open and waiting for a decision.
+340 fixed, 4 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -34,7 +34,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0804 | `3d/interp.asm` op_tmappoly | Model texture number past the model's texture count draws a stale, NULL or wild bitmap | DXX-Rebirth | open |
 | C0013 | `3d/interp.asm` op_tmappoly | Glow index other than 0 in a model reads light from past engine_glow_value | DXX-Rebirth | fixed |
 | A10 | `3d/interp.asm` op_rodbm | Rod drawing: light value is whatever is left in ecx |  | fixed |
-| C0802 | `3d/interp.asm` op_subcall | SUBCALL submodel number of 10 or more reads rotation angles from outside the object | DXX-Rebirth | open |
+| C0802 | `3d/interp.asm` op_subcall | SUBCALL submodel number of 10 or more reads rotation angles from outside the object | DXX-Rebirth | fixed |
 | C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | fixed |
 | A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | fixed |
 | T05 | `3d/interp.asm` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | open, see REVIEW.md |
@@ -457,29 +457,6 @@ In the model validator (polyobj.c model_list_ok on port-fixes), pass pm->n_textu
 and in polygon_model_ok: if (pm->n_textures > MAX_POLYOBJ_TEXTURES) return 0;
 ```
 
-### C0802. SUBCALL submodel number of 10 or more reads rotation angles from outside the object
-
-`3d/interp.asm` op_subcall, line 492 · wrong drawing · damaged or hostile file · source: DXX-Rebirth, current code
-
-op_subcall multiplies the 16-bit submodel number from the model by size(vms_angvec) and adds it to anim_angles, which object.c passes as obj->rtype.pobj_info.anim_angles[MAX_SUBMODELS=10]. A damaged or modified pig with a number >= 10 makes g3_start_instance_angles read up to 65535*6 bytes past the array (other objects' fields or whatever follows Objects[]), so the submodel is drawn with a garbage rotation; the read is in .bss and is only a fault if it leaves mapped memory (guess: unlikely). Calls with anim_angles NULL use zero_angles and are not affected. The validator on branch port-fixes does not check this number. Stock models use 1 to 8.
-
-Ours:
-```asm
-op_subcall:	xor	eax,eax
-	mov	ax,2[ebp]	;get object number
-...
-angles_not_null:
-	imulc	eax,size(vms_angvec)
-	add	edi,eax
-```
-
-Proposed repair:
-```asm
-In the model validator (polyobj.c model_list_ok on port-fixes):
-	if (op == OP_SUBCALL && model_word(data,ofs+2) >= MAX_SUBMODELS)
-		return 0;
-```
-
 ### M01. The game clock overflows after 9.1 hours of play
 
 `main/game.c` GameLoop, line 3202 · source: descent-source mailing list, 1998
@@ -715,6 +692,14 @@ op_glow stores the 16-bit glow number from the model, op_tmappoly reads glow_val
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A10 (3d/interp.asm, rod drawing): the light value passed to the rod drawer is whatever is left in ecx. No Descent 1 model has rods. The fix loads f1_0 into ecx before calling g3_draw_rod_tmap.
+
+### C0802. SUBCALL submodel number of 10 or more reads rotation angles from outside the object
+
+`3d/interp.asm` op_subcall, line 492 · wrong drawing · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Refuse polygon models with submodel numbers past 9".
+
+op_subcall multiplies the 16-bit submodel number from the model by size(vms_angvec) and adds it to anim_angles, which object.c passes as obj->rtype.pobj_info.anim_angles[MAX_SUBMODELS=10]. A damaged or modified pig with a number >= 10 makes g3_start_instance_angles read up to 65535*6 bytes past the array (other objects' fields or whatever follows Objects[]), so the submodel is drawn with a garbage rotation; the read is in .bss and is only a fault if it leaves mapped memory (guess: unlikely). Calls with anim_angles NULL use zero_angles and are not affected. The validator on branch port-fixes does not check this number. Stock models use 1 to 8.
 
 ### C0004. Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data
 
