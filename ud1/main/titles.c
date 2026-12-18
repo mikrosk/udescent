@@ -630,7 +630,7 @@ int get_message_num(char **message)
 		(*message)++;
 	}
 
-	while (*(*message)++ != 10)		//	Get and drop eoln
+	while (**message && *(*message)++ != 10)		//	Get and drop eoln
 		;
 
 	return num;
@@ -674,14 +674,14 @@ void get_message_name(char **message, char *result)
 	while (**message == ' ')
 		(*message)++;
 
-	while ((**message != ' ') && (**message != 10)) {
+	while (**message && (**message != ' ') && (**message != 10)) {
 		if ((**message != 13) && (result < end))
 			*result++ = **message;
 		(*message)++;
 	}
 
 	if (**message != 10)
-		while (*(*message)++ != 10)		//	Get and drop eoln
+		while (**message && *(*message)++ != 10)		//	Get and drop eoln
 			;
 
 	*result = 0;
@@ -741,7 +741,7 @@ int show_briefing_message(int screen_num, char *message)
 			} else if (ch == 'F') {		//	toggle flashing cursor
 				flashing_cursor = !flashing_cursor;
 				prev_ch = 10;
-				while (*message++ != 10)
+				while (*message && *message++ != 10)
 					;
 			} else if (ch == 'T') {
 				tab_stop = get_message_num(&message);
@@ -832,17 +832,18 @@ int show_briefing_message(int screen_num, char *message)
 				done = 1;
 			} else if (ch == 'P') {		//	New page.
 				new_page = 1;
-				while (*message != 10) {
+				while (*message && *message != 10) {
 					message++;	//	drop carriage return after special escape sequence
 				}
-				message++;
+				if (*message)
+					message++;
 				prev_ch = 10;
 			}
 		} else if (ch == '\t') {		//	Tab
 			if (Briefing_text_x - bsp->text_ulx < tab_stop)
 				Briefing_text_x = bsp->text_ulx + tab_stop;
 		} else if ((ch == ';') && (prev_ch == 10)) {
-			while (*message++ != 10)
+			while (*message && *message++ != 10)
 				;
 			prev_ch = 10;
 		} else if (ch == '\\') {

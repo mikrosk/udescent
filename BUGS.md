@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-261 fixed, 83 open, 74 open and waiting for a decision.
+262 fixed, 82 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -391,7 +391,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W16 | `main/titles.c` show_bitmap_frame | bitmap_canv unset for an unknown Animating_bitmap_type |  | fixed |
 | C0757 | `main/titles.c` show_spinning_robot_frame | Briefing $R robot number of 30 or more reads past Robot_info | DXX-Rebirth | fixed |
 | H14 | `main/titles.c` load_briefing_screen | Missing briefing picture calls printf with a null format string | D1X bugfix | fixed |
-| C0742 | `main/titles.c` get_message_num | Briefing parser loops skip to newline without an end test and run off the text | DXX-Rebirth | open |
+| C0742 | `main/titles.c` get_message_num | Briefing parser loops skip to newline without an end test and run off the text | DXX-Rebirth | fixed |
 | C0759 | `main/titles.c` title_save_game | Each Alt-F2 save from a briefing leaks a full-screen canvas |  | fixed |
 | C0743 | `main/titles.c` get_message_name | Long $N/$O/$B name in a briefing overflows the 32 byte name buffers | DXX-Rebirth | fixed |
 | C0752 | `main/titles.c` show_briefing_message | Briefing $C colour outside 1..2 reads past the two-entry colour tables | DXX-Rebirth, Chocolate Descent | listed as MAP.md F81 |
@@ -2457,33 +2457,6 @@ for (j=0; j<Triggers[i].num_links; j++)
 		Triggers[i].num_links = j;
 ```
 
-### C0742. Briefing parser loops skip to newline without an end test and run off the text
-
-`main/titles.c` get_message_num, line 631 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 6dc900f51](https://github.com/dxx-rebirth/dxx-rebirth/commit/6dc900f51d90cb33e95f99d0b880091b5ad4ec0f), [DXX-Rebirth 1335af4b5](https://github.com/dxx-rebirth/dxx-rebirth/commit/1335af4b5127688e1d8654a1e42f066ce452d8b3)
-
-get_message_num() and get_message_name() drop the rest of the line with while (*(*message)++ != 10), and show_briefing_message() does the same for $F, for ';' comment lines and for $P. None of them stops at the end of the buffer (which has no terminator either, see the get_briefing_message entry). A briefing/ending text whose last line is a command or comment without a final newline (truncated or hand-edited file) makes the loop read past the heap block until some byte 10 appears, and parsing continues there. Stock texts end in newlines (checked).
-
-Ours:
-```c
-while (*(*message)++ != 10)		//	Get and drop eoln
-	;
-...
-if (**message != 10)
-	while (*(*message)++ != 10)		//	Get and drop eoln
-...
-while (*message++ != 10)
-	;
-```
-
-Proposed repair:
-```c
-With the buffer 0-terminated (see get_briefing_message entry):
-get_message_num/get_message_name: while (**message && *(*message)++ != 10) ;
-get_message_name copy loop: while (**message && (**message != ' ') && (**message != 10)) {
-$F and ';': while (*message && *message++ != 10) ;
-$P: while (*message && *message != 10) message++; if (*message) message++;
-```
-
 ### C0760. Weapon vclip with play_time 0 in damaged data hangs the renderer
 
 `main/vclip.c` draw_weapon_vclip, line 113 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 7d36df315](https://github.com/dxx-rebirth/dxx-rebirth/commit/7d36df315e5a9d1691ab316aaba54afcf59966fd), [DXX-Rebirth 1f333868e](https://github.com/dxx-rebirth/dxx-rebirth/commit/1f333868eb16a5d4e30842926ac21adc0dfb461c)
@@ -4457,6 +4430,14 @@ $R<n> stores n unchecked in robot_num, and show_spinning_robot_frame() uses Robo
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H14: "printf with a null format string". MAP.md H14 "Missing briefing picture calls printf with a null format string" (Menus, controls, original main/titles.c:623, D1X main/titles.c:665, confidence high, checked): A debug line written as printf(0, ...) instead of mprintf((0, ...)) runs when a briefing PCX cannot be loaded. DOS prints whatever is at address 0; elsewhere it crashes. Only reachable with missing or broken data files. D1X commented it out. The fix turns it into mprintf((0, ...)).
+
+### C0742. Briefing parser loops skip to newline without an end test and run off the text
+
+`main/titles.c` get_message_num, line 631 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 6dc900f51](https://github.com/dxx-rebirth/dxx-rebirth/commit/6dc900f51d90cb33e95f99d0b880091b5ad4ec0f), [DXX-Rebirth 1335af4b5](https://github.com/dxx-rebirth/dxx-rebirth/commit/1335af4b5127688e1d8654a1e42f066ce452d8b3)
+
+Fixed by the commit "Stop briefing line skips at the end of the text".
+
+get_message_num() and get_message_name() drop the rest of the line with while (*(*message)++ != 10), and show_briefing_message() does the same for $F, for ';' comment lines and for $P. None of them stops at the end of the buffer (which has no terminator either, see the get_briefing_message entry). A briefing/ending text whose last line is a command or comment without a final newline (truncated or hand-edited file) makes the loop read past the heap block until some byte 10 appears, and parsing continues there. Stock texts end in newlines (checked).
 
 ### C0759. Each Alt-F2 save from a briefing leaks a full-screen canvas
 
