@@ -456,7 +456,7 @@ int pick_connected_segment(object *objp, int max_depth)
 			int	snrand = side_rand[sidenum];
 			int	wall_num = segp->sides[snrand].wall_num;
 
-			if (((wall_num == -1) && (segp->children[snrand] > -1)) || door_is_openable_by_player(segp, snrand)) {
+			if (((wall_num == -1) || door_is_openable_by_player(segp, snrand)) && IS_CHILD(segp->children[snrand])) {
 				if (visited[segp->children[snrand]] == 0) {
 					seg_queue[head++] = segp->children[snrand];
 					visited[segp->children[snrand]] = 1;

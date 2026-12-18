@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-89 fixed, 246 open, 83 open and waiting for a decision.
+90 fixed, 245 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -129,7 +129,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0258 | `main/fireball.c` object_create_explosion_sub | Exploding wall reads Objects[-1] to decide whether robots are damaged | DXX-Rebirth | fixed |
 | W01 | `main/fireball.c` object_create_explosion_sub | Explosion spin force: y and z of the player's own blasts halved once too often |  | fixed |
 | S01 | `main/fireball.c` door_is_openable_by_player | Reads Walls[-1] when a side has no wall |  | fixed |
-| C0262 | `main/fireball.c` pick_connected_segment | Net drop path search follows an openable wall without a child segment | DXX-Rebirth | open |
+| C0262 | `main/fireball.c` pick_connected_segment | Net drop path search follows an openable wall without a child segment | DXX-Rebirth | fixed |
 | C0244 | `main/fireball.c` choose_drop_segment | Net powerup drop reads Segments[-1].special when no segment is found | DXX-Rebirth, DXX-Redux | fixed |
 | C0261 | `main/fireball.c` object_nearby_aux | Robot dropping a weapon at the exit walks the object list of Segments[-2] |  | fixed |
 | W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | fixed |
@@ -2143,25 +2143,6 @@ if (var != NUM_VARS) {		//incomplete file, no exit sequence
 	cfclose(ifile);
 	return;
 }
-```
-
-### C0262. Net drop path search follows an openable wall without a child segment
-
-`main/fireball.c` pick_connected_segment, line 459 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth c298eb435](https://github.com/dxx-rebirth/dxx-rebirth/commit/c298eb4351a30d66418bb3cde45caee627a70df9)
-
-The condition accepts door_is_openable_by_player (any wall that is not a locked door or WALL_CLOSED) without testing the child, so a wall on a side with children -1 or -2 makes visited[] and depth[] (stack arrays) be written at a negative index and the negative number is queued; the queue check at line 474 then returns -1. Only caller is choose_drop_segment (multiplayer). C0262's point about glibc rand does not apply: our rand() is 15 bit, so ind1/ind2 stay 0..5.
-
-Ours:
-```c
-if (((wall_num == -1) && (segp->children[snrand] > -1)) || door_is_openable_by_player(segp, snrand)) {
-	if (visited[segp->children[snrand]] == 0) {
-		seg_queue[head++] = segp->children[snrand];
-		visited[segp->children[snrand]] = 1;
-```
-
-Proposed repair:
-```c
-if (((wall_num == -1) || door_is_openable_by_player(segp, snrand)) && IS_CHILD(segp->children[snrand])) {
 ```
 
 ### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
@@ -6732,6 +6713,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/fireball.c reads Walls[-1] when a side has no wall. The wall type was read before the test for wall_num == -1; the fix reads it after the test. BUGS.md has no ID for this row; S01 is made up.
+
+### C0262. Net drop path search follows an openable wall without a child segment
+
+`main/fireball.c` pick_connected_segment, line 459 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth c298eb435](https://github.com/dxx-rebirth/dxx-rebirth/commit/c298eb4351a30d66418bb3cde45caee627a70df9)
+
+Fixed by the commit "Follow only sides with a child in the drop search".
+
+The condition accepts door_is_openable_by_player (any wall that is not a locked door or WALL_CLOSED) without testing the child, so a wall on a side with children -1 or -2 makes visited[] and depth[] (stack arrays) be written at a negative index and the negative number is queued; the queue check at line 474 then returns -1. Only caller is choose_drop_segment (multiplayer). C0262's point about glibc rand does not apply: our rand() is 15 bit, so ind1/ind2 stay 0..5.
 
 ### C0244. Net powerup drop reads Segments[-1].special when no segment is found
 
