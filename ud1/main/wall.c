@@ -869,6 +869,11 @@ void wall_toggle(segment *seg, int side)
 	Assert( seg-Segments <= Highest_segment_index);
 	Assert( side < MAX_SIDES_PER_SEGMENT );
 
+	if (seg < Segments || seg-Segments > Highest_segment_index || side < 0 || side >= MAX_SIDES_PER_SEGMENT) {
+		mprintf((0, "Illegal wall_toggle\n"));
+		return;
+	}
+
 	wall_num = seg->sides[side].wall_num;
 
 	if (wall_num == -1) {

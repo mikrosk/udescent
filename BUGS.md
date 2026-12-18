@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-263 fixed, 81 open, 74 open and waiting for a decision.
+264 fixed, 80 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -404,7 +404,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0763 | `main/wall.c` wall_damage | Blastable wall without a wall on its back side writes Walls[-1] | DXX-Rebirth | fixed |
 | C0774 | `main/wall.c` wall_open_door | Door without a wall on its back side writes Walls[-1] when opened and closed | DXX-Rebirth | fixed |
 | C0772 | `main/wall.c` wall_illusion_off | Trigger switching a one-sided illusion wall writes Walls[-1].flags | DXX-Rebirth | fixed |
-| C0780 | `main/wall.c` wall_toggle | Trigger or demo with a bad segment/side number toggles memory outside the level | DXX-Rebirth | open |
+| C0780 | `main/wall.c` wall_toggle | Trigger or demo with a bad segment/side number toggles memory outside the level | DXX-Rebirth | fixed |
 | C0762 | `main/wall.c` remove_obsolete_stuck_objects | Flare stuck in door wall 0 stays hanging in the doorway after it opens | DXX-Rebirth | fixed |
 | C0767 | `main/wall.c` kill_stuck_objects | Opening door can cut short an unrelated shot that reused a dead flare's slot | DXX-Rebirth | fixed |
 | B08 | `main/weapon.c` player_has_weapon | Fusion cannon without energy stayed selected instead of switching weapon | D1X bugfix | open, see REVIEW.md |
@@ -2476,28 +2476,6 @@ if (seg->sides[side].tmap_num >= MAX_TEXTURES || (seg->sides[side].tmap_num2 & 0
 	return 0;
 ```
 
-### C0780. Trigger or demo with a bad segment/side number toggles memory outside the level
-
-`main/wall.c` wall_toggle, line 849 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 0df714622](https://github.com/dxx-rebirth/dxx-rebirth/commit/0df71462268aa888ec0b5e18341c943cf12fb9d5), [DXX-Rebirth 065662118](https://github.com/dxx-rebirth/dxx-rebirth/commit/0656621186bfbdade65e6458101ee5eec67033c2)
-
-wall_toggle() is called with &Segments[Triggers[n].seg[i]] (switch.c), &Segments[ControlCenterTriggers.seg[i]] (cntrlcen.c) and &Segments[segnum] from a demo's ND_EVENT_WALL_TOGGLE (newdemo.c), all values read from files. Its range checks for segment and side are Asserts. A segment number past Highest_segment_index reads a leftover or zero segment (wall_num 0 there toggles Walls[0]) or memory past Segments[]; side >= 6 reads the next segment's data; the wall number found may then open a door or blast a wall that has nothing to do with the trigger.
-
-Ours:
-```c
-Assert( seg-Segments <= Highest_segment_index);
-Assert( side < MAX_SIDES_PER_SEGMENT );
-
-wall_num = seg->sides[side].wall_num;
-```
-
-Proposed repair:
-```c
-if (seg < Segments || seg-Segments > Highest_segment_index || side < 0 || side >= MAX_SIDES_PER_SEGMENT) {
-	mprintf((0, "Illegal wall_toggle\n"));
-	return;
-}
-```
-
 ### C0021. Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays
 
 `texmap/ntmap.c` draw_tmap, line 1042 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96)
@@ -4496,6 +4474,14 @@ wall_open_door() sets Walls[csegp->sides[Connectside].wall_num].state and stores
 Fixed by the commit "Handle illusion walls without a back side wall".
 
 wall_illusion_off()/wall_illusion_on() (called from switch.c triggers) check only the front wall_num; the back side's wall_num and cside are not checked (cside only by Assert). For an illusion wall without a wall on the connected side, Walls[-1].flags is changed. The connecting segment is looked up before the wall_num test, but that is only a read of Segments[-1] when the side has no child, followed by the return. Not in stock levels or the add-ons in ~/descent1/missions (checked).
+
+### C0780. Trigger or demo with a bad segment/side number toggles memory outside the level
+
+`main/wall.c` wall_toggle, line 849 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 0df714622](https://github.com/dxx-rebirth/dxx-rebirth/commit/0df71462268aa888ec0b5e18341c943cf12fb9d5), [DXX-Rebirth 065662118](https://github.com/dxx-rebirth/dxx-rebirth/commit/0656621186bfbdade65e6458101ee5eec67033c2)
+
+Fixed by the commit "Reject wall toggles outside the level".
+
+wall_toggle() is called with &Segments[Triggers[n].seg[i]] (switch.c), &Segments[ControlCenterTriggers.seg[i]] (cntrlcen.c) and &Segments[segnum] from a demo's ND_EVENT_WALL_TOGGLE (newdemo.c), all values read from files. Its range checks for segment and side are Asserts. A segment number past Highest_segment_index reads a leftover or zero segment (wall_num 0 there toggles Walls[0]) or memory past Segments[]; side >= 6 reads the next segment's data; the wall number found may then open a door or blast a wall that has nothing to do with the trigger.
 
 ### C0762. Flare stuck in door wall 0 stays hanging in the doorway after it opens
 
