@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-205 fixed, 130 open, 83 open and waiting for a decision.
+206 fixed, 129 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -271,7 +271,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W17 | `main/multi.c` multi_message_feedback | Loops over the players to search the two team names, reads past team_name |  | fixed |
 | W18 | `main/multi.c` multi_message_feedback | Player names copied into the 200 byte feedback_result without a bound |  | fixed |
 | C0528 | `main/multi.c` multi_message_feedback | Message feedback line with '%' in a name is used as printf format | DXX-Rebirth | fixed |
-| C0543 | `main/multi.c` multi_send_macro | Taunt macro without terminator from the pilot file overflows Network_message | DXX-Rebirth | open |
+| C0543 | `main/multi.c` multi_send_macro | Taunt macro without terminator from the pilot file overflows Network_message | DXX-Rebirth | fixed |
 | C0530 | `main/multi.c` multi_message_input_sub | Splitting an over-long chat line copies between overlapping parts with strcpy | DXX-Rebirth | open |
 | C0515 | `main/multi.c` multi_do_fire | Remote homing missiles chase the object with the sender's local number | DXX-Rebirth | open, see REVIEW.md |
 | C0518 | `main/multi.c` multi_do_message | Received chat text without terminator is read past its 35 byte field |  | fixed |
@@ -2179,27 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0543. Taunt macro without terminator from the pilot file overflows Network_message
-
-`main/multi.c` multi_send_macro, line 1033 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth fc30cdcc9](https://github.com/dxx-rebirth/dxx-rebirth/commit/fc30cdcc9b656b6d7b4c93aecd3f953fc692fd8b)
-
-read_player_file reads each macro as a raw block of MAX_MESSAGE_LEN = 35 bytes (playsave.c:454) and never terminates it. multi_send_macro copies it with strcpy into Network_message[35] and prints it with '%s'; a damaged pilot file whose macro has no NUL makes strcpy run on into the next macro (or past the array for the 4th) and write past Network_message. Only reachable when the macro is sent in a multiplayer game.
-
-Ours:
-```c
-strcpy(Network_message, Network_message_macro[key]);
-Network_message_reciever = 100;
-
-HUD_init_message("%s '%s'", TXT_SENDING, Network_message);
-```
-
-Proposed repair:
-```c
-/* playsave.c, after reading the macros: */
-for (i = 0; i < 4; i++)
-	Network_message_macro[i][MAX_MESSAGE_LEN-1] = 0;
 ```
 
 ### C0530. Splitting an over-long chat line copies between overlapping parts with strcpy
@@ -4815,6 +4794,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Stop using HUD message text as a format string", together with another entry.
 
 feedback_result is assembled from Netgame.team_name and the callsigns of other players, both received from the network, and is then passed as the format argument of HUD_init_message. A '%s' or '%n' in a remote callsign or team name makes vsprintf read missing arguments (garbage text or a crash). C0412 (hud.c) is the same kind of fault in HUD_render_message_frame.
+
+### C0543. Taunt macro without terminator from the pilot file overflows Network_message
+
+`main/multi.c` multi_send_macro, line 1033 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth fc30cdcc9](https://github.com/dxx-rebirth/dxx-rebirth/commit/fc30cdcc9b656b6d7b4c93aecd3f953fc692fd8b)
+
+Fixed by the commit "Terminate taunt macros read from the pilot file".
+
+read_player_file reads each macro as a raw block of MAX_MESSAGE_LEN = 35 bytes (playsave.c:454) and never terminates it. multi_send_macro copies it with strcpy into Network_message[35] and prints it with '%s'; a damaged pilot file whose macro has no NUL makes strcpy run on into the next macro (or past the array for the 4th) and write past Network_message. Only reachable when the macro is sent in a multiplayer game.
 
 ### C0518. Received chat text without terminator is read past its 35 byte field
 

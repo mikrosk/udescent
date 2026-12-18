@@ -453,6 +453,8 @@ int read_player_file()
 		for (i = 0; i < 4; i++)
 			if (fread(Network_message_macro[i], len, 1, file) != 1)
 				{errno_ret = errno; break;}
+		for (i = 0; i < 4; i++)
+			Network_message_macro[i][MAX_MESSAGE_LEN-1] = 0;
 		#else
 		i = 0;
 		fseek( file, 4*len, SEEK_CUR );
