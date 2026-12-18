@@ -909,8 +909,12 @@ int load_game_data(CFILE *LoadFile)
 
 	if (game_top_fileinfo.fileinfo_version >= 14) {	//load mine filename
 		char *p=Current_level_name;
+		int c;
 		//must do read one char at a time, since no cfgets()
-		do *p = cfgetc(LoadFile); while (*p++!=0);
+		while ((c = cfgetc(LoadFile)) != 0 && c != EOF)
+			if (p < Current_level_name+LEVEL_NAME_LEN-1)
+				*p++ = c;
+		*p = 0;
 	}
 	else
 		Current_level_name[0]=0;

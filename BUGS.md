@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-250 fixed, 94 open, 74 open and waiting for a decision.
+251 fixed, 93 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -179,7 +179,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | open |
 | C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | open |
 | C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | open |
-| C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | open |
+| C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | fixed |
 | C0325 | `main/gamesave.c` load_game_data | POF name count from the level file overruns Save_pof_names | Chocolate Descent, DXX-Redux, DXX-Rebirth | open |
 | C0357 | `main/gamesave.c` load_game_data | Level pof name count and model numbers unchecked: global overrun and out-of-range name read | DXX-Rebirth | open |
 | C0324 | `main/gamesave.c` load_game_data | Level with too many objects, walls, doors, triggers or matcens overruns the global arrays | Chocolate Descent, DXX-Redux | fixed |
@@ -1432,29 +1432,6 @@ if (obj->rtype.pobj_info.model_num < 0 || obj->rtype.pobj_info.model_num >= N_po
 /* load_game_data, after reading each wall */
 if (Walls[i].clip_num >= Num_wall_anims || Walls[i].clip_num < -1)
 	Walls[i].clip_num = -1;
-```
-
-### C0329. Long or unterminated level name in the level file overruns Current_level_name
-
-`main/gamesave.c` load_game_data, line 906 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth d9d79d3c9](https://github.com/dxx-rebirth/dxx-rebirth/commit/d9d79d3c9ffa4ee097b53f62b8f2a457d679f805), [DXX-Rebirth c993c5d03](https://github.com/dxx-rebirth/dxx-rebirth/commit/c993c5d039d4fa5781fb610ef6ed90b6c117546d), [DXX-Rebirth 8fe9b8322](https://github.com/dxx-rebirth/dxx-rebirth/commit/8fe9b8322d6cf09fa648ea0688a6e48276e954d9)
-
-For level version >= 14 the name is copied with cfgetc until a 0 byte into Current_level_name[LEVEL_NAME_LEN=36] (gameseq.c) without a bound, so a name of 36 or more characters writes past the array into the next globals. At end of file cfgetc returns EOF (-1), stored as 0xff (char is unsigned) which is not 0, so the loop never ends and writes 0xff until it faults. Stock names are 6-19 characters.
-
-Ours:
-```c
-char *p=Current_level_name;
-//must do read one char at a time, since no cfgets()
-do *p = cfgetc(LoadFile); while (*p++!=0);
-```
-
-Proposed repair:
-```c
-char *p=Current_level_name;
-int c;
-while ((c = cfgetc(LoadFile)) != 0 && c != EOF)
-	if (p < Current_level_name+LEVEL_NAME_LEN-1)
-		*p++ = c;
-*p = 0;
 ```
 
 ### C0325. POF name count from the level file overruns Save_pof_names
@@ -3620,6 +3597,14 @@ StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the chea
 Fixed by the commit "Clear the matcen creator of objects read from levels".
 
 read_object never writes matcen_creator and reset_objects/init_objects do not clear Objects[], so a robot loaded into slot i keeps the value of the object that used slot i before. A robot gated in by a boss has matcen_creator BOSS_GATE_MATCEN_NUM (-1): if it is still alive when a boss level ends (or the game is aborted), and the next level loads a robot into the same slot, that robot is treated as boss-gated: a weapon drop that is turned into energy is dropped as nothing (fireball.c:675), and on a boss level it counts against the gate limit (ai.c:2117). The matcen counter in fuelcen.c:625 is not affected: matcen_creator is a signed char, so (matcen_creator^0x80) is negative for matcen robots and never equals a station number (that limit never works, in the original too). Unsettled: whether a stock boss level's gated robots really occupy slots that the next stock level fills with robots (depends on the object counts of the levels, not checked).
+
+### C0329. Long or unterminated level name in the level file overruns Current_level_name
+
+`main/gamesave.c` load_game_data, line 906 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth d9d79d3c9](https://github.com/dxx-rebirth/dxx-rebirth/commit/d9d79d3c9ffa4ee097b53f62b8f2a457d679f805), [DXX-Rebirth c993c5d03](https://github.com/dxx-rebirth/dxx-rebirth/commit/c993c5d039d4fa5781fb610ef6ed90b6c117546d), [DXX-Rebirth 8fe9b8322](https://github.com/dxx-rebirth/dxx-rebirth/commit/8fe9b8322d6cf09fa648ea0688a6e48276e954d9)
+
+Fixed by the commit "Bound the level name read from a level file".
+
+For level version >= 14 the name is copied with cfgetc until a 0 byte into Current_level_name[LEVEL_NAME_LEN=36] (gameseq.c) without a bound, so a name of 36 or more characters writes past the array into the next globals. At end of file cfgetc returns EOF (-1), stored as 0xff (char is unsigned) which is not 0, so the loop never ends and writes 0xff until it faults. Stock names are 6-19 characters.
 
 ### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
 
