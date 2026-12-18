@@ -1072,6 +1072,12 @@ int load_game_data(CFILE *LoadFile)
 					Triggers[i].seg[j] = read_short(LoadFile);
 				for (j=0; j<MAX_WALLS_PER_LINK; j++ )
 					Triggers[i].side[j] = read_short(LoadFile);
+				if (Triggers[i].num_links < 0 || Triggers[i].num_links > MAX_WALLS_PER_LINK)
+					Triggers[i].num_links = 0;
+				for (j=0; j<Triggers[i].num_links; j++ )
+					if (Triggers[i].seg[j] < 0 || Triggers[i].seg[j] > Highest_segment_index ||
+					    Triggers[i].side[j] < 0 || Triggers[i].side[j] >= MAX_SIDES_PER_SEGMENT)
+						Triggers[i].num_links = j;
 			}
 		}
 	}
