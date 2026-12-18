@@ -1331,7 +1331,7 @@ void free_object_slots(int num_used)
 		num_to_free = olind;
 	}
 
-	for (i=0; i<num_to_free; i++)
+	for (i=0; i<olind && num_to_free>0; i++)
 		if (Objects[obj_list[i]].type == OBJ_DEBRIS) {
 			num_to_free--;
 			mprintf((0, "Freeing   DEBRIS object %3i\n", obj_list[i]));
@@ -1341,7 +1341,7 @@ void free_object_slots(int num_used)
 	if (!num_to_free)
 		return;
 
-	for (i=0; i<num_to_free; i++)
+	for (i=0; i<olind && num_to_free>0; i++)
 		if (Objects[obj_list[i]].type == OBJ_FIREBALL  &&  Objects[obj_list[i]].ctype.expl_info.delete_objnum==-1) {
 			num_to_free--;
 			mprintf((0, "Freeing FIREBALL object %3i\n", obj_list[i]));
@@ -1351,7 +1351,7 @@ void free_object_slots(int num_used)
 	if (!num_to_free)
 		return;
 
-	for (i=0; i<num_to_free; i++)
+	for (i=0; i<olind && num_to_free>0; i++)
 		if ((Objects[obj_list[i]].type == OBJ_WEAPON) && (Objects[obj_list[i]].id == FLARE_ID)) {
 			num_to_free--;
 			mprintf((0, "Freeing    FLARE object %3i\n", obj_list[i]));
@@ -1361,7 +1361,7 @@ void free_object_slots(int num_used)
 	if (!num_to_free)
 		return;
 
-	for (i=0; i<num_to_free; i++)
+	for (i=0; i<olind && num_to_free>0; i++)
 		if ((Objects[obj_list[i]].type == OBJ_WEAPON) && (Objects[obj_list[i]].id != FLARE_ID)) {
 			num_to_free--;
 			mprintf((0, "Freeing   WEAPON object %3i\n", obj_list[i]));
