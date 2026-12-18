@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-159 fixed, 178 open, 81 open and waiting for a decision.
+162 fixed, 175 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -53,7 +53,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | open |
 | C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | open |
 | C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | open |
-| C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | open |
+| C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | fixed |
 | C0084 | `cfile/cfile.c` cfread | Negative size from a damaged file passes cfread's end check and overflows the buffer | Chocolate Descent | open |
 | G22 | `fix/fix.asm` fix_asin | C arcsine and arccosine return the wrong result for exactly -1.0 | D1X bugfix | open, see REVIEW.md |
 | G20 | `fix/fix.asm` fix_atan2 | D1X assembly atan2 uses the wrong table for negative sines, up to 3 degrees off | D1X bugfix | open, see REVIEW.md |
@@ -115,14 +115,14 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G17 | `main/controls.c` read_flying_controls | Player can turn the view while dead; weapon and thrust input is ignored | D1X bugfix | open, see REVIEW.md |
 | C0216 | `main/controls.c` read_flying_controls | Idle ship wiggle grows with the frame rate and shrinks on slow machines | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
 | C0221 | `main/credits.c` credits_show | Missing stars.pcx: credits return with three fonts leaked and the credits palette active | DXX-Rebirth | fixed |
-| C0218 | `main/credits.c` credits_show | Empty decoded line in credits.txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
+| C0218 | `main/credits.c` credits_show | Empty decoded line in credits.txb makes the decode loop overwrite the stack | DXX-Rebirth | fixed |
 | C0222 | `main/credits.c` credits_show | A '%' in a credits line is used as printf format: garbage text or crash | DXX-Rebirth | open |
 | C0223 | `main/effects.c` do_special_effects | Effect clip with frame time 0 in the pig freezes the game in an endless loop | DXX-Rebirth | open |
 | C0238 | `main/endlevel.c` start_endlevel_sequence | Demo recorded leaving a level in rear view keeps rear view on in the next level | DXX-Rebirth | fixed |
 | C0239 | `main/endlevel.c` start_endlevel_sequence | Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel | DXX-Rebirth | fixed |
 | W15 | `main/endlevel.c` do_endlevel_flythrough | entry_side unset on the first segment of the exit flythrough |  | fixed |
 | C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | fixed |
-| C0232 | `main/endlevel.c` load_endlevel_data | Empty decoded line in a level .txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
+| C0232 | `main/endlevel.c` load_endlevel_data | Empty decoded line in a level .txb makes the decode loop overwrite the stack | DXX-Rebirth | fixed |
 | C0234 | `main/endlevel.c` load_endlevel_data | Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit | DXX-Rebirth | fixed |
 | C0236 | `main/endlevel.c` load_endlevel_data | Incomplete .END/.TXB file still enables the exit sequence with null bitmaps | Chocolate Descent | fixed |
 | W09 | `main/endlevel.c` load_endlevel_data | exit_side unset when the level has no exit side |  | fixed |
@@ -1007,33 +1007,6 @@ Proposed repair:
 /* and stop reading (warn, keep the first 250) instead of exit(1) when the table is full */
 ```
 
-### C0077. Last line of a text file without final newline is lost
-
-`cfile/cfile.c` cfgets, line 343 · minor · third-party levels or missions · source: [DXX-Rebirth b3c953375](https://github.com/dxx-rebirth/dxx-rebirth/commit/b3c953375c06a5e56bc3f7fb9d6a43ff5b1973fc)
-
-When the end of the file is reached inside a line, cfgets terminates the partial line but returns NULL, so songs_init, the endlevel data reader and credits stop and drop that line. All stock .txb files and descent.sng end with a newline (checked in DESCENT.HOG), so only files from mission hogs or edited files are affected; a mission level .txb without final newline loses its last exit-data line. The CR removal also drops encoded byte 13 in .txb lines (it decodes to 0x93); no stock .txb contains byte 13. Note for the fix: stock descent.sng ends with a ^Z byte after the last newline, which the current code drops and a fixed cfgets would return as a line.
-
-Ours:
-```c
-do {
-	if (fp->raw_position >= fp->size ) {
-		*buf = 0;
-		return NULL;
-	}
-	c = fgetc( fp->file );
-	fp->raw_position++;
-} while ( c == 13 );
-```
-
-Proposed repair:
-```c
-	if (fp->raw_position >= fp->size ) {
-		*buf = 0;
-		return buf == t ? NULL : t;
-	}
-/* songs.c: skip lines that start with 0x1a (DOS end of file) */
-```
-
 ### C0084. Negative size from a damaged file passes cfread's end check and overflows the buffer
 
 `cfile/cfile.c` cfread, line 360 · memory or data corruption · damaged or hostile file · source: Chocolate Descent, current code
@@ -1731,26 +1704,6 @@ if (count == 7 && oc>=0 && oc<NDL && od>=0 && od<NDL && wd>=0 && wd<NDL
     && wrd>=0 && wrd<NDL && da>=0 && da<NDL && sc>=0 && sc<NDL) {
 ```
 
-### C0218. Empty decoded line in credits.txb makes the decode loop overwrite the stack
-
-`main/credits.c` credits_show, line 256 · crash or hang · damaged or hostile file · source: [DXX-Rebirth d9e23370f](https://github.com/dxx-rebirth/dxx-rebirth/commit/d9e23370f9046ce14be9bcc11f27a7434a804262), [DXX-Rebirth 1d3395cad](https://github.com/dxx-rebirth/dxx-rebirth/commit/1d3395cad167f88d41839b1e18da44d70b4b9304)
-
-strlen() returns size_t, so for a line whose first byte is 0 strlen()-1 is 0xFFFFFFFF and i < that is true for every int i (after INT_MAX, -fwrapv makes i negative, which converts to a huge unsigned value). The loop rotates and xors bytes from buffer[buffer_line] onward through the stack until it faults. cfgets returns such a line when the raw file has a 0 byte at the start of a line (the encoding of character 0xA7). The stock credits.txb (the 1.5 hog has no credits.tex, so this path is used) has no 0 byte; a damaged or edited file triggers it.
-
-Ours:
-```c
-for (i = 0; i < strlen(buffer[buffer_line]) - 1; i++) {
-	encode_rotate_left(&(buffer[buffer_line][i]));
-	buffer[buffer_line][i] ^= BITMAP_TBL_XOR;
-	encode_rotate_left(&(buffer[buffer_line][i]));
-}
-```
-
-Proposed repair:
-```c
-for (i = 0; i < (int)strlen(buffer[buffer_line]) - 1; i++) {
-```
-
 ### C0222. A '%' in a credits line is used as printf format: garbage text or crash
 
 `main/credits.c` credits_show, line 308 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b5b72b3ae](https://github.com/dxx-rebirth/dxx-rebirth/commit/b5b72b3ae32a7105e5645fdbcbe802893b8b5da2)
@@ -1796,26 +1749,6 @@ if (ec->vc.frame_time <= 0)
 	continue;
 
 ec->time_left -= FrameTime;
-```
-
-### C0232. Empty decoded line in a level .txb makes the decode loop overwrite the stack
-
-`main/endlevel.c` load_endlevel_data, line 1562 · crash or hang · damaged or hostile file · source: [DXX-Rebirth d9e23370f](https://github.com/dxx-rebirth/dxx-rebirth/commit/d9e23370f9046ce14be9bcc11f27a7434a804262)
-
-Same size_t wrap as in credits_show: a line whose first raw byte is 0 has strlen 0, strlen(line)-1 is 0xFFFFFFFF, and the loop rotates and xors bytes past the 80 byte line[] through the stack until it faults. The loop also assumes the last character is '\n'; a line longer than 79 characters is split by cfgets and its last character is left undecoded. The stock level*.txb files decode cleanly (checked); a damaged or custom .txb triggers it.
-
-Ours:
-```c
-for (i = 0; i < strlen(line) - 1; i++) {
-	encode_rotate_left(&(line[i]));
-	line[i] = line[i] ^ BITMAP_TBL_XOR;
-	encode_rotate_left(&(line[i]));
-}
-```
-
-Proposed repair:
-```c
-for (i = 0; i < (int)strlen(line) - 1; i++) {
 ```
 
 ### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
@@ -5046,6 +4979,14 @@ Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the same bug as MAP.md B23 "Copying a strip under 4 pixels wide to an unaligned address overruns memory" (original 2d/bitblt.c:128, D1X 2d/bitblt.c:169, confidence medium, checked); BUGS.md: "B23 is A12". MAP.md B23: the inline assembly block copy first copies 1-3 bytes to align the destination and subtracts them from the count without checking that the count is that large. With 1 or 2 pixels left the count goes negative and REP MOVSD runs over about 4 GB, so the game crashes. It needs an opaque bitmap clipped to a 1-3 pixel strip, which is rare. D1X only avoids it in its C build and in the cockpit copy (both use memcpy); its assembly version in 2d/linear.h still has the fault. The fix copies counts below 4 byte by byte without aligning.
 
+### C0077. Last line of a text file without final newline is lost
+
+`cfile/cfile.c` cfgets, line 343 · minor · third-party levels or missions · source: [DXX-Rebirth b3c953375](https://github.com/dxx-rebirth/dxx-rebirth/commit/b3c953375c06a5e56bc3f7fb9d6a43ff5b1973fc)
+
+Fixed by the commit "Keep a last line that has no newline".
+
+When the end of the file is reached inside a line, cfgets terminates the partial line but returns NULL, so songs_init, the endlevel data reader and credits stop and drop that line. All stock .txb files and descent.sng end with a newline (checked in DESCENT.HOG), so only files from mission hogs or edited files are affected; a mission level .txb without final newline loses its last exit-data line. The CR removal also drops encoded byte 13 in .txb lines (it decodes to 0x93); no stock .txb contains byte 13. Note for the fix: stock descent.sng ends with a ^Z byte after the last newline, which the current code drops and a fixed cfgets would return as a line.
+
 ### W13. Size unset for a picture that is neither PBM nor ILBM
 
 `iff/iff.c` parse_body, line 429
@@ -5158,6 +5099,14 @@ Fixed by the commit "Restore fonts and palette when stars.pcx fails".
 
 gr_use_palette_table("credits.256") and three gr_init_font calls (each mallocs the font) run before stars.pcx is read. If pcx_read_bitmap fails, the function only closes the file and returns: the fonts are never freed (again on every later try), the palette was faded out by the menu caller and is not faded back in, and credits.256 with its fade table stays loaded instead of palette.256, so the menus are drawn with the credits palette. The stock hog contains stars.pcx.
 
+### C0218. Empty decoded line in credits.txb makes the decode loop overwrite the stack
+
+`main/credits.c` credits_show, line 256 · crash or hang · damaged or hostile file · source: [DXX-Rebirth d9e23370f](https://github.com/dxx-rebirth/dxx-rebirth/commit/d9e23370f9046ce14be9bcc11f27a7434a804262), [DXX-Rebirth 1d3395cad](https://github.com/dxx-rebirth/dxx-rebirth/commit/1d3395cad167f88d41839b1e18da44d70b4b9304)
+
+Fixed by the commit "Keep a last line that has no newline", together with another entry.
+
+strlen() returns size_t, so for a line whose first byte is 0 strlen()-1 is 0xFFFFFFFF and i < that is true for every int i (after INT_MAX, -fwrapv makes i negative, which converts to a huge unsigned value). The loop rotates and xors bytes from buffer[buffer_line] onward through the stack until it faults. cfgets returns such a line when the raw file has a 0 byte at the start of a line (the encoding of character 0xA7). The stock credits.txb (the 1.5 hog has no credits.tex, so this path is used) has no 0 byte; a damaged or edited file triggers it.
+
 ### C0238. Demo recorded leaving a level in rear view keeps rear view on in the next level
 
 `main/endlevel.c` start_endlevel_sequence, line 411 · wrong drawing · demo file · source: [DXX-Rebirth e2607aaff](https://github.com/dxx-rebirth/dxx-rebirth/commit/e2607aaff139de29cbf9a683bcf8eeed6866f023)
@@ -5189,6 +5138,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Do not read Segments[-2] in the exit flythrough".
 
 When the player (and later the camera) enters exit_segnum, matt_find_connect_side finds the entry side and the opposite side is the one whose child is -2. The test only calls find_exit_side for -1, so compute_segment_center is called on Segments[-2], memory before the array, and uses its 8 garbage shorts as indexes into Vertices[] (up to 32767*12 bytes either way). The result sets headvec and the target orientation for the last segment. Whether the wild Vertices read can fault depends on what the linker puts before Segments (not checked); otherwise the ship or camera turns toward a garbage direction in that segment.
+
+### C0232. Empty decoded line in a level .txb makes the decode loop overwrite the stack
+
+`main/endlevel.c` load_endlevel_data, line 1562 · crash or hang · damaged or hostile file · source: [DXX-Rebirth d9e23370f](https://github.com/dxx-rebirth/dxx-rebirth/commit/d9e23370f9046ce14be9bcc11f27a7434a804262)
+
+Fixed by the commit "Keep a last line that has no newline", together with another entry.
+
+Same size_t wrap as in credits_show: a line whose first raw byte is 0 has strlen 0, strlen(line)-1 is 0xFFFFFFFF, and the loop rotates and xors bytes past the 80 byte line[] through the stack until it faults. The loop also assumes the last character is '\n'; a line longer than 79 characters is split by cfgets and its last character is left undecoded. The stock level*.txb files decode cleanly (checked); a damaged or custom .txb triggers it.
 
 ### C0234. Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit
 

@@ -342,7 +342,7 @@ char * cfgets( char * buf, size_t n, CFILE * fp )
 		do {
 			if (fp->raw_position >= fp->size ) {
 				*buf = 0;
-				return NULL;
+				return buf == t ? NULL : t;
 			}
 			c = fgetc( fp->file );
 			fp->raw_position++;
