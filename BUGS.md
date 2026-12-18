@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-234 fixed, 101 open, 83 open and waiting for a decision.
+235 fixed, 100 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -400,7 +400,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | fixed |
 | C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | open |
 | C0764 | `main/wall.c` check_transparency | Level side texture number of 800 or more read out of Textures[] | DXX-Rebirth | open |
-| C0248 | `main/wall.c` wall_damage | Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1] | DXX-Rebirth | open |
+| C0248 | `main/wall.c` wall_damage | Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1] | DXX-Rebirth | fixed |
 | C0763 | `main/wall.c` wall_damage | Blastable wall without a wall on its back side writes Walls[-1] | DXX-Rebirth | fixed |
 | C0774 | `main/wall.c` wall_open_door | Door without a wall on its back side writes Walls[-1] when opened and closed | DXX-Rebirth | fixed |
 | C0772 | `main/wall.c` wall_illusion_off | Trigger switching a one-sided illusion wall writes Walls[-1].flags | DXX-Rebirth | fixed |
@@ -2936,36 +2936,6 @@ if (seg->sides[side].tmap_num >= MAX_TEXTURES || (seg->sides[side].tmap_num2 & 0
 	return 0;
 ```
 
-### C0248. Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1]
-
-`main/wall.c` wall_damage, line 339 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 4425f07e9](https://github.com/dxx-rebirth/dxx-rebirth/commit/4425f07e9d89acfedb2e2f0c85a9259bce53b648)
-
-wall_damage and blast_blastable_wall assume the wall has a partner wall on a connected side. With a blastable wall whose opposite side has no wall, find_connect_side succeeds but csegp->sides[Connectside].wall_num is -1: wall_damage writes Walls[-1].hps, blast_blastable_wall writes Walls[-1].flags and kill_stuck_objects(-1) matches every free Stuck_objects slot and sets lifeleft of whatever weapon object its stale objnum points to. With the wall on a side without child (children -1), csegp = &Segments[-1] and find_connect_side/wall_set_tmap_num read and write through it; do_exploding_wall_frame (fireball.c:1208-1211) repeats that for exploding clips. Stock levels pair their walls; this needs a level made with another editor. Rebirth's own commit fixed its rewrite, the fault in our code is the original one.
-
-Ours:
-```c
-csegp = &Segments[seg->children[side]];
-Connectside = find_connect_side(seg, csegp);
-Assert(Connectside != -1);
-
-Walls[seg->sides[side].wall_num].hps -= damage;
-Walls[csegp->sides[Connectside].wall_num].hps -= damage;
-```
-
-Proposed repair:
-```c
-if (!IS_CHILD(seg->children[side]))
-	return;
-csegp = &Segments[seg->children[side]];
-Connectside = find_connect_side(seg, csegp);
-if (Connectside == -1)
-	return;
-Walls[seg->sides[side].wall_num].hps -= damage;
-if (csegp->sides[Connectside].wall_num != -1)
-	Walls[csegp->sides[Connectside].wall_num].hps -= damage;
-(same tests in blast_blastable_wall and do_exploding_wall_frame)
-```
-
 ### C0780. Trigger or demo with a bad segment/side number toggles memory outside the level
 
 `main/wall.c` wall_toggle, line 849 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 0df714622](https://github.com/dxx-rebirth/dxx-rebirth/commit/0df71462268aa888ec0b5e18341c943cf12fb9d5), [DXX-Rebirth 065662118](https://github.com/dxx-rebirth/dxx-rebirth/commit/0656621186bfbdade65e6458101ee5eec67033c2)
@@ -4720,6 +4690,14 @@ load_screen_text() allocates exactly the file length and stores no terminating 0
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H13: "Briefing name without extension writes through a null pointer". MAP.md H13 "Briefing file name without an extension writes through a null pointer" (Menus, controls, original main/titles.c:971, D1X main/titles.c:1047, confidence high, checked): load_screen_text() cuts the name at strrchr(name,'.') without checking the result. A third-party .msn file may name its briefing without an extension; the original then stores a zero byte at address 0, which DOS lets pass and protected systems turn into a crash. The fix checks the pointer.
+
+### C0248. Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1]
+
+`main/wall.c` wall_damage, line 339 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 4425f07e9](https://github.com/dxx-rebirth/dxx-rebirth/commit/4425f07e9d89acfedb2e2f0c85a9259bce53b648)
+
+Fixed by the commit "Ignore blastable walls on sides without a way through".
+
+wall_damage and blast_blastable_wall assume the wall has a partner wall on a connected side. With a blastable wall whose opposite side has no wall, find_connect_side succeeds but csegp->sides[Connectside].wall_num is -1: wall_damage writes Walls[-1].hps, blast_blastable_wall writes Walls[-1].flags and kill_stuck_objects(-1) matches every free Stuck_objects slot and sets lifeleft of whatever weapon object its stale objnum points to. With the wall on a side without child (children -1), csegp = &Segments[-1] and find_connect_side/wall_set_tmap_num read and write through it; do_exploding_wall_frame (fireball.c:1208-1211) repeats that for exploding clips. Stock levels pair their walls; this needs a level made with another editor. Rebirth's own commit fixed its rewrite, the fault in our code is the original one.
 
 ### C0763. Blastable wall without a wall on its back side writes Walls[-1]
 

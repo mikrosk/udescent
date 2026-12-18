@@ -277,9 +277,13 @@ void blast_blastable_wall(segment *seg, int side)
 
 	Assert(seg->sides[side].wall_num != -1);
 
+	//	The wall on the other side changes with this one, so the side must lead to a segment that links back.
+	if (!IS_CHILD(seg->children[side]))
+		return;
 	csegp = &Segments[seg->children[side]];
 	Connectside = find_connect_side(seg, csegp);
-	Assert(Connectside != -1);
+	if (Connectside == -1)
+		return;
 
 	kill_stuck_objects(seg->sides[side].wall_num);
 	if (csegp->sides[Connectside].wall_num != -1)
@@ -333,9 +337,12 @@ void wall_damage(segment *seg, int side, fix damage)
 		int Connectside;
 		segment *csegp;
 
+		if (!IS_CHILD(seg->children[side]))
+			return;
 		csegp = &Segments[seg->children[side]];
 		Connectside = find_connect_side(seg, csegp);
-		Assert(Connectside != -1);
+		if (Connectside == -1)
+			return;
 		
 		Walls[seg->sides[side].wall_num].hps -= damage;
 		if (csegp->sides[Connectside].wall_num != -1)
