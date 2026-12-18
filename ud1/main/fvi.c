@@ -1203,7 +1203,8 @@ int fvi_sub(vms_vector *intp,int *ints,vms_vector *p0,int startseg,vms_vector *p
 										//copy seglist
 										if (flags&FQ_GET_SEGLIST) {
 											int ii;
-											for (ii=0;i<temp_n_segs && *n_segs<MAX_FVI_SEGS-1;)
+											*n_segs = 1;		//drop the path of a farther hit
+											for (ii=0;ii<temp_n_segs && *n_segs<MAX_FVI_SEGS-1;)
 												seglist[(*n_segs)++] = temp_seglist[ii++];
 										}
 
