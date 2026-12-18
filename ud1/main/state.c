@@ -289,6 +289,7 @@ extern int	Lunacy;
 extern int	Diff_save;
 extern void do_lunacy_on(void);
 extern void do_lunacy_off(void);
+extern void game_disable_cheats();
 
 int sc_last_item= 0;
 grs_bitmap *sc_bmp[NUM_SAVES];
@@ -917,6 +918,7 @@ int state_restore_all_sub(char *filename, int multi)
 	select_weapon(Secondary_weapon, 1, 0, 0);
 
 // Restore the difficulty level
+	game_disable_cheats();
 	fread( &Difficulty_level, sizeof(int), 1, fp );
 
 // Restore the cheats enabled flag
