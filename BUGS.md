@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-272 fixed, 72 open, 74 open and waiting for a decision.
+273 fixed, 71 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -376,7 +376,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | open |
 | C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | fixed |
 | C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | fixed |
-| C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | open |
+| C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | fixed |
 | C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | fixed |
 | C0732 | `main/switch.c` do_link | Trigger links with bad segment or side numbers index out of bounds | DXX-Rebirth | open |
 | C0730 | `main/switch.c` check_trigger_sub | Energy drain trigger makes player energy negative | DXX-Rebirth | fixed |
@@ -2214,28 +2214,6 @@ after the object loop, for each object != OBJ_NONE:
  if (obj->control_type==CT_AI && (obj->ctype.ai_info.CURRENT_STATE >= AI_MAX_STATE || obj->ctype.ai_info.GOAL_STATE >= AI_MAX_STATE))
   obj->ctype.ai_info.CURRENT_STATE = obj->ctype.ai_info.GOAL_STATE = AIS_REST;
 (same pattern for vclip_num, type)
-```
-
-### C0718. Matcen and fuel centre counts from a savegame overflow their arrays
-
-`main/state.c` state_restore_all_sub, line 1021 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 5c14cf870](https://github.com/dxx-rebirth/dxx-rebirth/commit/5c14cf870f4625d9eb588da170fe4fbbe73fbc85)
-
-Num_robot_centers and Num_fuelcenters are read from the file and used as fread lengths into RobotCenters[MAX_ROBOT_CENTERS=20] and Station[MAX_NUM_FUELCENS=50] without a bound; larger values overwrite the following globals and stay as loop limits in fuelcen_update_all and the matcen code. Only a damaged or hand-made savegame triggers it.
-
-Ours:
-```c
-fread( &Num_robot_centers, sizeof(int), 1, fp );
-fread( RobotCenters, sizeof(matcen_info)*Num_robot_centers, 1, fp );
-...
-fread( &Num_fuelcenters, sizeof(int), 1, fp );
-fread( Station, sizeof(FuelCenter)*Num_fuelcenters, 1, fp );
-```
-
-Proposed repair:
-```c
-if ( Num_robot_centers < 0 || Num_robot_centers > MAX_ROBOT_CENTERS ) Error( "Bad matcen count in saved game" );
-...
-if ( Num_fuelcenters < 0 || Num_fuelcenters > MAX_NUM_FUELCENS ) Error( "Bad fuel centre count in saved game" );
 ```
 
 ### C0732. Trigger links with bad segment or side numbers index out of bounds
@@ -4150,6 +4128,14 @@ The only validation of the object segnums, Num_walls and the wall records is the
 Fixed by the commit "Reject savegames with bad door or trigger counts".
 
 Num_open_doors and Num_triggers are taken from the file and used as fread lengths into ActiveDoors[MAX_DOORS] and Triggers[MAX_TRIGGERS=100] with no check; a larger value overwrites the following globals, and the bad counts stay in use for the rest of the level (wall_frame_process, triggers_frame_process loop over them). A negative count gives a huge size_t length to fread. Only a damaged or hand-made savegame triggers it.
+
+### C0718. Matcen and fuel centre counts from a savegame overflow their arrays
+
+`main/state.c` state_restore_all_sub, line 1021 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 5c14cf870](https://github.com/dxx-rebirth/dxx-rebirth/commit/5c14cf870f4625d9eb588da170fe4fbbe73fbc85)
+
+Fixed by the commit "Reject savegames with bad matcen or fuelcen counts".
+
+Num_robot_centers and Num_fuelcenters are read from the file and used as fread lengths into RobotCenters[MAX_ROBOT_CENTERS=20] and Station[MAX_NUM_FUELCENS=50] without a bound; larger values overwrite the following globals and stay as loop limits in fuelcen_update_all and the matcen code. Only a damaged or hand-made savegame triggers it.
 
 ### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
 

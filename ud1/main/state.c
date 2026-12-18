@@ -1007,9 +1007,13 @@ int state_restore_all_sub(char *filename, int multi)
 		fread( &Fuelcen_control_center_destroyed, sizeof(int), 1, fp );
 		fread( &Fuelcen_seconds_left, sizeof(int), 1, fp );
 		fread( &Num_robot_centers, sizeof(int), 1, fp );
+		if ( Num_robot_centers < 0 || Num_robot_centers > MAX_ROBOT_CENTERS )
+			Error( "Bad matcen count %d in saved game", Num_robot_centers );
 		fread( RobotCenters, sizeof(matcen_info)*Num_robot_centers, 1, fp );
 		fread( &ControlCenterTriggers, sizeof(control_center_triggers), 1, fp );
 		fread( &Num_fuelcenters, sizeof(int), 1, fp );
+		if ( Num_fuelcenters < 0 || Num_fuelcenters > MAX_NUM_FUELCENS )
+			Error( "Bad fuel center count %d in saved game", Num_fuelcenters );
 		fread( Station, sizeof(FuelCenter)*Num_fuelcenters, 1, fp );
 	
 		// Restore the control cen info
