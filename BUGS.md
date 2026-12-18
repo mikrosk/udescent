@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-235 fixed, 100 open, 83 open and waiting for a decision.
+236 fixed, 100 open, 82 open and waiting for a decision.
 
 ## Index
 
@@ -162,7 +162,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0298 | `main/game.c` do_invulnerable_stuff | Demo playback ends invulnerability 15 s early with an extra 'off' sound | DXX-Redux | open, see REVIEW.md |
 | C0297 | `main/game.c` check_rear_view | Demo rear view switched off at once after the viewer once held the rear-view key | DXX-Rebirth | fixed |
 | G14 | `main/game.c` ReadControls | Camera can be rotated while the player is dead | D1X bugfix | open, see REVIEW.md |
-| B20 | `main/game.c` ReadControls | Typing a multiplayer message while dead ends the death sequence at once | D1X bugfix | open, see REVIEW.md |
+| B20 | `main/game.c` ReadControls | Typing a multiplayer message while dead ends the death sequence at once | D1X bugfix | fixed |
 | C0314 | `main/game.c` ReadControls | Demo fast forward and rewind speed scales with the frame rate | DXX-Rebirth | open, see REVIEW.md |
 | C0311 | `main/game.c` ReadControls | Typing 10 characters into the level warp cheat writes past the stack buffer | DXX-Rebirth | fixed |
 | C0310 | `main/game.c` ReadControls | After the turbo cheat the next key is compared with a byte past new_cheats | DXX-Rebirth | fixed |
@@ -3650,6 +3650,16 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Leave the rear view to the demo during playback".
 
 check_rear_view runs during playback with Controls zeroed. The static leave_mode stays 1 after the player has held the rear-view key longer than LEAVE_TIME once in this session; nothing resets it. When the demo's ND_EVENT_REARVIEW sets Rear_view = 1, the next frame takes the release branch, clears Rear_view and restores the cockpit, so the demo's rear view is not shown. old_cockpit_mode is -1 if rear view was never used in full cockpit mode; then select_cockpit(-1) leaves Cockpit_mode = -1, for which init_cockpit sets up no window (what follows was not traced).
+
+### B20. Typing a multiplayer message while dead ends the death sequence at once
+
+`main/game.c` ReadControls, line 2357 · source: D1X bugfix
+
+Fixed by the commit "Keep message typing from ending the death sequence".
+
+BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Typing a multiplayer message while dead ends the death sequence at once (main/game.c:2974)". MAP.md B20 (Main loop, HUD, original main/game.c:2974, D1X main/game.c:3213, confidence medium, checked): While the player explodes, the original checks the press counters of all 256 keys and respawns on any of them, including the letters of a message being typed, although it removes the same keys from normal handling. The player respawns with the controls switched off because the message line is still open. D1X skips the check while a message or macro is being entered.
+
+The other ports: Same as B20: the key_down_count loop over all 256 keys runs while the player is exploded, including the letters of a message being typed. Code is as claimed. (DXX-Redux, current code)
 
 ### C0311. Typing 10 characters into the level warp cheat writes past the stack buffer
 
