@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-211 fixed, 124 open, 83 open and waiting for a decision.
+212 fixed, 123 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -278,7 +278,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0520 | `main/multi.c` multi_do_position | Position message: segment number used unchecked, also accepted in network games | DXX-Rebirth | fixed |
 | C0521 | `main/multi.c` multi_do_reappear | Reappear packet: object number and object type not checked | DXX-Rebirth | fixed |
 | C0510 | `main/multi.c` multi_do_controlcen_destroy | Reactor-destroyed packet: unchecked object number and negative player index | DXX-Rebirth | fixed |
-| C0523 | `main/multi.c` multi_do_remobj | Remove-object packet with owner -1 indexes Objects[] with any number | DXX-Rebirth | open |
+| C0523 | `main/multi.c` multi_do_remobj | Remove-object packet with owner -1 indexes Objects[] with any number | DXX-Rebirth | fixed |
 | C0516 | `main/multi.c` multi_do_cloak | Player number byte of many messages used unchecked as Players[] index | DXX-Rebirth | fixed |
 | C0511 | `main/multi.c` multi_do_controlcen_fire | Reactor-fire packet: gun number and parent object used unchecked | DXX-Rebirth | open |
 | C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | open |
@@ -2179,32 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0523. Remove-object packet with owner -1 indexes Objects[] with any number
-
-`main/multi.c` multi_do_remobj, line 1495 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth b32298df5](https://github.com/dxx-rebirth/dxx-rebirth/commit/b32298df5afd035313ee4ae84b0ed22db22867bb)
-
-objnum_remote_to_local returns the remote number unchanged when the owner byte is -1 or out of range (line 247-253). multi_do_remobj only rejects objnum < 1, so 1..32767 reaches Objects[local_objnum].type, read outside the array; if the bytes there happen to equal OBJ_POWERUP or OBJ_HOSTAGE it ORs OF_SHOULD_BE_DEAD into memory after Objects[]. Needs a damaged or hostile packet.
-
-Ours:
-```c
-local_objnum = objnum_remote_to_local(objnum, obj_owner); // translate to local objnum
-...
-if (local_objnum < 0)
-...
-if ((Objects[local_objnum].type != OBJ_POWERUP) && (Objects[local_objnum].type != OBJ_HOSTAGE))
-...
-Objects[local_objnum].flags |= OF_SHOULD_BE_DEAD; // quick and painless
-```
-
-Proposed repair:
-```c
-if ((local_objnum < 0) || (local_objnum > Highest_object_index))
-{
-	mprintf((0, "multi_do_remobj: Could not remove referenced object.\n"));
-	return;
-}
 ```
 
 ### C0511. Reactor-fire packet: gun number and parent object used unchecked
@@ -4707,6 +4681,14 @@ objnum comes from the packet and is only Asserted >= 0. Objects[objnum] is read 
 Fixed by the commit "Check the reactor-destroyed message fields".
 
 who is a signed byte (types.h: typedef signed char byte), so buf[3] >= 128 is negative, passes who < N_players and reads Players[who] before the array. objnum from the packet is only compared with -1 and then passed as Objects+objnum to net_destroy_controlcen. Needs a damaged or hostile packet.
+
+### C0523. Remove-object packet with owner -1 indexes Objects[] with any number
+
+`main/multi.c` multi_do_remobj, line 1495 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth b32298df5](https://github.com/dxx-rebirth/dxx-rebirth/commit/b32298df5afd035313ee4ae84b0ed22db22867bb)
+
+Fixed by the commit "Ignore object removals outside the object array".
+
+objnum_remote_to_local returns the remote number unchanged when the owner byte is -1 or out of range (line 247-253). multi_do_remobj only rejects objnum < 1, so 1..32767 reaches Objects[local_objnum].type, read outside the array; if the bytes there happen to equal OBJ_POWERUP or OBJ_HOSTAGE it ORs OF_SHOULD_BE_DEAD into memory after Objects[]. Needs a damaged or hostile packet.
 
 ### C0516. Player number byte of many messages used unchecked as Players[] index
 

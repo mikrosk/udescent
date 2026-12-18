@@ -1517,7 +1517,7 @@ multi_do_remobj(char *buf)
 
 //	mprintf((0, "multi_do_remobj: %d owner %d = %d.\n", objnum, obj_owner, local_objnum));
 
-	if (local_objnum < 0)
+	if ((local_objnum < 0) || (local_objnum > Highest_object_index))
 	{
 		mprintf((0, "multi_do_remobj: Could not remove referenced object.\n"));
 		return;
