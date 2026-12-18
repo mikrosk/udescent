@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-249 fixed, 95 open, 74 open and waiting for a decision.
+250 fixed, 94 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -262,7 +262,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0496 | `main/mission.c` load_mission | Two num_levels or num_secrets blocks push the level count past the name arrays | DXX-Rebirth | fixed |
 | H06 | `main/modem.c` com_send_ptr | Serial link framing depends on 'char' being unsigned | D1X bugfix | left as is, see REVIEW.md |
 | C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | fixed |
-| C0501 | `main/morph.c` draw_morph_object | Level object with render type RT_MORPH crashes the renderer | DXX-Rebirth | open |
+| C0501 | `main/morph.c` draw_morph_object | Level object with render type RT_MORPH crashes the renderer | DXX-Rebirth | fixed |
 | C0506 | `main/multi.c` map_objnum_local_to_remote | Remote object number from a packet writes outside remote_to_local |  | fixed |
 | C0545 | `main/multi.c` multi_sort_kill_list | Demo with more than 8 players makes the kill list sort write past sorted_kills | DXX-Rebirth | open |
 | G09 | `main/multi.c` multi_do_frame | Game no longer returns to the menu after a lost opponent or consistency error | D1X bugfix | open, see REVIEW.md |
@@ -1838,30 +1838,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0501. Level object with render type RT_MORPH crashes the renderer
-
-`main/morph.c` draw_morph_object, line 553 · crash or hang · damaged or hostile file · source: [DXX-Rebirth cac5f1da5](https://github.com/dxx-rebirth/dxx-rebirth/commit/cac5f1da56c5b64bfda5fa082dae147e6933de9a)
-
-read_object in gamesave.c accepts render_type RT_MORPH and verify_object does not change it. Such an object has no morph slot, so find_morph_data returns NULL outside demo playback; Assert is compiled out and draw_model reads md->submodel_active through the null pointer as soon as the object is drawn. Only CT_MORPH objects are removed by do_morph_frame, so an RT_MORPH object with CT_AI or CT_NONE from a damaged or hand-made level crashes the game. Savegames are safe: state_save_all finishes or kills morphing objects before writing.
-
-Ours:
-```c
-md = find_morph_data(obj);
-Assert(md != NULL);
-...
-draw_model(po,0,obj->rtype.pobj_info.anim_angles,light,md);
-```
-
-Proposed repair:
-```c
-md = find_morph_data(obj);
-if (md == NULL) {		//not morphing: draw it whole
-	obj->render_type = RT_POLYOBJ;
-	draw_polygon_object(obj);
-	return;
-}
 ```
 
 ### C0545. Demo with more than 8 players makes the kill list sort write past sorted_kills
@@ -4096,6 +4072,14 @@ Each num_levels block writes names from index 0 again, but Last_level is increme
 Fixed by the commit "Draw a morphing robot only once in demo playback".
 
 While recording, a morphing robot is written twice per frame: by draw_morph_object as ND_EVENT_MORPH_FRAME (played back as RT_POLYOBJ) and by render_object as ND_EVENT_RENDER_OBJECT with render_type RT_MORPH, which nd_read_object keeps. On playback the RT_MORPH copy goes to draw_morph_object, and find_morph_data returns morph_objects[0] whose morph_vecs, submodel_active and submodel_startpoints are whatever the last real morph in slot 0 left (the demo copy of that data is #if 0). draw_model always draws submodel 0 from those vectors: all points at the origin if slot 0 was never used, the finished shape of an earlier robot model otherwise, which with a different model gives garbage polygons over the correct copy.
+
+### C0501. Level object with render type RT_MORPH crashes the renderer
+
+`main/morph.c` draw_morph_object, line 553 · crash or hang · damaged or hostile file · source: [DXX-Rebirth cac5f1da5](https://github.com/dxx-rebirth/dxx-rebirth/commit/cac5f1da56c5b64bfda5fa082dae147e6933de9a)
+
+Fixed by the commit "Do not draw objects with no morph data as morphing".
+
+read_object in gamesave.c accepts render_type RT_MORPH and verify_object does not change it. Such an object has no morph slot, so find_morph_data returns NULL outside demo playback; Assert is compiled out and draw_model reads md->submodel_active through the null pointer as soon as the object is drawn. Only CT_MORPH objects are removed by do_morph_frame, so an RT_MORPH object with CT_AI or CT_NONE from a damaged or hand-made level crashes the game. Savegames are safe: state_save_all finishes or kills morphing objects before writing.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 
