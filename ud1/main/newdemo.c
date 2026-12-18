@@ -2479,7 +2479,7 @@ int newdemo_read_frame_information()
 			short distance;
 
 			nd_read_short(&distance);
-			Players[Player_num].homing_object_dist = i2f((int)(distance << 16));
+			Players[Player_num].homing_object_dist = i2f((int)distance);
 			break;
 		}
 

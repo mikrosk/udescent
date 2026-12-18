@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-150 fixed, 187 open, 81 open and waiting for a decision.
+151 fixed, 186 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -324,7 +324,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0586 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD message text overflows a 60 byte stack buffer and is used as printf format | DXX-Rebirth | open |
 | C0585 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD messages shown a frame early and re-posted on every interpolated frame | DXX-Rebirth | fixed |
 | B11 | `main/newdemo.c` newdemo_read_frame_information | Rewinding a demo could show the player cloaked, invulnerable and with all keys | D1X bugfix | open, see REVIEW.md |
-| C0591 | `main/newdemo.c` newdemo_read_frame_information | Homing warning in demo playback always beeps at the fastest rate | DXX-Redux | open |
+| C0591 | `main/newdemo.c` newdemo_read_frame_information | Homing warning in demo playback always beeps at the fastest rate | DXX-Redux | fixed |
 | C0595 | `main/newdemo.c` newdemo_read_frame_information | Demo stays in letterbox view after jumping to the start while dead | DXX-Rebirth | open |
 | C0576 | `main/newdemo.c` newdemo_goto_end | Go-to-end on a truncated demo uses unset locals and ignores read errors | DXX-Rebirth | open |
 | C0577 | `main/newdemo.c` newdemo_goto_end | After go-to-end in a network demo cloaked opponents are drawn uncloaked | DXX-Rebirth | open |
@@ -3821,29 +3821,6 @@ static void nd_read_string(char *str, int size)
 			HUD_init_message("%s", hud_msg);
 ```
 
-### C0591. Homing warning in demo playback always beeps at the fastest rate
-
-`main/newdemo.c` newdemo_read_frame_information, line 2469 · wrong sound · demo file · source: [DXX-Redux 613003637](https://github.com/dxx-redux/dxx-redux/commit/61300363783574f5b91ecde024f31ea55a3b6098)
-
-newdemo_record_homing_distance stores the distance in whole units (distance>>16 as a short). Playback shifts it left by 16 and i2f shifts by 16 again, 32 bits in total, so homing_object_dist is always 0 whenever the event is present. play_homing_warning computes beep_delay = 0/128, clamps it to F1_0/8 and beeps every 1/16 s regardless of the recorded distance, which in the game ranges from 1/16 s to 1/2 s. The lock indicator only checks >= 0 and is not affected.
-
-Ours:
-```c
-		case ND_EVENT_HOMING_DISTANCE: {
-			short distance;
-
-			nd_read_short(&distance);
-			Players[Player_num].homing_object_dist = i2f((int)(distance << 16));
-			break;
-		}
-```
-
-Proposed repair:
-```c
-			nd_read_short(&distance);
-			Players[Player_num].homing_object_dist = i2f((int)distance);
-```
-
 ### C0595. Demo stays in letterbox view after jumping to the start while dead
 
 `main/newdemo.c` newdemo_read_frame_information, line 2475 · wrong drawing · demo file · source: [DXX-Rebirth 2cb3bac25](https://github.com/dxx-rebirth/dxx-rebirth/commit/2cb3bac259992b62e78366a44a24c9a2705f6c88)
@@ -6036,6 +6013,14 @@ Playback reloads the level from the level file (LoadLevel in the NEW_LEVEL event
 Fixed by the commit "Show demo HUD messages only when the frame plays".
 
 Interpolated playback is on by default (Newdemo_do_interpolate = 1) and is chosen when playback runs faster than the recording. interpolate_frame then sets Newdemo_vcr_state = ND_STATE_PAUSED, reads the next recorded frame, goes back two frames and reads the current one again, all in PAUSED state. Every other event checks for PAUSED, but ND_EVENT_HUD_MESSAGE always calls HUD_init_message, so the next frame's message appears before its frame and the current frame's message is posted again on every rendered frame. An identical last message only restarts its 3 s timer; when two neighbouring recorded frames both carry messages, they are added alternately and fill the 4-line HUD with repeats.
+
+### C0591. Homing warning in demo playback always beeps at the fastest rate
+
+`main/newdemo.c` newdemo_read_frame_information, line 2469 · wrong sound · demo file · source: [DXX-Redux 613003637](https://github.com/dxx-redux/dxx-redux/commit/61300363783574f5b91ecde024f31ea55a3b6098)
+
+Fixed by the commit "Restore the homing distance from demos correctly".
+
+newdemo_record_homing_distance stores the distance in whole units (distance>>16 as a short). Playback shifts it left by 16 and i2f shifts by 16 again, 32 bits in total, so homing_object_dist is always 0 whenever the event is present. play_homing_warning computes beep_delay = 0/128, clamps it to F1_0/8 and beeps every 1/16 s regardless of the recorded distance, which in the game ranges from 1/16 s to 1/2 s. The lock indicator only checks >= 0 and is not affected.
 
 ### S02. Slider text: sprintf from and into the same buffer, 4 times
 
