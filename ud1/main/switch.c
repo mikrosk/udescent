@@ -357,7 +357,8 @@ void check_trigger(segment *seg, short side, short objnum)
 			
 			ctrigger_num = Walls[wall_num].trigger;
 	
-			Triggers[ctrigger_num].flags &= ~TRIGGER_ON;
+			if (ctrigger_num != -1)
+				Triggers[ctrigger_num].flags &= ~TRIGGER_ON;
 		}
 #ifndef SHAREWARE
 #ifdef NETWORK

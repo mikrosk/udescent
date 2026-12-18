@@ -1149,6 +1149,10 @@ int load_game_data(CFILE *LoadFile)
 	Num_open_doors = game_fileinfo.doors_howmany;
 	Num_triggers = game_fileinfo.triggers_howmany;
 
+	for (i=0; i<Num_walls; i++)
+		if (Walls[i].trigger < -1 || Walls[i].trigger >= Num_triggers)
+			Walls[i].trigger = -1;
+
 	Num_robot_centers = game_fileinfo.matcen_howmany;
 
 	//fix old wall structs
