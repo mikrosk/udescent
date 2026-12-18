@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-151 fixed, 186 open, 81 open and waiting for a decision.
+152 fixed, 185 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -325,7 +325,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0585 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD messages shown a frame early and re-posted on every interpolated frame | DXX-Rebirth | fixed |
 | B11 | `main/newdemo.c` newdemo_read_frame_information | Rewinding a demo could show the player cloaked, invulnerable and with all keys | D1X bugfix | open, see REVIEW.md |
 | C0591 | `main/newdemo.c` newdemo_read_frame_information | Homing warning in demo playback always beeps at the fastest rate | DXX-Redux | fixed |
-| C0595 | `main/newdemo.c` newdemo_read_frame_information | Demo stays in letterbox view after jumping to the start while dead | DXX-Rebirth | open |
+| C0595 | `main/newdemo.c` newdemo_read_frame_information | Demo stays in letterbox view after jumping to the start while dead | DXX-Rebirth | fixed |
 | C0576 | `main/newdemo.c` newdemo_goto_end | Go-to-end on a truncated demo uses unset locals and ignores read errors | DXX-Rebirth | open |
 | C0577 | `main/newdemo.c` newdemo_goto_end | After go-to-end in a network demo cloaked opponents are drawn uncloaked | DXX-Rebirth | open |
 | C0578 | `main/newdemo.c` newdemo_playback_one_frame | Demo playback style chosen from a wrapped fix multiply after 0.42 s | DXX-Rebirth | open |
@@ -3821,30 +3821,6 @@ static void nd_read_string(char *str, int size)
 			HUD_init_message("%s", hud_msg);
 ```
 
-### C0595. Demo stays in letterbox view after jumping to the start while dead
-
-`main/newdemo.c` newdemo_read_frame_information, line 2475 · wrong drawing · demo file · source: [DXX-Rebirth 2cb3bac25](https://github.com/dxx-rebirth/dxx-rebirth/commit/2cb3bac259992b62e78366a44a24c9a2705f6c88)
-
-The LETTERBOX event saves Cockpit_mode in a static before switching to CM_LETTERBOX, without checking whether the cockpit is already letterbox. newdemo_goto_beginning (Ctrl+Left, or rewinding within the first 10 frames) does not restore the cockpit. If the user does that while the recorded player is dead, Cockpit_mode stays CM_LETTERBOX; at the next recorded death saved_letter_cockpit becomes CM_LETTERBOX, and the following RESTORE_COCKPIT selects letterbox again, so the rest of the demo plays without cockpit. The rewind branch of RESTORE_COCKPIT has the same unchecked save.
-
-Ours:
-```c
-		case ND_EVENT_LETTERBOX:
-			if ((Newdemo_vcr_state == ND_STATE_PLAYBACK) || (Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEFORWARD)) {
-				saved_letter_cockpit = Cockpit_mode;
-				select_cockpit(CM_LETTERBOX);
-			} else if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD))
-				select_cockpit(saved_letter_cockpit);
-```
-
-Proposed repair:
-```c
-// in ND_EVENT_LETTERBOX (forward) and ND_EVENT_RESTORE_COCKPIT (rewind):
-				if (Cockpit_mode != CM_LETTERBOX)
-					saved_letter_cockpit = Cockpit_mode;
-				select_cockpit(CM_LETTERBOX);
-```
-
 ### C0576. Go-to-end on a truncated demo uses unset locals and ignores read errors
 
 `main/newdemo.c` newdemo_goto_end, line 2904 · minor · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff)
@@ -6021,6 +5997,14 @@ Interpolated playback is on by default (Newdemo_do_interpolate = 1) and is chose
 Fixed by the commit "Restore the homing distance from demos correctly".
 
 newdemo_record_homing_distance stores the distance in whole units (distance>>16 as a short). Playback shifts it left by 16 and i2f shifts by 16 again, 32 bits in total, so homing_object_dist is always 0 whenever the event is present. play_homing_warning computes beep_delay = 0/128, clamps it to F1_0/8 and beeps every 1/16 s regardless of the recorded distance, which in the game ranges from 1/16 s to 1/2 s. The lock indicator only checks >= 0 and is not affected.
+
+### C0595. Demo stays in letterbox view after jumping to the start while dead
+
+`main/newdemo.c` newdemo_read_frame_information, line 2475 · wrong drawing · demo file · source: [DXX-Rebirth 2cb3bac25](https://github.com/dxx-rebirth/dxx-rebirth/commit/2cb3bac259992b62e78366a44a24c9a2705f6c88)
+
+Fixed by the commit "Keep the real cockpit when a demo enters letterbox".
+
+The LETTERBOX event saves Cockpit_mode in a static before switching to CM_LETTERBOX, without checking whether the cockpit is already letterbox. newdemo_goto_beginning (Ctrl+Left, or rewinding within the first 10 frames) does not restore the cockpit. If the user does that while the recorded player is dead, Cockpit_mode stays CM_LETTERBOX; at the next recorded death saved_letter_cockpit becomes CM_LETTERBOX, and the following RESTORE_COCKPIT selects letterbox again, so the rest of the demo plays without cockpit. The rewind branch of RESTORE_COCKPIT has the same unchecked save.
 
 ### S02. Slider text: sprintf from and into the same buffer, 4 times
 
