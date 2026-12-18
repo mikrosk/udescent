@@ -2323,7 +2323,8 @@ int newdemo_read_frame_information()
 
 			nd_read_string(&(hud_msg[0]));
 			if (nd_bad_read) { done = -1; break; }
-			HUD_init_message( hud_msg );
+			if (Newdemo_vcr_state != ND_STATE_PAUSED)
+				HUD_init_message( hud_msg );
 			break;
 			}
 

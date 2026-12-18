@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-147 fixed, 188 open, 83 open and waiting for a decision.
+148 fixed, 187 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -322,7 +322,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0580 | `main/newdemo.c` newdemo_pop_ctrlcen_triggers | Reactor trigger on a side without wall or child corrupts memory in demo playback | DXX-Rebirth | open |
 | C0624 | `main/newdemo.c` newdemo_read_frame_information | Damaged demo with two viewer records in a frame makes a segment list loop forever | DXX-Redux | open |
 | C0586 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD message text overflows a 60 byte stack buffer and is used as printf format | DXX-Rebirth | open |
-| C0585 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD messages shown a frame early and re-posted on every interpolated frame | DXX-Rebirth | open |
+| C0585 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD messages shown a frame early and re-posted on every interpolated frame | DXX-Rebirth | fixed |
 | B11 | `main/newdemo.c` newdemo_read_frame_information | Rewinding a demo could show the player cloaked, invulnerable and with all keys | D1X bugfix | open, see REVIEW.md |
 | C0591 | `main/newdemo.c` newdemo_read_frame_information | Homing warning in demo playback always beeps at the fastest rate | DXX-Redux | open |
 | C0595 | `main/newdemo.c` newdemo_read_frame_information | Demo stays in letterbox view after jumping to the start while dead | DXX-Rebirth | open |
@@ -3821,32 +3821,6 @@ static void nd_read_string(char *str, int size)
 			HUD_init_message("%s", hud_msg);
 ```
 
-### C0585. Demo HUD messages shown a frame early and re-posted on every interpolated frame
-
-`main/newdemo.c` newdemo_read_frame_information, line 2314 · minor · demo file · source: [DXX-Rebirth 2196bdae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2196bdae0d0f9cd7fe93dad97efadda63eb5747b)
-
-Interpolated playback is on by default (Newdemo_do_interpolate = 1) and is chosen when playback runs faster than the recording. interpolate_frame then sets Newdemo_vcr_state = ND_STATE_PAUSED, reads the next recorded frame, goes back two frames and reads the current one again, all in PAUSED state. Every other event checks for PAUSED, but ND_EVENT_HUD_MESSAGE always calls HUD_init_message, so the next frame's message appears before its frame and the current frame's message is posted again on every rendered frame. An identical last message only restarts its 3 s timer; when two neighbouring recorded frames both carry messages, they are added alternately and fill the 4-line HUD with repeats.
-
-Ours:
-```c
-		case ND_EVENT_HUD_MESSAGE: {
-			char hud_msg[60];
-
-			nd_read_string(&(hud_msg[0]));
-			if (nd_bad_read) { done = -1; break; }
-			HUD_init_message( hud_msg );
-			break;
-			}
-```
-
-Proposed repair:
-```c
-			if (nd_bad_read) { done = -1; break; }
-			if (Newdemo_vcr_state != ND_STATE_PAUSED)
-				HUD_init_message("%s", hud_msg);
-			break;
-```
-
 ### C0591. Homing warning in demo playback always beeps at the fastest rate
 
 `main/newdemo.c` newdemo_read_frame_information, line 2469 · wrong sound · demo file · source: [DXX-Redux 613003637](https://github.com/dxx-redux/dxx-redux/commit/61300363783574f5b91ecde024f31ea55a3b6098)
@@ -6038,6 +6012,14 @@ When fwrite returns fewer elements (disk filled by something else, quota, I/O er
 Fixed by the commit "Record wall textures and rear view at demo start".
 
 Playback reloads the level from the level file (LoadLevel in the NEW_LEVEL event), and wall textures change in a demo only through the WALL_SET_TMAP events recorded while a door animates or a wall is blown up. newdemo_record_start_demo records header, ammo, energy, flags and the level number, but not the current wall textures, so doors opened and walls blasted before F5 appear in their level-file state while the recorded ship flies through them. A rear view that is active when recording starts is not recorded either, so playback looks forward until the next rear view event. The claim that a new level does not record the rear view end is wrong: StartLevel calls reset_rear_view, which records RESTORE_REARVIEW. Whether the renderer then also treats the opened door as passable depends on Walls[].flags, which no event carries (not checked).
+
+### C0585. Demo HUD messages shown a frame early and re-posted on every interpolated frame
+
+`main/newdemo.c` newdemo_read_frame_information, line 2314 · minor · demo file · source: [DXX-Rebirth 2196bdae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2196bdae0d0f9cd7fe93dad97efadda63eb5747b)
+
+Fixed by the commit "Show demo HUD messages only when the frame plays".
+
+Interpolated playback is on by default (Newdemo_do_interpolate = 1) and is chosen when playback runs faster than the recording. interpolate_frame then sets Newdemo_vcr_state = ND_STATE_PAUSED, reads the next recorded frame, goes back two frames and reads the current one again, all in PAUSED state. Every other event checks for PAUSED, but ND_EVENT_HUD_MESSAGE always calls HUD_init_message, so the next frame's message appears before its frame and the current frame's message is posted again on every rendered frame. An identical last message only restarts its 3 s timer; when two neighbouring recorded frames both carry messages, they are added alternately and fill the 4-line HUD with repeats.
 
 ### S02. Slider text: sprintf from and into the same buffer, 4 times
 
