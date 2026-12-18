@@ -958,7 +958,8 @@ int load_game_data(CFILE *LoadFile)
 
 				if (game_top_fileinfo.fileinfo_version >= 20) {
 
-					Assert(sizeof(Walls[i]) == game_fileinfo.walls_sizeof);
+					if (game_fileinfo.walls_sizeof != sizeof(Walls[i]))
+						Error( "Bad wall size %d in %s", game_fileinfo.walls_sizeof, Gamesave_current_filename );
 
 					if (cfread(&Walls[i], game_fileinfo.walls_sizeof, 1,LoadFile)!=1)
 						Error( "Error reading Walls[%d] in gamesave.c", i);
@@ -1016,7 +1017,8 @@ int load_game_data(CFILE *LoadFile)
 
 				if (game_top_fileinfo.fileinfo_version >= 20) {
 
-					Assert(sizeof(ActiveDoors[i]) == game_fileinfo.doors_sizeof);
+					if (game_fileinfo.doors_sizeof != sizeof(ActiveDoors[i]))
+						Error( "Bad door size %d in %s", game_fileinfo.doors_sizeof, Gamesave_current_filename );
 
 					if (cfread(&ActiveDoors[i], game_fileinfo.doors_sizeof,1,LoadFile)!=1)
 						Error( "Error reading ActiveDoors[%d] in gamesave.c", i);
@@ -1099,7 +1101,8 @@ int load_game_data(CFILE *LoadFile)
 			if (game_fileinfo.matcen_howmany > MAX_ROBOT_CENTERS)
 				Error( "Too many robot makers (maximum is %d).", MAX_ROBOT_CENTERS );
 			for (i=0;i<game_fileinfo.matcen_howmany;i++) {
-				Assert( sizeof(RobotCenters[i]) == game_fileinfo.matcen_sizeof );
+				if (game_fileinfo.matcen_sizeof != sizeof(RobotCenters[i]))
+					Error( "Bad matcen size %d in %s", game_fileinfo.matcen_sizeof, Gamesave_current_filename );
 				if (cfread(&RobotCenters[i], game_fileinfo.matcen_sizeof,1,LoadFile)!=1)
 					Error( "Error reading RobotCenters in gamesave.c", i);
 				//	Set links in RobotCenters to Station array
