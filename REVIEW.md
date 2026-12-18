@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (56)
+## From the comparison with D1X and our own notes: bug or not, repair or not (55)
 
 ### T01. Clipping divides without an overflow check; faults only with out-of-range coordinates
 
@@ -977,32 +977,6 @@ Ours:
 Proposed repair:
 ```c
 The single player limit (multiplier 4 instead of 2, halved in multiplayer) is used if the shooter is known to run D1X. Original 1.5 players still compute the old damage, so the two disagree in mixed games.
-```
-
-### B01. Shots could start on the far side of a closed door
-
-`main/laser.c` Laser_create_new, line 362 · source: D1X bugfix
-
-BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Shots could start on the far side of a closed door (main/laser.c:1127)". MAP.md B01 (Gameplay, original main/laser.c:1127, D1X main/laser.c:1248, confidence high, checked): Every shot is moved forward by a random 0-1.8 units plus half its own length, and the new position is accepted without testing for a door or wall in between. Close to a door, shots appear behind it. D1X only sets the random part to 0: long (polygon) shots can still get through, and the random start distance of all shots is gone. Our tree: the random part is set in do_laser_firing (laser.c:1129), the move is in Laser_create_new.
-
-Ours:
-```c
-	 	vm_vec_scale_add( &end_pos, &obj->pos, direction, Laser_offset+(laser_length/2) );
-		end_segnum = find_point_seg(&end_pos, obj->segnum);
-		if (end_segnum != obj->segnum) {
-			// mprintf(0, "Warning: Laser tip not in same segment as player.\n");
-			if (end_segnum != -1) {
-				obj->pos = end_pos;
-				obj_relink(obj-Objects, end_segnum);
-			} else
-				mprintf((0, "Warning: Laser tip outside mine.  Laser not being moved to end of gun.\n"));
-		} else
-			obj->pos = end_pos;
-```
-
-Proposed repair:
-```c
-D1X sets the random part (Laser_offset) to 0; long polygon shots can still get through and the random start distance of all shots is gone, so it is no full repair.
 ```
 
 ### G03. Proximity bombs are dropped 3 units further back
