@@ -930,6 +930,17 @@ int	Num_stuck_objects=0;
 
 stuckobj	Stuck_objects[MAX_STUCK_OBJECTS];
 
+//	Empty the list of stuck objects.  Called when a level is loaded.
+void init_stuck_objects(void)
+{
+	int	i;
+
+	for (i=0; i<MAX_STUCK_OBJECTS; i++)
+		Stuck_objects[i].wallnum = -1;
+
+	Num_stuck_objects = 0;
+}
+
 //	An object got stuck in a door (like a flare).
 //	Add global entry.
 void add_stuck_object(object *objp, int segnum, int sidenum)
@@ -971,7 +982,7 @@ void remove_obsolete_stuck_objects(void)
 	objnum = FrameCount % MAX_STUCK_OBJECTS;
 
 	if (Stuck_objects[objnum].wallnum != -1)
-		if ((Stuck_objects[objnum].wallnum == 0) || (Objects[Stuck_objects[objnum].objnum].signature != Stuck_objects[objnum].signature)) {
+		if (Objects[Stuck_objects[objnum].objnum].signature != Stuck_objects[objnum].signature) {
 			Num_stuck_objects--;
 			Stuck_objects[objnum].wallnum = -1;
 			// -- mprintf((0, "Removing obsolete stuck object %i\n", Stuck_objects[objnum].objnum));

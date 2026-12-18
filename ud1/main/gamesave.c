@@ -1149,6 +1149,7 @@ int load_game_data(CFILE *LoadFile)
 	reset_walls();
 
 	Num_open_doors = game_fileinfo.doors_howmany;
+	init_stuck_objects();
 	Num_triggers = game_fileinfo.triggers_howmany;
 
 	for (i=0; i<Num_walls; i++)
