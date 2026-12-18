@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-269 fixed, 75 open, 74 open and waiting for a decision.
+270 fixed, 74 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -372,7 +372,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | fixed |
 | C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | fixed |
 | C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | fixed |
-| C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | open |
+| C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | fixed |
 | C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | open |
 | C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | open |
 | C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | open |
@@ -2191,30 +2191,6 @@ Proposed repair:
 	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
 	for (i=0; i<MAX_HIGH_SCORES; i++)
 		Scores.stats[i].name[CALLSIGN_LEN] = 0;
-```
-
-### C0710. Object count from a savegame is not checked, overflows Objects[350]
-
-`main/state.c` state_restore_all_sub, line 936 · crash or hang · damaged or hostile file · source: [Chocolate Descent 29f95cedd](https://github.com/InsanityBringer/ChocolateDescent/commit/29f95ceddc1c61d9f8828e75d703cdcb3e8afea8)
-
-i is read from the file and fread copies sizeof(object)*i bytes into Objects[MAX_OBJECTS=350] without a bound; i > 350 overwrites the globals after Objects with file data. In the Saturn path the loop writes Objects[i] up to the same count. The following loop then walks Highest_object_index = i-1 entries. i <= 0 leaves no player object (Players[].objnum then points to an OBJ_NONE slot). Only a damaged or hand-made savegame triggers it.
-
-Ours:
-```c
-fread( &i, sizeof(int), 1, fp );
-Highest_object_index = i-1;
-if ( !BogusSaturnShit )	
-	fread( Objects, sizeof(object)*i, 1, fp );
-```
-
-Proposed repair:
-```c
-fread( &i, sizeof(int), 1, fp );
-if ( i < 1 || i > MAX_OBJECTS )	{
-	fclose(fp);
-	Error( "Bad object count in saved game" );
-}
-Highest_object_index = i-1;
 ```
 
 ### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
@@ -4197,6 +4173,14 @@ current_level and next_level are read from the file and passed to StartNewLevelS
 Fixed by the commit "Clamp weapons and difficulty read from a savegame".
 
 Difficulty_level is read raw and later indexes the NDL=5 sized per-difficulty robot arrays (Robot_info[].firing_wait[Difficulty_level], rapidfire_count) and other tables; a value outside 0..4 reads neighbouring data. Primary_weapon and Secondary_weapon bytes go to select_weapon() unchecked and index the weapon tables there. Only a damaged or hand-made savegame triggers it. playsave.c reads saved_games[].difficulty_level of old pilot files the same way (not checked here).
+
+### C0710. Object count from a savegame is not checked, overflows Objects[350]
+
+`main/state.c` state_restore_all_sub, line 936 · crash or hang · damaged or hostile file · source: [Chocolate Descent 29f95cedd](https://github.com/InsanityBringer/ChocolateDescent/commit/29f95ceddc1c61d9f8828e75d703cdcb3e8afea8)
+
+Fixed by the commit "Reject savegames with a bad object count".
+
+i is read from the file and fread copies sizeof(object)*i bytes into Objects[MAX_OBJECTS=350] without a bound; i > 350 overwrites the globals after Objects with file data. In the Saturn path the loop writes Objects[i] up to the same count. The following loop then walks Highest_object_index = i-1 entries. i <= 0 leaves no player object (Players[].objnum then points to an OBJ_NONE slot). Only a damaged or hand-made savegame triggers it.
 
 ### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
 
