@@ -1673,6 +1673,11 @@ try_again:
 
 	Assert(var == NUM_VARS);
 
+	if (var < NUM_VARS) {		//incomplete file, no exit sequence
+		cfclose(ifile);
+		return;
+	}
+
 
 	// OK, now the data is loaded.  Initialize everything
 
