@@ -3597,6 +3597,9 @@ void newdemo_start_playback(char * filename)
 	}
 
 	Game_mode = GM_NORMAL;
+	Rear_view = 0;
+	if (Cockpit_mode == CM_REAR_VIEW)
+		Cockpit_mode = CM_FULL_COCKPIT;
 	Newdemo_state = ND_STATE_PLAYBACK;
 	Newdemo_vcr_state = ND_STATE_PLAYBACK;
 	Newdemo_old_cockpit = Cockpit_mode;
@@ -3614,6 +3617,7 @@ void newdemo_start_playback(char * filename)
 void newdemo_stop_playback()
 {
 	fclose( infile );
+	Rear_view = 0;
 	Newdemo_state = ND_STATE_NORMAL;
 	#ifdef NETWORK
 	change_playernum_to(0);						//this is reality
