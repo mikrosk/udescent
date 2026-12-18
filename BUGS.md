@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-293 fixed, 51 open, 74 open and waiting for a decision.
+294 fixed, 50 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -326,7 +326,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B11 | `main/newdemo.c` newdemo_read_frame_information | Rewinding a demo could show the player cloaked, invulnerable and with all keys | D1X bugfix | open, see REVIEW.md |
 | C0591 | `main/newdemo.c` newdemo_read_frame_information | Homing warning in demo playback always beeps at the fastest rate | DXX-Redux | fixed |
 | C0595 | `main/newdemo.c` newdemo_read_frame_information | Demo stays in letterbox view after jumping to the start while dead | DXX-Rebirth | fixed |
-| C0576 | `main/newdemo.c` newdemo_goto_end | Go-to-end on a truncated demo uses unset locals and ignores read errors | DXX-Rebirth | open |
+| C0576 | `main/newdemo.c` newdemo_goto_end | Go-to-end on a truncated demo uses unset locals and ignores read errors | DXX-Rebirth | fixed |
 | C0577 | `main/newdemo.c` newdemo_goto_end | After go-to-end in a network demo cloaked opponents are drawn uncloaked | DXX-Rebirth | fixed |
 | C0578 | `main/newdemo.c` newdemo_playback_one_frame | Demo playback style chosen from a wrapped fix multiply after 0.42 s | DXX-Rebirth | fixed |
 | C0599 | `main/newdemo.c` newdemo_start_recording | Starting demo recording in an unwritable directory crashes | DXX-Rebirth | fixed |
@@ -1388,38 +1388,6 @@ case ND_EVENT_VIEWER_OBJECT:
 	...
 		obj_link(Viewer-Objects,segnum);
 		nd_viewer_linked = 1;
-```
-
-### C0576. Go-to-end on a truncated demo uses unset locals and ignores read errors
-
-`main/newdemo.c` newdemo_goto_end, line 2904 · minor · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff)
-
-newdemo_goto_end trusts the trailer and never tests nd_bad_read. On a demo without a valid trailer (recording cut off, damaged file) the last bytes give a random level byte; if it passes the range test, byte_count is random and the fseek can go past the end of the file, after which every fread fails and energy, shield, laser_level, frame_length and loc keep stack garbage: the HUD shows garbage energy/shields/laser level and the final fseek(-frame_length) lands at a random place. newdemo_read_frame_information then fails, shows the error box, and goto_end still sets PAUSED.
-
-Ours:
-```c
-short frame_length, byte_count, bshort;
-byte level, bbyte, laser_level;
-ubyte energy, shield;
-int i, loc, bint;
-...
-nd_read_byte(&energy);
-nd_read_byte(&shield);
-Players[Player_num].energy = i2f(energy);
-Players[Player_num].shields = i2f(shield);
-```
-
-Proposed repair:
-```c
-short frame_length = 0, byte_count = 0, bshort;
-byte level = 0, bbyte, laser_level = 0;
-ubyte energy = 0, shield = 0;
-...
-nd_read_short(&byte_count);
-if (nd_bad_read || byte_count <= 0) {
-	newdemo_stop_playback();
-	return;
-}
 ```
 
 ### C0613. Texture override number from a level, demo or savegame indexes Textures[] unchecked
@@ -3489,6 +3457,14 @@ newdemo_record_homing_distance stores the distance in whole units (distance>>16 
 Fixed by the commit "Keep the real cockpit when a demo enters letterbox".
 
 The LETTERBOX event saves Cockpit_mode in a static before switching to CM_LETTERBOX, without checking whether the cockpit is already letterbox. newdemo_goto_beginning (Ctrl+Left, or rewinding within the first 10 frames) does not restore the cockpit. If the user does that while the recorded player is dead, Cockpit_mode stays CM_LETTERBOX; at the next recorded death saved_letter_cockpit becomes CM_LETTERBOX, and the following RESTORE_COCKPIT selects letterbox again, so the rest of the demo plays without cockpit. The rewind branch of RESTORE_COCKPIT has the same unchecked save.
+
+### C0576. Go-to-end on a truncated demo uses unset locals and ignores read errors
+
+`main/newdemo.c` newdemo_goto_end, line 2904 · minor · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff)
+
+Fixed by the commit "Stop demo playback when the trailer cannot be read".
+
+newdemo_goto_end trusts the trailer and never tests nd_bad_read. On a demo without a valid trailer (recording cut off, damaged file) the last bytes give a random level byte; if it passes the range test, byte_count is random and the fseek can go past the end of the file, after which every fread fails and energy, shield, laser_level, frame_length and loc keep stack garbage: the HUD shows garbage energy/shields/laser level and the final fseek(-frame_length) lands at a random place. newdemo_read_frame_information then fails, shows the error box, and goto_end still sets PAUSED.
 
 ### C0577. After go-to-end in a network demo cloaked opponents are drawn uncloaked
 
