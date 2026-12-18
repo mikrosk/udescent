@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-56 fixed, 279 open, 83 open and waiting for a decision.
+57 fixed, 278 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -368,7 +368,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H16 | `main/songs.c` songs_init | Unlimited string reads when parsing the song list | D1X bugfix | fixed |
 | H17 | `main/songs.c` songs_play_level_song | Level music assumes the song list always holds 22 level songs | D1X bugfix | fixed |
 | C0707 | `main/state.c` state_get_save_file | Savegame description without terminator overruns the stack when that slot is saved over | DXX-Rebirth | open |
-| C0120 | `main/state.c` state_save_all_sub | Loading a game saved with the lunacy cheat on turns the difficulty into Insane |  | open |
+| C0120 | `main/state.c` state_save_all_sub | Loading a game saved with the lunacy cheat on turns the difficulty into Insane |  | fixed |
 | C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | open |
 | C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | open |
 | C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | open |
@@ -6271,39 +6271,6 @@ desc[i][DESC_LENGTH-1] = 0;
  in state_save_old_game: desc[DESC_LENGTH-1] = 0; after the strncpy)
 ```
 
-### C0120. Loading a game saved with the lunacy cheat on turns the difficulty into Insane
-
-`main/state.c` state_save_all_sub, line 679 · wrong game behaviour · normal play, 1.5 data
-
-do_lunacy_on sets Difficulty_level = NDL-1 and keeps the real value in Diff_save; state_save_all_sub writes Difficulty_level, so a save made with lunacy stores Insane. state_restore_all reads that value and, if the Lunacy flag is set, calls do_lunacy_on, which takes Diff_save = NDL-1. Loaded from the main menu, game() then calls do_lunacy_on/do_lunacy_off and the game continues without lunacy on Insane; loaded in game, switching lunacy off later also leaves Insane. Restoring in game while lunacy is on never switches it off, so a later do_lunacy_off puts back the difficulty of the game played before the restore. Needs the lunacy cheat.
-
-Ours:
-```c
-// Save the difficulty level
-	fwrite( &Difficulty_level, sizeof(int), 1, fp );
-...
-// Restore the difficulty level
-	fread( &Difficulty_level, sizeof(int), 1, fp );
-...
-		if ( tmp_Lunacy )
-			do_lunacy_on();
-```
-
-Proposed repair:
-```c
-extern int Diff_save;
-...
-// Save the difficulty level
-	{
-		int diff = Lunacy ? Diff_save : Difficulty_level;
-		fwrite( &diff, sizeof(int), 1, fp );
-	}
-...
-// Restore the difficulty level
-	do_lunacy_off();
-	fread( &Difficulty_level, sizeof(int), 1, fp );
-```
-
 ### C0722. Mission name from a savegame read without terminator
 
 `main/state.c` state_restore_all_sub, line 860 · minor · damaged or hostile file · source: [DXX-Rebirth 1a2cfa35b](https://github.com/dxx-rebirth/dxx-rebirth/commit/1a2cfa35baeb71b3d6f6f140516a221cec51f74f)
@@ -7697,6 +7664,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H16: "Unlimited stri
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H17: "Always expects 22 level songs". MAP.md H17 "Level music assumes the song list always holds 22 level songs" (Menus, controls, original main/songs.c:99, D1X main/songs.c:101, confidence low): The song number is taken modulo a fixed 22. With a shorter descent.sng the original asks for an empty file name and later levels have no music; D1X cycles through the songs actually listed. I could not check whether any registered data set ships a short list, so it may never occur with stock data. D1X divides by zero instead if the list has only the five non-level songs. Our fix cycles through the listed level songs and keeps 22 when the list has no level song, so it does not divide by zero.
+
+### C0120. Loading a game saved with the lunacy cheat on turns the difficulty into Insane
+
+`main/state.c` state_save_all_sub, line 679 · wrong game behaviour · normal play, 1.5 data
+
+Fixed by the commit "Save the chosen difficulty while lunacy is on".
+
+do_lunacy_on sets Difficulty_level = NDL-1 and keeps the real value in Diff_save; state_save_all_sub writes Difficulty_level, so a save made with lunacy stores Insane. state_restore_all reads that value and, if the Lunacy flag is set, calls do_lunacy_on, which takes Diff_save = NDL-1. Loaded from the main menu, game() then calls do_lunacy_on/do_lunacy_off and the game continues without lunacy on Insane; loaded in game, switching lunacy off later also leaves Insane. Restoring in game while lunacy is on never switches it off, so a later do_lunacy_off puts back the difficulty of the game played before the restore. Needs the lunacy cheat.
 
 ### H10. Exit sequence terrain lighting reads past the end of the height map
 
