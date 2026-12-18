@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-262 fixed, 82 open, 74 open and waiting for a decision.
+263 fixed, 81 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -398,7 +398,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | fixed |
 | C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | fixed |
 | H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | fixed |
-| C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | open |
+| C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | fixed |
 | C0764 | `main/wall.c` check_transparency | Level side texture number of 800 or more read out of Textures[] | DXX-Rebirth | open |
 | C0248 | `main/wall.c` wall_damage | Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1] | DXX-Rebirth | fixed |
 | C0763 | `main/wall.c` wall_damage | Blastable wall without a wall on its back side writes Walls[-1] | DXX-Rebirth | fixed |
@@ -2457,28 +2457,6 @@ for (j=0; j<Triggers[i].num_links; j++)
 		Triggers[i].num_links = j;
 ```
 
-### C0760. Weapon vclip with play_time 0 in damaged data hangs the renderer
-
-`main/vclip.c` draw_weapon_vclip, line 113 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 7d36df315](https://github.com/dxx-rebirth/dxx-rebirth/commit/7d36df315e5a9d1691ab316aaba54afcf59966fd), [DXX-Rebirth 1f333868e](https://github.com/dxx-rebirth/dxx-rebirth/commit/1f333868eb16a5d4e30842926ac21adc0dfb461c)
-
-draw_weapon_vclip() reduces lifeleft by repeated subtraction of the vclip's play_time. play_time comes from the pig's bitmaps data unchecked; if it is 0 (or negative) for a weapon drawn as RT_WEAPON_VCLIP, any positive lifeleft makes the loop endless. With sane data the loop is short (lifeleft of a few seconds, play_time around a second), so the frame-rate or speed aspect does not matter. Rebirth's modulo version would divide by zero instead, and draw_vclip_object() divides by play_time too, so the guard has to test play_time.
-
-Ours:
-```c
-modtime = obj->lifeleft;
-while (modtime > Vclip[vclip_num].play_time)
-	modtime -= Vclip[vclip_num].play_time;
-```
-
-Proposed repair:
-```c
-modtime = obj->lifeleft;
-if (Vclip[vclip_num].play_time <= 0)
-	return;
-while (modtime > Vclip[vclip_num].play_time)
-	modtime -= Vclip[vclip_num].play_time;
-```
-
 ### C0764. Level side texture number of 800 or more read out of Textures[]
 
 `main/wall.c` check_transparency, line 165 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -4478,6 +4456,14 @@ load_screen_text() allocates exactly the file length and stores no terminating 0
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H13: "Briefing name without extension writes through a null pointer". MAP.md H13 "Briefing file name without an extension writes through a null pointer" (Menus, controls, original main/titles.c:971, D1X main/titles.c:1047, confidence high, checked): load_screen_text() cuts the name at strrchr(name,'.') without checking the result. A third-party .msn file may name its briefing without an extension; the original then stores a zero byte at address 0, which DOS lets pass and protected systems turn into a crash. The fix checks the pointer.
+
+### C0760. Weapon vclip with play_time 0 in damaged data hangs the renderer
+
+`main/vclip.c` draw_weapon_vclip, line 113 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 7d36df315](https://github.com/dxx-rebirth/dxx-rebirth/commit/7d36df315e5a9d1691ab316aaba54afcf59966fd), [DXX-Rebirth 1f333868e](https://github.com/dxx-rebirth/dxx-rebirth/commit/1f333868eb16a5d4e30842926ac21adc0dfb461c)
+
+Fixed by the commit "Do not draw weapon vclips without a play time".
+
+draw_weapon_vclip() reduces lifeleft by repeated subtraction of the vclip's play_time. play_time comes from the pig's bitmaps data unchecked; if it is 0 (or negative) for a weapon drawn as RT_WEAPON_VCLIP, any positive lifeleft makes the loop endless. With sane data the loop is short (lifeleft of a few seconds, play_time around a second), so the frame-rate or speed aspect does not matter. Rebirth's modulo version would divide by zero instead, and draw_vclip_object() divides by play_time too, so the guard has to test play_time.
 
 ### C0248. Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1]
 
