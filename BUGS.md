@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-176 fixed, 159 open, 83 open and waiting for a decision.
+177 fixed, 158 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -231,7 +231,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H04 | `main/kmatrix.c` kmatrix_view | Score table between levels can close at once because of an unset variable | D1X bugfix | fixed |
 | G02 | `main/laser.c` Laser_create_new | Multiplayer: overcharged fusion does up to double damage for D1X players | D1X bugfix | open, see REVIEW.md |
 | C0442 | `main/laser.c` Laser_create_new | Game hangs when a smart blob reuses the dead boss's object slot | Chocolate Descent, DXX-Rebirth | fixed |
-| C0449 | `main/laser.c` Laser_create_new | Robot homing missiles target object 0 and search for its type | DXX-Rebirth | open |
+| C0449 | `main/laser.c` Laser_create_new | Robot homing missiles target object 0 and search for its type | DXX-Rebirth | fixed |
 | C0451 | `main/laser.c` Laser_create_new | Weapon flash_vclip above 69 in descent.pig indexes past Vclip | DXX-Rebirth | open |
 | B01 | `main/laser.c` Laser_create_new | Shots could start on the far side of a closed door | D1X bugfix | open, see REVIEW.md |
 | G03 | `main/laser.c` Laser_create_new | Proximity bombs are dropped 3 units further back | D1X bugfix | open, see REVIEW.md |
@@ -2273,35 +2273,6 @@ if ((kc_mouse[i].type == BT_MOUSE_BUTTON && kc_mouse[i].value >= 3) ||
 if ((kc_joystick[i].type == BT_JOY_AXIS && kc_joystick[i].value >= 4) ||
     (kc_joystick[i].type == BT_JOY_BUTTON && kc_joystick[i].value >= 28))
 	kc_joystick[i].value = 255;
-```
-
-### C0449. Robot homing missiles target object 0 and search for its type
-
-`main/laser.c` Laser_create_new, line 326 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth bf662e0bc](https://github.com/dxx-rebirth/dxx-rebirth/commit/bf662e0bcc3302ccaf7b07db55958bbaeaec2582)
-
-Laser_create_new_easy (robots, ai.c:1371) never sets track_goal, so obj_create's memset leaves it 0. Laser_do_weapon_sequence tracks object 0 when it is in the cone, and track_track_goal's robot branch then searches for objects of Objects[0].type. In all 30 stock levels object 0 is the player (type 4, id 0), so stock single player is right. In a user level whose object 0 is a robot or powerup, missiles of robot 16 (weapon 21) and robot 23 (weapon 28) home on that object or on objects of its type. In coop, object 0 is player 0's ship and may be a ghost.
-
-Ours:
-```c
-obj->ctype.laser_info.parent_type		= Objects[parent].type;
-obj->ctype.laser_info.parent_signature = Objects[parent].signature;
-obj->ctype.laser_info.parent_num			= parent;
-...
-if ((obj->render_type == RT_POLYOBJ) || (Weapon_info[obj->id].homing_flag))
-	vm_vector_2_matrix( &obj->orient,direction, &Objects[parent].orient.uvec ,NULL);
-```
-
-Proposed repair:
-```c
-if ((obj->render_type == RT_POLYOBJ) || (Weapon_info[obj->id].homing_flag))
-	vm_vector_2_matrix( &obj->orient,direction, &Objects[parent].orient.uvec ,NULL);
-
-if (Weapon_info[obj->id].homing_flag) {
-	if (Objects[parent].type == OBJ_ROBOT)
-		obj->ctype.laser_info.track_goal = find_homing_object(&obj->pos, obj);
-	else
-		obj->ctype.laser_info.track_goal = -1;
-}
 ```
 
 ### C0451. Weapon flash_vclip above 69 in descent.pig indexes past Vclip
@@ -5331,6 +5302,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H04: "Unset variable
 Fixed by the commit "Stop the weapon parent search at a reused slot".
 
 Smart children are created with the smart missile as parent, and the loop follows parent_num while the object there is a weapon, without checking the stored signature. Only the level 7 boss (robot 17) fires SMART_ID in stock data, and it keeps its AI during its 6 s death roll; a smart missile (life 3 s) fired in the last 3 s can still fly when the boss explodes and its slot is freed. Free slots are reused last-in first-out (obj_free/obj_allocate). When the missile explodes, object_create_badass_explosion first allocates the fireball, then create_smart_children allocates up to 6 children; if one of them gets the boss's old slot, the first pass stores parent_num = its own objnum, and Objects[objnum] is the new weapon itself, so the loop never ends. Chocolate Descent hit exactly this on level 7.
+
+### C0449. Robot homing missiles target object 0 and search for its type
+
+`main/laser.c` Laser_create_new, line 326 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth bf662e0bc](https://github.com/dxx-rebirth/dxx-rebirth/commit/bf662e0bcc3302ccaf7b07db55958bbaeaec2582)
+
+Fixed by the commit "Choose a goal for homing weapons fired by robots".
+
+Laser_create_new_easy (robots, ai.c:1371) never sets track_goal, so obj_create's memset leaves it 0. Laser_do_weapon_sequence tracks object 0 when it is in the cone, and track_track_goal's robot branch then searches for objects of Objects[0].type. In all 30 stock levels object 0 is the player (type 4, id 0), so stock single player is right. In a user level whose object 0 is a robot or powerup, missiles of robot 16 (weapon 21) and robot 23 (weapon 28) home on that object or on objects of its type. In coop, object 0 is player 0's ship and may be a ghost.
 
 ### C0461. Stale robot muzzle flash lights up the next level after a load
 
