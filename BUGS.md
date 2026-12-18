@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-334 fixed, 10 open, 74 open and waiting for a decision.
+335 fixed, 9 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -35,7 +35,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0013 | `3d/interp.asm` op_tmappoly | Glow index other than 0 in a model reads light from past engine_glow_value | DXX-Rebirth | fixed |
 | A10 | `3d/interp.asm` op_rodbm | Rod drawing: light value is whatever is left in ecx |  | fixed |
 | C0802 | `3d/interp.asm` op_subcall | SUBCALL submodel number of 10 or more reads rotation angles from outside the object | DXX-Rebirth | open |
-| C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | open |
+| C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | fixed |
 | A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | fixed |
 | T05 | `3d/interp.asm` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | open, see REVIEW.md |
 | A06 | `3d/points.asm` g3_project_point | Projection overflow clears the "temporary point" flag: points leak until the next frame |  | fixed |
@@ -526,31 +526,6 @@ In the model validator (polyobj.c model_list_ok on port-fixes):
 		return 0;
 ```
 
-### C0004. Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data
-
-`3d/interp.asm` op_subcall, line 502 · crash or hang · damaged or hostile file · source: [DXX-Rebirth a398091b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/a398091b61cae729b3269cb0a3bf81ef833fa713), [DXX-Rebirth 42a2e3ab0](https://github.com/dxx-rebirth/dxx-rebirth/commit/42a2e3ab0b420c3c7c4b7c3791525c0b15352462)
-
-Model data comes straight from DESCENT.PIG (bm.c reads model_data_size bytes). op_sortnorm and op_subcall add a 16-bit offset from the model to ebp and interpret whatever lies there, with no knowledge of the model's length; record lengths (nv, n points) are trusted the same way. An offset past the end makes the interpreter execute heap bytes as opcodes, which ends in a wild jump (see the opcode dispatch finding) or wild writes. g3_init_polygon_model, which C0006 names, is only called by load_polygon_model, and that only runs for station.pof under STATION_ENABLED, which is not defined; the drawing path is the one that matters.
-
-Ours:
-```asm
-op_subcall:	xor	eax,eax
-...
-	push	ebp
-	xor	eax,eax
-	mov	ax,16[ebp]
-	add	ebp,eax	;offset of subobject
-	call_next		;draw the subobject
-```
-
-Proposed repair:
-```asm
-Validate each model once after bm_read_all loads it (main/bm.c): walk the opcodes like g3_draw_polygon_model and
-Error() unless opcode < 9, every SORTNORM/SUBCALL offset and every record lies inside model_data_size,
-DEFPOINTS/DEFP_START have n > 0 and start+n <= MAX_POLYGON_VECS, FLATPOLY/TMAPPOLY have 3 <= nv <= 20
-(so clipping by 5 planes stays within MAX_TMAP_VERTS 25), GLOW index 0, SUBCALL nesting <= 4.
-```
-
 ### C0018. Zero-width font character or empty picture makes the copy loops run 2^32 times
 
 `arch/x86/inline.asm` gr_linear_rep_movsdm, line 62 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -830,6 +805,14 @@ op_glow stores the 16-bit glow number from the model, op_tmappoly reads glow_val
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A10 (3d/interp.asm, rod drawing): the light value passed to the rod drawer is whatever is left in ecx. No Descent 1 model has rods. The fix loads f1_0 into ecx before calling g3_draw_rod_tmap.
+
+### C0004. Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data
+
+`3d/interp.asm` op_subcall, line 502 · crash or hang · damaged or hostile file · source: [DXX-Rebirth a398091b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/a398091b61cae729b3269cb0a3bf81ef833fa713), [DXX-Rebirth 42a2e3ab0](https://github.com/dxx-rebirth/dxx-rebirth/commit/42a2e3ab0b420c3c7c4b7c3791525c0b15352462)
+
+Fixed by the commit "Refuse polygon models that leave their data".
+
+Model data comes straight from DESCENT.PIG (bm.c reads model_data_size bytes). op_sortnorm and op_subcall add a 16-bit offset from the model to ebp and interpret whatever lies there, with no knowledge of the model's length; record lengths (nv, n points) are trusted the same way. An offset past the end makes the interpreter execute heap bytes as opcodes, which ends in a wild jump (see the opcode dispatch finding) or wild writes. g3_init_polygon_model, which C0006 names, is only called by load_polygon_model, and that only runs for station.pof under STATION_ENABLED, which is not defined; the drawing path is the one that matters.
 
 ### A01. Materialising robots: triangles use a memory address as light value, also written into the model
 

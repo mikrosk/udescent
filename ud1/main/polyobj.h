@@ -182,6 +182,9 @@ int load_polygon_model(char *filename,int n_textures,int first_texture,robot_inf
 int load_polygon_model(char *filename,int n_textures,grs_bitmap ***textures);
 #endif
 
+//returns true if drawing the model stays inside its data
+int polygon_model_ok(polymodel *pm);
+
 //draw a polygon model
 void draw_polygon_model(vms_vector *pos,vms_matrix *orient,vms_angvec *anim_angles,int model_num,int flags,fix light,fix *glow_values,bitmap_index alt_textures[]);
 
