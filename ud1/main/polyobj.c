@@ -662,6 +662,9 @@ static int model_list_ok(ubyte *data,int size,int ofs,int *budget)
 			for (i=0;i<n;i++)
 				if (model_word(data,ofs+30+i*2) >= MAX_POLYGON_VECS)
 					return 0;
+		//submodel numbers index the animation angles of the object
+		if (op == OP_SUBCALL && model_word(data,ofs+2) >= MAX_SUBMODELS)
+			return 0;
 		//an offset of 0 makes the interpreter call the same record forever
 		if (op == OP_SORTNORM)
 			if (!model_word(data,ofs+28) || !model_word(data,ofs+30) ||
