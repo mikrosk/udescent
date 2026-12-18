@@ -161,6 +161,10 @@ int Num_open_doors;						// Number of open doors
 //		0 = NO
 int check_transparency( segment * seg, int side )
 {	  
+	//	Savegames and demos set texture numbers that nothing has checked against Textures.
+	if ( seg->sides[side].tmap_num < 0 || seg->sides[side].tmap_num >= MAX_TEXTURES || (seg->sides[side].tmap_num2 & 0x3FFF) >= MAX_TEXTURES )
+		return 0;
+
 	if ( (seg->sides[side].tmap_num2 & 0x3FFF) == 0) {
 		if (GameBitmaps[Textures[seg->sides[side].tmap_num].index].bm_flags & BM_FLAG_TRANSPARENT )
 			return 1;
