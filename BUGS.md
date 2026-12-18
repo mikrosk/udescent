@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-341 fixed, 3 open, 74 open and waiting for a decision.
+342 fixed, 2 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -399,7 +399,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | fixed |
 | H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | fixed |
 | C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | fixed |
-| C0764 | `main/wall.c` check_transparency | Level side texture number of 800 or more read out of Textures[] | DXX-Rebirth | open |
+| C0764 | `main/wall.c` check_transparency | Level side texture number of 800 or more read out of Textures[] | DXX-Rebirth | fixed |
 | C0248 | `main/wall.c` wall_damage | Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1] | DXX-Rebirth | fixed |
 | C0763 | `main/wall.c` wall_damage | Blastable wall without a wall on its back side writes Walls[-1] | DXX-Rebirth | fixed |
 | C0774 | `main/wall.c` wall_open_door | Door without a wall on its back side writes Walls[-1] when opened and closed | DXX-Rebirth | fixed |
@@ -472,25 +472,6 @@ after the object loop, for each object != OBJ_NONE:
  if (obj->control_type==CT_AI && (obj->ctype.ai_info.CURRENT_STATE >= AI_MAX_STATE || obj->ctype.ai_info.GOAL_STATE >= AI_MAX_STATE))
   obj->ctype.ai_info.CURRENT_STATE = obj->ctype.ai_info.GOAL_STATE = AIS_REST;
 (same pattern for vclip_num, type)
-```
-
-### C0764. Level side texture number of 800 or more read out of Textures[]
-
-`main/wall.c` check_transparency, line 165 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-tmap_num and tmap_num2&0x3FFF come from the level file unchecked and index Textures[MAX_TEXTURES=800]; the result indexes GameBitmaps[]. Numbers between NumTextures and 799 hit zeroed entries (bitmap 0, harmless); 800 and above read past the array and can fault in GameBitmaps[]. check_transparency() is reached for illusion, blastable and door walls. The renderer (render.c:482) indexes Textures[] the same way, so a level with such a value on a visible side also faults there; a check at level load would cover both. Several add-on levels in ~/descent1/missions store tmap 1056 on open walls (type WALL_OPEN, which returns before check_transparency and is not drawn), so out-of-range values do occur in real files.
-
-Ours:
-```c
-if (GameBitmaps[Textures[seg->sides[side].tmap_num].index].bm_flags & BM_FLAG_TRANSPARENT )
-...
-if (GameBitmaps[Textures[seg->sides[side].tmap_num2 & 0x3FFF ].index].bm_flags & BM_FLAG_SUPER_TRANSPARENT )
-```
-
-Proposed repair:
-```c
-if (seg->sides[side].tmap_num >= MAX_TEXTURES || (seg->sides[side].tmap_num2 & 0x3FFF) >= MAX_TEXTURES)
-	return 0;
 ```
 
 ## Fixed
@@ -3040,6 +3021,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H13: "Briefing name 
 Fixed by the commit "Do not draw weapon vclips without a play time".
 
 draw_weapon_vclip() reduces lifeleft by repeated subtraction of the vclip's play_time. play_time comes from the pig's bitmaps data unchecked; if it is 0 (or negative) for a weapon drawn as RT_WEAPON_VCLIP, any positive lifeleft makes the loop endless. With sane data the loop is short (lifeleft of a few seconds, play_time around a second), so the frame-rate or speed aspect does not matter. Rebirth's modulo version would divide by zero instead, and draw_vclip_object() divides by play_time too, so the guard has to test play_time.
+
+### C0764. Level side texture number of 800 or more read out of Textures[]
+
+`main/wall.c` check_transparency, line 165 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Check side texture numbers in check_transparency".
+
+tmap_num and tmap_num2&0x3FFF come from the level file unchecked and index Textures[MAX_TEXTURES=800]; the result indexes GameBitmaps[]. Numbers between NumTextures and 799 hit zeroed entries (bitmap 0, harmless); 800 and above read past the array and can fault in GameBitmaps[]. check_transparency() is reached for illusion, blastable and door walls. The renderer (render.c:482) indexes Textures[] the same way, so a level with such a value on a visible side also faults there; a check at level load would cover both. Several add-on levels in ~/descent1/missions store tmap 1056 on open walls (type WALL_OPEN, which returns before check_transparency and is not drawn), so out-of-range values do occur in real files.
 
 ### C0248. Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1]
 
