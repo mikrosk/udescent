@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-188 fixed, 149 open, 81 open and waiting for a decision.
+189 fixed, 148 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -339,7 +339,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0613 | `main/object.c` draw_polygon_object | Texture override number from a level, demo or savegame indexes Textures[] unchecked | DXX-Rebirth | open |
 | C0616 | `main/object.c` draw_polygon_object | alt_textures from a savegame indexes multi_player_textures out of bounds | DXX-Rebirth | open, see REVIEW.md |
 | C0615 | `main/object.c` draw_polygon_object | Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked | DXX-Rebirth | open |
-| C0610 | `main/object.c` create_small_fireball_on_object | Small explosions on the dying boss make no sound | DXX-Rebirth | open |
+| C0610 | `main/object.c` create_small_fireball_on_object | Small explosions on the dying boss make no sound | DXX-Rebirth | fixed |
 | C0618 | `main/object.c` free_object_slots | Object table near full: fewer debris, fireballs and shots freed than needed | DXX-Rebirth | open |
 | G06 | `main/object.c` object_move_all | Destroyed objects still move for one frame while the player is dead | D1X bugfix | open, see REVIEW.md |
 | C0633 | `main/paging.c` paging_touch_side | Level texture number above 799 read past Textures[] already while paging | DXX-Rebirth | open |
@@ -3247,31 +3247,6 @@ Proposed repair:
 if (obj->type == OBJ_WEAPON && obj->id < N_weapon_types && (Weapon_info[obj->id].model_num_inner > -1 )) {
 ```
 
-### C0610. Small explosions on the dying boss make no sound
-
-`main/object.c` create_small_fireball_on_object, line 786 · wrong sound · normal play, 1.5 data · source: [DXX-Rebirth d09569b56](https://github.com/dxx-rebirth/dxx-rebirth/commit/d09569b56c5885ae39bdbf8a5536700f9942995e)
-
-The sound call is in the else branch of the robot test, so for robots the volume is doubled and then never used, and no sound is linked. The only robot caller is do_boss_dying_frame (ai.c:2411), which passes sound_flag 1 during the first part of the boss death; those small explosions are silent. The dead vol *= 2 shows that robots were meant to get the sound louder. Reactor (cntrlcen.c:203) and player (object.c:1695, multi.c:1644) calls are not robots and are not affected. The same else is in the original D2 code (choco main_d2); Rebirth and Redux changed it to a plain if.
-
-Ours:
-```c
-if (rand() < 8192) {
-	fix	vol = F1_0/2;
-	if (objp->type == OBJ_ROBOT)
-		vol *= 2;
-	else if (sound_flag)
-		digi_link_sound_to_object(SOUND_EXPLODING_WALL, objp-Objects, 0, vol);
-}
-```
-
-Proposed repair:
-```c
-if (objp->type == OBJ_ROBOT)
-	vol *= 2;
-if (sound_flag)
-	digi_link_sound_to_object(SOUND_EXPLODING_WALL, objp-Objects, 0, vol);
-```
-
 ### C0618. Object table near full: fewer debris, fireballs and shots freed than needed
 
 `main/object.c` free_object_slots, line 1334 · minor · normal play, 1.5 data · source: [DXX-Rebirth 722164b32](https://github.com/dxx-rebirth/dxx-rebirth/commit/722164b3229880eb85ddd9db835fcf1835a72344)
@@ -5415,6 +5390,14 @@ BUGS.md section 2 (faults of the original that DOS hid), row without a D1X numbe
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/nocomlib.c:112: HMSendString returns nothing, modem.c uses the result. The fix returns 1 (no modem).
+
+### C0610. Small explosions on the dying boss make no sound
+
+`main/object.c` create_small_fireball_on_object, line 786 · wrong sound · normal play, 1.5 data · source: [DXX-Rebirth d09569b56](https://github.com/dxx-rebirth/dxx-rebirth/commit/d09569b56c5885ae39bdbf8a5536700f9942995e)
+
+Fixed by the commit "Play the small explosion sound on robots too".
+
+The sound call is in the else branch of the robot test, so for robots the volume is doubled and then never used, and no sound is linked. The only robot caller is do_boss_dying_frame (ai.c:2411), which passes sound_flag 1 during the first part of the boss death; those small explosions are silent. The dead vol *= 2 shows that robots were meant to get the sound louder. Reactor (cntrlcen.c:203) and player (object.c:1695, multi.c:1644) calls are not robots and are not affected. The same else is in the original D2 code (choco main_d2); Rebirth and Redux changed it to a plain if.
 
 ### W12. best_side unset with broken level data
 
