@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-143 fixed, 192 open, 83 open and waiting for a decision.
+144 fixed, 191 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -208,7 +208,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | fixed |
 | C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | fixed |
 | C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | open |
-| C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | open |
+| C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | fixed |
 | C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | open |
 | C0404 | `main/gauges.c` hud_show_lives | Demo playback shows the lives left from the last game played | DXX-Rebirth | fixed |
 | C0398 | `main/gauges.c` add_points_to_score | Lives counter wraps from 255 to 0 | DXX-Redux | fixed |
@@ -2443,25 +2443,6 @@ Proposed repair:
 ```c
 if (Endlevel_sequence || Player_is_dead || Newdemo_state == ND_STATE_PLAYBACK)
 	return;
-```
-
-### C0406. Homing missile warning beep stays silent after loading a game
-
-`main/gauges.c` play_homing_warning, line 823 · wrong sound · savegame · source: [DXX-Rebirth 21c844b37](https://github.com/dxx-rebirth/dxx-rebirth/commit/21c844b377a676fafb49d218a7296c418aa475a8), [DXX-Rebirth 9d1a37444](https://github.com/dxx-rebirth/dxx-rebirth/commit/9d1a374447d2f84c4642a4c4da49609abd0d1183)
-
-Last_warning_beep_time[] is never reset. Loading a savegame sets GameTime to the saved value (state.c:873), demo playback to the demo's (newdemo.c:1956). If a homing missile beeped after the save was made, GameTime - Last_warning_beep_time is negative after loading and the beep stays silent until GameTime passes the old stamp, which is as long as the time played since that save.
-
-Ours:
-```c
-if (GameTime - Last_warning_beep_time[VR_current_page] > beep_delay/2) {
-	digi_play_sample( SOUND_HOMING_WARNING, F1_0 );
-	Last_warning_beep_time[VR_current_page] = GameTime;
-```
-
-Proposed repair:
-```c
-if (GameTime - Last_warning_beep_time[VR_current_page] > beep_delay/2 ||
-    Last_warning_beep_time[VR_current_page] > GameTime) {
 ```
 
 ### C0405. Bad primary weapon number from a savegame prints an uninitialised string
@@ -5896,6 +5877,14 @@ In an anarchy game a random respawn picks rand() % NumNetPlayerPositions; NumNet
 Fixed by the commit "Keep shots and matcens on respawn in a net game".
 
 StartLevel runs at level start and at every respawn (DoPlayerDead -> StartLevel(1)). It calls disable_matcens and clear_transient_objects(0) also in multiplayer, so on the respawning player's machine only, all weapons in flight (except proximity bombs), fireballs, debris and exploding objects of other players and robots vanish and matcens stop, while the other machines keep them. Multiplayer only.
+
+### C0406. Homing missile warning beep stays silent after loading a game
+
+`main/gauges.c` play_homing_warning, line 823 · wrong sound · savegame · source: [DXX-Rebirth 21c844b37](https://github.com/dxx-rebirth/dxx-rebirth/commit/21c844b377a676fafb49d218a7296c418aa475a8), [DXX-Rebirth 9d1a37444](https://github.com/dxx-rebirth/dxx-rebirth/commit/9d1a374447d2f84c4642a4c4da49609abd0d1183)
+
+Fixed by the commit "Restart the homing warning when GameTime goes back".
+
+Last_warning_beep_time[] is never reset. Loading a savegame sets GameTime to the saved value (state.c:873), demo playback to the demo's (newdemo.c:1956). If a homing missile beeped after the save was made, GameTime - Last_warning_beep_time is negative after loading and the beep stays silent until GameTime passes the old stamp, which is as long as the time played since that save.
 
 ### C0404. Demo playback shows the lives left from the last game played
 
