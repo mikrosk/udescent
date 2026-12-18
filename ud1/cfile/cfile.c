@@ -357,7 +357,7 @@ char * cfgets( char * buf, size_t n, CFILE * fp )
 size_t cfread( void * buf, size_t elsize, size_t nelem, CFILE * fp ) 
 {
 	int i;
-	if ((fp->raw_position+(elsize*nelem)) > fp->size ) return EOF;
+	if ( fp->raw_position > fp->size || (nelem && elsize > (size_t)(fp->size - fp->raw_position) / nelem) ) return EOF;
 	i = fread( buf, elsize, nelem, fp->file );
 	fp->raw_position += i*elsize;
 	return i;

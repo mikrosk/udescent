@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-302 fixed, 42 open, 74 open and waiting for a decision.
+303 fixed, 41 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -54,7 +54,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | fixed |
 | C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | fixed |
 | C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | fixed |
-| C0084 | `cfile/cfile.c` cfread | Negative size from a damaged file passes cfread's end check and overflows the buffer | Chocolate Descent | open |
+| C0084 | `cfile/cfile.c` cfread | Negative size from a damaged file passes cfread's end check and overflows the buffer | Chocolate Descent | fixed |
 | G22 | `fix/fix.asm` fix_asin | C arcsine and arccosine return the wrong result for exactly -1.0 | D1X bugfix | open, see REVIEW.md |
 | G20 | `fix/fix.asm` fix_atan2 | D1X assembly atan2 uses the wrong table for negative sines, up to 3 degrees off | D1X bugfix | open, see REVIEW.md |
 | G21 | `fix/fix.asm` fix_atan2 | C atan2 uses floating point instead of the original integer square root and divide | D1X bugfix | open, see REVIEW.md |
@@ -779,27 +779,6 @@ Proposed repair:
 Give gr_rle_decode an end pointer for the destination (dest + row width) and stop the run there:
 int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
-```
-
-### C0084. Negative size from a damaged file passes cfread's end check and overflows the buffer
-
-`cfile/cfile.c` cfread, line 360 · memory or data corruption · damaged or hostile file · source: Chocolate Descent, current code
-
-raw_position + elsize*nelem is computed in 32-bit size_t and wraps, and fp->size is converted to unsigned. A count read from a file as a negative int passes the test whenever raw_position + count wraps below the size. Concrete path: piggy_bitmap_page_in reads zsize of a compressed bitmap from DESCENT.PIG; the cache check (next+zsize >= cache size) passes for a negative zsize, and cfread(..., 1, zsize-4, Piggy_fp) with zsize-4 >= -raw_position passes the end check and freads the rest of the pig over the bitmap cache and beyond. 2d/font.c reads datasize the same way (malloc of the negative size fails first). The level loaders use 16-bit counts and cannot wrap.
-
-Ours:
-```c
-size_t cfread( void * buf, size_t elsize, size_t nelem, CFILE * fp ) 
-{
-	int i;
-	if ((fp->raw_position+(elsize*nelem)) > fp->size ) return EOF;
-	i = fread( buf, elsize, nelem, fp->file );
-```
-
-Proposed repair:
-```c
-	if ( fp->raw_position > fp->size || (nelem && elsize > (size_t)(fp->size - fp->raw_position) / nelem) )
-		return EOF;
 ```
 
 ### C0085. Damaged IFF picture reads past the file buffer and writes past the bitmap
@@ -1685,6 +1664,14 @@ The entry length is stored and used for fseek(len, SEEK_CUR) unchecked. With len
 Fixed by the commit "Keep a last line that has no newline".
 
 When the end of the file is reached inside a line, cfgets terminates the partial line but returns NULL, so songs_init, the endlevel data reader and credits stop and drop that line. All stock .txb files and descent.sng end with a newline (checked in DESCENT.HOG), so only files from mission hogs or edited files are affected; a mission level .txb without final newline loses its last exit-data line. The CR removal also drops encoded byte 13 in .txb lines (it decodes to 0x93); no stock .txb contains byte 13. Note for the fix: stock descent.sng ends with a ^Z byte after the last newline, which the current code drops and a fixed cfgets would return as a line.
+
+### C0084. Negative size from a damaged file passes cfread's end check and overflows the buffer
+
+`cfile/cfile.c` cfread, line 360 · memory or data corruption · damaged or hostile file · source: Chocolate Descent, current code
+
+Fixed by the commit "Make cfread's end check immune to wrap-around".
+
+raw_position + elsize*nelem is computed in 32-bit size_t and wraps, and fp->size is converted to unsigned. A count read from a file as a negative int passes the test whenever raw_position + count wraps below the size. Concrete path: piggy_bitmap_page_in reads zsize of a compressed bitmap from DESCENT.PIG; the cache check (next+zsize >= cache size) passes for a negative zsize, and cfread(..., 1, zsize-4, Piggy_fp) with zsize-4 >= -raw_position passes the end check and freads the rest of the pig over the bitmap cache and beyond. 2d/font.c reads datasize the same way (malloc of the negative size fails first). The level loaders use 16-bit counts and cannot wrap.
 
 ### C0088. IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow
 
