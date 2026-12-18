@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (62)
+## From the comparison with D1X and our own notes: bug or not, repair or not (61)
 
 ### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
 
@@ -977,33 +977,6 @@ Ours:
 Proposed repair:
 ```c
 Controls are now read during the death sequence, limited to rotation inside kconfig.c, and keys, joystick and mouse buttons assigned to rotation no longer trigger the respawn. Active by default, so holding a turn key no longer skips the death sequence as in the original. No effect on the network format.
-```
-
-### G16. Other players hear a fusion cannon being overcharged
-
-`main/game.c` GameLoop, line 3273 · source: D1X bugfix
-
-The damage sound of an overcharged fusion cannon is now also sent to the other players; the original sends only the warm-up sound. It uses the existing play-sound message, so it stays compatible with Descent 1.5. Active by default. (Main loop, HUD, D1X `main/game.c:4445`, confidence high) Our tree: game.c GameLoop plays the overcharge damage sound (sample 11) locally only; only the warm-up sound goes through multi_send_play_sound (original behaviour).
-
-Ours:
-```c
-						if (Fusion_next_sound_time < GameTime) {
-							if (Fusion_charge > F1_0*2) {
-								digi_play_sample( 11, F1_0 );
-								apply_damage_to_player(ConsoleObject, ConsoleObject, rand() * 4);
-							} else {
-								create_awareness_event(ConsoleObject, PA_WEAPON_ROBOT_COLLISION);
-								digi_play_sample( SOUND_FUSION_WARMUP, F1_0 );
-								#ifdef NETWORK
-								if (Game_mode & GM_MULTI)
-									multi_send_play_sound(SOUND_FUSION_WARMUP, F1_0);
-								#endif
-							}
-```
-
-Proposed repair:
-```c
-The damage sound of an overcharged fusion cannon is now also sent to the other players; the original sends only the warm-up sound. It uses the existing play-sound message, so it stays compatible with Descent 1.5. Active by default.
 ```
 
 ### H19. Score table and controls screens draw a background one pixel too large

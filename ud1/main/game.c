@@ -3281,6 +3281,10 @@ mem_check();
 						if (Fusion_next_sound_time < GameTime) {
 							if (Fusion_charge > F1_0*2) {
 								digi_play_sample( 11, F1_0 );
+								#ifdef NETWORK
+								if (Game_mode & GM_MULTI)
+									multi_send_play_sound(11, F1_0);
+								#endif
 								apply_damage_to_player(ConsoleObject, ConsoleObject, rand() * 4);
 							} else {
 								create_awareness_event(ConsoleObject, PA_WEAPON_ROBOT_COLLISION);
