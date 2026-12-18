@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-195 fixed, 140 open, 83 open and waiting for a decision.
+196 fixed, 139 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -288,7 +288,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0537 | `main/multi.c` multi_prep_level | Level with more than 8 player starts makes multi_prep_level write past Players[] | DXX-Rebirth | fixed |
 | C0536 | `main/multi.c` multi_prep_level | Powerups changed into shield orbs keep the old type's size | DXX-Rebirth | open |
 | C0558 | `main/multibot.c` multi_send_robot_position | Forced robot position never marks the packet urgent (bitwise & instead of &&) |  | fixed |
-| C0553 | `main/multibot.c` multi_do_robot_position | Robot position packet with bad segment number corrupts segment links | DXX-Rebirth | open |
+| C0553 | `main/multibot.c` multi_do_robot_position | Robot position packet with bad segment number corrupts segment links | DXX-Rebirth | fixed |
 | C0552 | `main/multibot.c` multi_do_robot_fire | Robot fire packet with negative gun number reads gun tables out of bounds | DXX-Rebirth | open |
 | C0554 | `main/multibot.c` multi_explode_robot_sub | Robots nobody controls drop none of their contained powerups when killed | DXX-Rebirth | open |
 | C0551 | `main/multibot.c` multi_do_robot_explode | Multiplayer robot games: master's matcens stop for the level after about 15 robots | DXX-Rebirth, DXX-Redux | open |
@@ -2483,28 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0553. Robot position packet with bad segment number corrupts segment links
-
-`main/multibot.c` multi_do_robot_position, line 724 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
-
-extract_shortpos takes segnum from the packet's shortpos, Asserts it only (no-op in our build), reads Vertices[Segments[segnum].verts[0]] and calls obj_relink(objnum, segnum), which links the object into Segments[segnum].objects out of bounds. A legal sender creates the shortpos from a valid object, so only a malformed or hostile packet triggers it.
-
-Ours:
-```c
-set_thrust_from_velocity(&Objects[botnum]); // Try to smooth out movement
-...
-extract_shortpos(&Objects[botnum], (shortpos *)(buf+loc));
-```
-
-Proposed repair:
-```c
-segnum = ((shortpos *)(buf+loc))->segment;
-if ((segnum < 0) || (segnum > Highest_segment_index))
-	return;
-set_thrust_from_velocity(&Objects[botnum]);
-extract_shortpos(&Objects[botnum], (shortpos *)(buf+loc));
 ```
 
 ### C0552. Robot fire packet with negative gun number reads gun tables out of bounds
@@ -5098,6 +5076,14 @@ NumNetPlayerPositions is the uncapped count of player objects from gameseq_init_
 Fixed by the commit "Mark forced robot positions urgent in network games".
 
 GM_NETWORK is 4; callers pass force 1 (multi_check_robot_timeout, multi_add_controlled_robot twice) or -1 (multi_robot_request_change). 1 & 4 is 0, so PacketUrgent is only set for force -1. Effect is small: every caller follows this call with multi_send_release_robot, whose multi_delete_controlled_robot sets robot_send_pending[i] = 0, so the last position queued here is dropped before it is sent anyway (force -1 already sets robot_send_pending to 1+force = 0).
+
+### C0553. Robot position packet with bad segment number corrupts segment links
+
+`main/multibot.c` multi_do_robot_position, line 724 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
+
+Fixed by the commit "Reject robot positions with a bad segment number".
+
+extract_shortpos takes segnum from the packet's shortpos, Asserts it only (no-op in our build), reads Vertices[Segments[segnum].verts[0]] and calls obj_relink(objnum, segnum), which links the object into Segments[segnum].objects out of bounds. A legal sender creates the shortpos from a valid object, so only a malformed or hostile packet triggers it.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 

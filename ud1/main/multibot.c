@@ -681,6 +681,7 @@ multi_do_robot_position(char *buf)
 	short botnum;
 	char pnum;
 	int loc = 1;
+	short segnum;
 
 	pnum = buf[loc];										loc += 1;
 
@@ -695,6 +696,12 @@ multi_do_robot_position(char *buf)
 
 	if ((Objects[botnum].type != OBJ_ROBOT) || (Objects[botnum].flags & OF_EXPLODING)) {
 //		mprintf((0, "Ignoring position packet for non-robot or exploding robot.\n"));
+		return;
+	}
+
+	segnum = ((shortpos *)(buf+loc))->segment;
+	if ((segnum < 0) || (segnum > Highest_segment_index)) {
+		Int3(); // Bogus data
 		return;
 	}
 		
