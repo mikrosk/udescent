@@ -1011,6 +1011,12 @@ int state_restore_all_sub(char *filename, int multi)
 			Error( "Bad matcen count %d in saved game", Num_robot_centers );
 		fread( RobotCenters, sizeof(matcen_info)*Num_robot_centers, 1, fp );
 		fread( &ControlCenterTriggers, sizeof(control_center_triggers), 1, fp );
+		if ( ControlCenterTriggers.num_links < 0 || ControlCenterTriggers.num_links > MAX_WALLS_PER_LINK )
+			Error( "Bad reactor trigger in saved game" );
+		for (i=0; i<ControlCenterTriggers.num_links; i++ )
+			if ( ControlCenterTriggers.seg[i] < 0 || ControlCenterTriggers.seg[i] > Highest_segment_index ||
+			     ControlCenterTriggers.side[i] < 0 || ControlCenterTriggers.side[i] >= MAX_SIDES_PER_SEGMENT )
+				Error( "Bad reactor trigger in saved game" );
 		fread( &Num_fuelcenters, sizeof(int), 1, fp );
 		if ( Num_fuelcenters < 0 || Num_fuelcenters > MAX_NUM_FUELCENS )
 			Error( "Bad fuel center count %d in saved game", Num_fuelcenters );
