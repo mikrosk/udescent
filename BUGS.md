@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-300 fixed, 44 open, 74 open and waiting for a decision.
+301 fixed, 43 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -354,7 +354,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0660 | `main/playsave.c` read_player_file | Highest-level count in a pilot file overflows highest_levels[] | DXX-Rebirth | fixed |
 | H18 | `main/playsave.c` read_player_file | Builds without network support skip the wrong length in pilot files | D1X bugfix | fixed |
 | C0663 | `main/polyobj.c` draw_polygon_model | Level object with a negative or too large model number crashes the renderer | DXX-Rebirth | fixed |
-| C0674 | `main/powerup.c` do_powerup_frame | Powerup with a bad vclip from the level file hangs the game or reads past its frames | DXX-Rebirth | open |
+| C0674 | `main/powerup.c` do_powerup_frame | Powerup with a bad vclip from the level file hangs the game or reads past its frames | DXX-Rebirth | fixed |
 | B09 | `main/powerup.c` pick_up_vulcan_ammo | First vulcan ammo pickup blocked firing for a second without changing weapon | D1X bugfix | open, see REVIEW.md |
 | B07 | `main/powerup.c` do_powerup | Multiplayer: a second vulcan cannon was used up as ammunition | D1X bugfix | open, see REVIEW.md |
 | C0683 | `main/render.c` render_face | Level side with texture number past the table draws with out of range Textures index | DXX-Rebirth | fixed |
@@ -1465,39 +1465,6 @@ if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num = 0;
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0674. Powerup with a bad vclip from the level file hangs the game or reads past its frames
-
-`main/powerup.c` do_powerup_frame, line 196 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0edf08cfb](https://github.com/dxx-rebirth/dxx-rebirth/commit/0edf08cfbc7b8d81c9d0730c5cdbba23fc44a719)
-
-vclip_num, frametime and framenum of a powerup are read from the level file (gamesave.c 795-797) and verify_object does not reset them. If the vclip's frame_time is 0 (an unused Vclip[] entry is all zero) the while loop adds 0 forever: the game hangs. vclip_num >= VCLIP_MAXNUM indexes past Vclip[], and a framenum >= num_frames with a positive frametime is not corrected before draw_powerup uses frames[framenum] (frames has VCLIP_MAX_FRAMES entries, framenum is up to 255). Stock levels use valid vclips.
-
-Ours:
-```c
-vci->frametime -= FrameTime;
-
-while (vci->frametime < 0 ) {
-
-	vci->frametime += vc->frame_time;
-
-	vci->framenum++;
-	if (vci->framenum >= vc->num_frames)
-		vci->framenum=0;
-}
-```
-
-Proposed repair:
-```c
-if (vc->frame_time > 0) {
-	vci->frametime -= FrameTime;
-	while (vci->frametime < 0 ) {
-		... as before ...
-	}
-}
-if (vci->framenum >= vc->num_frames)
-	vci->framenum=0;
-/* and in verify_object for OBJ_POWERUP: vclip_num = Powerup_info[obj->id].vclip_num */
 ```
 
 ### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
@@ -3492,6 +3459,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H18: "Builds without
 Fixed by the commit "Skip drawing polygon models with a bad number".
 
 For objects that are not robots, model_num is read from the level file (gamesave.c read_int) and verify_object only remaps it when Save_pof_names[model_num] matches a known model name; Save_pof_names itself is indexed with the raw value first. A value of -1 or >= N_polygon_models stays, and draw_polygon_model indexes Polygon_models with it; the Assert is compiled out. Rebirth met -1 with third-party missions on shareware data, whose loader marks missing models -1; our build loads only 1.5 data, so here it needs a broken level file.
+
+### C0674. Powerup with a bad vclip from the level file hangs the game or reads past its frames
+
+`main/powerup.c` do_powerup_frame, line 196 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0edf08cfb](https://github.com/dxx-rebirth/dxx-rebirth/commit/0edf08cfbc7b8d81c9d0730c5cdbba23fc44a719)
+
+Fixed by the commit "Check powerup animation values from level files".
+
+vclip_num, frametime and framenum of a powerup are read from the level file (gamesave.c 795-797) and verify_object does not reset them. If the vclip's frame_time is 0 (an unused Vclip[] entry is all zero) the while loop adds 0 forever: the game hangs. vclip_num >= VCLIP_MAXNUM indexes past Vclip[], and a framenum >= num_frames with a positive frametime is not corrected before draw_powerup uses frames[framenum] (frames has VCLIP_MAX_FRAMES entries, framenum is up to 255). Stock levels use valid vclips.
 
 ### C0683. Level side with texture number past the table draws with out of range Textures index
 
