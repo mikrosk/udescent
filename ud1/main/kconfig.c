@@ -682,7 +682,7 @@ void kconfig_sub(kc_item * items,int nitems, char * title)
 
 	//gr_clear_canvas( BM_XRGB(0,0,0) );
 
-	nm_draw_background(0,0,grd_curcanv->cv_bitmap.bm_w, grd_curcanv->cv_bitmap.bm_h );
+	nm_draw_background(0,0,grd_curcanv->cv_bitmap.bm_w-1, grd_curcanv->cv_bitmap.bm_h-1 );
 
 	grd_curcanv->cv_font = Gamefonts[GFONT_MEDIUM_3];
 

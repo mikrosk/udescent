@@ -567,7 +567,7 @@ ReshowScores:
 	
 	gr_set_current_canvas(NULL);
 	
-	nm_draw_background(0,0,grd_curcanv->cv_bitmap.bm_w, grd_curcanv->cv_bitmap.bm_h );
+	nm_draw_background(0,0,grd_curcanv->cv_bitmap.bm_w-1, grd_curcanv->cv_bitmap.bm_h-1 );
 
 	grd_curcanv->cv_font = Gamefonts[GFONT_MEDIUM_3];
 
