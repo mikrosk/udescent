@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-99 fixed, 236 open, 83 open and waiting for a decision.
+100 fixed, 235 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -403,7 +403,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0248 | `main/wall.c` wall_damage | Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1] | DXX-Rebirth | open |
 | C0763 | `main/wall.c` wall_damage | Blastable wall without a wall on its back side writes Walls[-1] | DXX-Rebirth | fixed |
 | C0774 | `main/wall.c` wall_open_door | Door without a wall on its back side writes Walls[-1] when opened and closed | DXX-Rebirth | fixed |
-| C0772 | `main/wall.c` wall_illusion_off | Trigger switching a one-sided illusion wall writes Walls[-1].flags | DXX-Rebirth | open |
+| C0772 | `main/wall.c` wall_illusion_off | Trigger switching a one-sided illusion wall writes Walls[-1].flags | DXX-Rebirth | fixed |
 | C0780 | `main/wall.c` wall_toggle | Trigger or demo with a bad segment/side number toggles memory outside the level | DXX-Rebirth | open |
 | C0762 | `main/wall.c` remove_obsolete_stuck_objects | Flare stuck in door wall 0 stays hanging in the doorway after it opens | DXX-Rebirth | open |
 | C0767 | `main/wall.c` kill_stuck_objects | Opening door can cut short an unrelated shot that reused a dead flare's slot | DXX-Rebirth | open |
@@ -5892,36 +5892,6 @@ if (csegp->sides[Connectside].wall_num != -1)
 (same tests in blast_blastable_wall and do_exploding_wall_frame)
 ```
 
-### C0772. Trigger switching a one-sided illusion wall writes Walls[-1].flags
-
-`main/wall.c` wall_illusion_off, line 722 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 4770d3a35](https://github.com/dxx-rebirth/dxx-rebirth/commit/4770d3a35e6c22307a8250dc2437e127d5844b2f)
-
-wall_illusion_off()/wall_illusion_on() (called from switch.c triggers) check only the front wall_num; the back side's wall_num and cside are not checked (cside only by Assert). For an illusion wall without a wall on the connected side, Walls[-1].flags is changed. The connecting segment is looked up before the wall_num test, but that is only a read of Segments[-1] when the side has no child, followed by the return. Not in stock levels or the add-ons in ~/descent1/missions (checked).
-
-Ours:
-```c
-csegp = &Segments[seg->children[side]];
-cside = find_connect_side(seg, csegp);
-Assert(cside != -1);
-
-if (seg->sides[side].wall_num == -1) {
-...
-Walls[seg->sides[side].wall_num].flags |= WALL_ILLUSION_OFF;
-Walls[csegp->sides[cside].wall_num].flags |= WALL_ILLUSION_OFF;
-```
-
-Proposed repair:
-```c
-if (seg->sides[side].wall_num == -1) return;
-Walls[seg->sides[side].wall_num].flags |= WALL_ILLUSION_OFF;
-if (seg->children[side] < 0) return;
-csegp = &Segments[seg->children[side]];
-cside = find_connect_side(seg, csegp);
-if (cside != -1 && csegp->sides[cside].wall_num != -1)
-	Walls[csegp->sides[cside].wall_num].flags |= WALL_ILLUSION_OFF;
-(same in wall_illusion_on)
-```
-
 ### C0780. Trigger or demo with a bad segment/side number toggles memory outside the level
 
 `main/wall.c` wall_toggle, line 849 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 0df714622](https://github.com/dxx-rebirth/dxx-rebirth/commit/0df71462268aa888ec0b5e18341c943cf12fb9d5), [DXX-Rebirth 065662118](https://github.com/dxx-rebirth/dxx-rebirth/commit/0656621186bfbdade65e6458101ee5eec67033c2)
@@ -7074,6 +7044,14 @@ wall_damage() and blast_blastable_wall() use csegp->sides[Connectside].wall_num 
 Fixed by the commit "Handle doors without a back side wall".
 
 wall_open_door() sets Walls[csegp->sides[Connectside].wall_num].state and stores that number in d->back_wallnum[0] without checking for -1 (Connectside only by Assert). For a one-sided door, Walls[-1].state is written on opening, do_door_open() then sets Walls[-1].flags and calls kill_stuck_objects(-1) every frame (which matches all free Stuck_objects entries and can cut short weapons in stale slots), and wall_close_door()/do_door_close() write Walls[-1] again. The linked-wall part repeats the pattern. Not present in stock levels or the add-ons in ~/descent1/missions (checked); the same unchecked back side in wall_damage, blast_blastable_wall and wall_illusion_* has its own entries.
+
+### C0772. Trigger switching a one-sided illusion wall writes Walls[-1].flags
+
+`main/wall.c` wall_illusion_off, line 722 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 4770d3a35](https://github.com/dxx-rebirth/dxx-rebirth/commit/4770d3a35e6c22307a8250dc2437e127d5844b2f)
+
+Fixed by the commit "Handle illusion walls without a back side wall".
+
+wall_illusion_off()/wall_illusion_on() (called from switch.c triggers) check only the front wall_num; the back side's wall_num and cside are not checked (cside only by Assert). For an illusion wall without a wall on the connected side, Walls[-1].flags is changed. The connecting segment is looked up before the wall_num test, but that is only a read of Segments[-1] when the side has no child, followed by the return. Not in stock levels or the add-ons in ~/descent1/missions (checked).
 
 ### W07. Memory statistic reads before the allocated block, so it is garbage
 
