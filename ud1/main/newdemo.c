@@ -1026,12 +1026,18 @@ static void nd_read_int(int *i)
 	newdemo_read(i, 4, 1);
 }
 
-static void nd_read_string(char *str)
+static void nd_read_string(char *str, int size)
 {
-	byte len;
+	ubyte len;
 
 	nd_read_byte(&len);
+	if ((len == 0) || (len > size)) {
+		nd_bad_read = -1;
+		str[0] = 0;
+		return;
+	}
 	newdemo_read(str, len, 1);
+	str[len - 1] = 0;
 }
 
 static void nd_read_fix(fix *f)
@@ -1988,8 +1994,8 @@ int newdemo_read_demo_start(int rnd_demo)
 #else
 	if (Newdemo_game_mode & GM_TEAM) {
 		nd_read_byte(&(Netgame.team_vector));
-		nd_read_string(Netgame.team_name[0]);
-		nd_read_string(Netgame.team_name[1]);
+		nd_read_string(Netgame.team_name[0], sizeof(Netgame.team_name[0]));
+		nd_read_string(Netgame.team_name[1], sizeof(Netgame.team_name[1]));
 	}
 	if (Newdemo_game_mode & GM_MULTI) {
 
@@ -2002,7 +2008,7 @@ int newdemo_read_demo_start(int rnd_demo)
 		for (i = 0 ; i < N_players; i++) {
 			Players[i].cloak_time = 0;
 			Players[i].invulnerable_time = 0;
-			nd_read_string(Players[i].callsign);
+			nd_read_string(Players[i].callsign, sizeof(Players[i].callsign));
 			nd_read_byte(&(Players[i].connected));
 
 			if (Newdemo_game_mode & GM_MULTI_COOP) {
@@ -2033,7 +2039,7 @@ int newdemo_read_demo_start(int rnd_demo)
 
 // Support for missions
 
-	nd_read_string(current_mission);
+	nd_read_string(current_mission, sizeof(current_mission));
 	if (!load_mission_by_name(current_mission)) {
 		newmenu_item m[1];
 
@@ -2329,12 +2335,12 @@ int newdemo_read_frame_information()
 			break;
 
 		case ND_EVENT_HUD_MESSAGE: {
-			char hud_msg[60];
+			char hud_msg[150];
 
-			nd_read_string(&(hud_msg[0]));
+			nd_read_string(&(hud_msg[0]), sizeof(hud_msg));
 			if (nd_bad_read) { done = -1; break; }
 			if (Newdemo_vcr_state != ND_STATE_PAUSED)
-				HUD_init_message( hud_msg );
+				HUD_init_message( "%s", hud_msg );
 			break;
 			}
 
@@ -2651,11 +2657,11 @@ int newdemo_read_frame_information()
 			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			nd_read_byte(&new_player);
 			if (!new_player) {
-				nd_read_string(old_callsign);
+				nd_read_string(old_callsign, sizeof(old_callsign));
 				nd_read_int(&killed_total);
 				nd_read_int(&kills_total);
 			}
-			nd_read_string(new_callsign);
+			nd_read_string(new_callsign, sizeof(new_callsign));
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD)) {
 				Players[pnum].connected = 0;
 				if (!new_player) {
@@ -3012,7 +3018,7 @@ void newdemo_goto_end()
 			return;
 		}
 		for (i = 0; i < N_players; i++) {
-			nd_read_string(Players[i].callsign);
+			nd_read_string(Players[i].callsign, sizeof(Players[i].callsign));
 			nd_read_byte(&(Players[i].connected));
 			if (Newdemo_game_mode & GM_MULTI_COOP) {
 				nd_read_int(&(Players[i].score));
