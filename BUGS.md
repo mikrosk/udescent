@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-270 fixed, 74 open, 74 open and waiting for a decision.
+271 fixed, 73 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -374,7 +374,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | fixed |
 | C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | fixed |
 | C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | open |
-| C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | open |
+| C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | fixed |
 | C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | open |
 | C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | open |
 | C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | fixed |
@@ -2214,30 +2214,6 @@ after the object loop, for each object != OBJ_NONE:
  if (obj->control_type==CT_AI && (obj->ctype.ai_info.CURRENT_STATE >= AI_MAX_STATE || obj->ctype.ai_info.GOAL_STATE >= AI_MAX_STATE))
   obj->ctype.ai_info.CURRENT_STATE = obj->ctype.ai_info.GOAL_STATE = AIS_REST;
 (same pattern for vclip_num, type)
-```
-
-### C0719. Savegame object segments, wall count and wall records are used unchecked
-
-`main/state.c` state_restore_all_sub, line 986 · crash or hang · damaged or hostile file · source: [Chocolate Descent 29f95cedd](https://github.com/InsanityBringer/ChocolateDescent/commit/29f95ceddc1c61d9f8828e75d703cdcb3e8afea8)
-
-The only validation of the object segnums, Num_walls and the wall records is the Saturn heuristic; once BogusSaturnShit is set it is skipped. Then obj_link(i,segnum) runs with any segnum (writes Segments[segnum].objects out of bounds) and fread copies sizeof(wall)*Num_walls bytes into Walls[MAX_WALLS=175] for any count. A damaged file that trips the heuristic once (one bad segnum) reaches both. (The reread in the Destination Saturn layout that this finding first described is gone from the tree; the three checks are now plain rejections.)
-
-Ours:
-```c
-if (!BogusSaturnShit )	{
-	if ( (Num_walls<0) || (Num_walls>MAX_WALLS) ) {
-		BogusSaturnShit = 1;
-...
-fread( Walls, sizeof(wall)*Num_walls, 1, fp );
-```
-
-Proposed repair:
-```c
-if ( (Num_walls<0) || (Num_walls>MAX_WALLS) ) {
-	if ( !BogusSaturnShit ) { BogusSaturnShit = 1; fseek( fp, ObjectStartLocation, SEEK_SET ); goto RetryObjectLoading; }
-	Error( "Bad wall count in saved game" );
-}
-(and for objects: if ( segnum<0 || segnum>Highest_segment_index ) in the Saturn pass -> obj->type = OBJ_NONE; continue)
 ```
 
 ### C0711. Door and trigger counts from a savegame overflow ActiveDoors and Triggers
@@ -4181,6 +4157,14 @@ Difficulty_level is read raw and later indexes the NDL=5 sized per-difficulty ro
 Fixed by the commit "Reject savegames with a bad object count".
 
 i is read from the file and fread copies sizeof(object)*i bytes into Objects[MAX_OBJECTS=350] without a bound; i > 350 overwrites the globals after Objects with file data. In the Saturn path the loop writes Objects[i] up to the same count. The following loop then walks Highest_object_index = i-1 entries. i <= 0 leaves no player object (Players[].objnum then points to an OBJ_NONE slot). Only a damaged or hand-made savegame triggers it.
+
+### C0719. Savegame object segments, wall count and wall records are used unchecked
+
+`main/state.c` state_restore_all_sub, line 986 · crash or hang · damaged or hostile file · source: [Chocolate Descent 29f95cedd](https://github.com/InsanityBringer/ChocolateDescent/commit/29f95ceddc1c61d9f8828e75d703cdcb3e8afea8)
+
+Fixed by the commit "Check savegame object segments and walls".
+
+The only validation of the object segnums, Num_walls and the wall records is the Saturn heuristic; once BogusSaturnShit is set it is skipped. Then obj_link(i,segnum) runs with any segnum (writes Segments[segnum].objects out of bounds) and fread copies sizeof(wall)*Num_walls bytes into Walls[MAX_WALLS=175] for any count. A damaged file that trips the heuristic once (one bad segnum) reaches both. (The reread in the Destination Saturn layout that this finding first described is gone from the tree; the three checks are now plain rejections.)
 
 ### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
 

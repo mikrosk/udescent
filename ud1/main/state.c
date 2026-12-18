@@ -960,6 +960,8 @@ int state_restore_all_sub(char *filename, int multi)
 			segnum = obj->segnum;
 			obj->next = obj->prev = obj->segnum = -1;
 			if ( obj->type != OBJ_NONE )	{
+				if ( (segnum<0) || (segnum>Highest_segment_index) )
+					Error( "Bad object segment %d in saved game", segnum );
 				obj_link(i,segnum);
 				if ( obj->signature > Object_next_signature )
 					Object_next_signature = obj->signature;
@@ -971,8 +973,13 @@ int state_restore_all_sub(char *filename, int multi)
 		//Restore wall info
 		fread( &i, sizeof(int), 1, fp );
 		Num_walls = i;
+		if ( (Num_walls<0) || (Num_walls>MAX_WALLS) )
+			Error( "Bad wall count %d in saved game", Num_walls );
 
 		fread( Walls, sizeof(wall)*Num_walls, 1, fp );
+		for (i=0; i<Num_walls; i++ )
+			if ( (Walls[i].segnum<0) || (Walls[i].segnum>Highest_segment_index) || (Walls[i].sidenum<-1) || (Walls[i].sidenum>5) )
+				Error( "Bad wall %d in saved game", i );
 	
 		//Restore door info
 		fread( &i, sizeof(int), 1, fp );
