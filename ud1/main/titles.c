@@ -744,6 +744,8 @@ int show_briefing_message(int screen_num, char *message)
 
 				init_spinning_robot();
 				robot_num = get_message_num(&message);
+				if (robot_num < 0 || robot_num >= N_robot_types || Robot_info[robot_num].model_num == -1)
+					robot_num = -1;
 				prev_ch = 10;							//	read to eoln
 			} else if (ch == 'N') {
 				//--grs_bitmap	*bitmap_ptr;

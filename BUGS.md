@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-94 fixed, 241 open, 83 open and waiting for a decision.
+95 fixed, 240 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -389,7 +389,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H15 | `main/text.c` load_text | Text file buffer has no terminator and can be overrun by one byte | D1X bugfix | fixed |
 | S03 | `main/text.c` load_text | Overlapping strcpy when expanding escape sequences |  | fixed |
 | W16 | `main/titles.c` show_bitmap_frame | bitmap_canv unset for an unknown Animating_bitmap_type |  | fixed |
-| C0757 | `main/titles.c` show_spinning_robot_frame | Briefing $R robot number of 30 or more reads past Robot_info | DXX-Rebirth | open |
+| C0757 | `main/titles.c` show_spinning_robot_frame | Briefing $R robot number of 30 or more reads past Robot_info | DXX-Rebirth | fixed |
 | H14 | `main/titles.c` load_briefing_screen | Missing briefing picture calls printf with a null format string | D1X bugfix | fixed |
 | C0742 | `main/titles.c` get_message_num | Briefing parser loops skip to newline without an end test and run off the text | DXX-Rebirth | open |
 | C0759 | `main/titles.c` title_save_game | Each Alt-F2 save from a briefing leaks a full-screen canvas |  | fixed |
@@ -5766,27 +5766,6 @@ light_array = (ubyte *)malloc(grid_w*grid_h+(sizeof(ubyte))); //my hack -KRB
 memset(light_array, 0, grid_w*grid_h);
 ```
 
-### C0757. Briefing $R robot number of 30 or more reads past Robot_info
-
-`main/titles.c` show_spinning_robot_frame, line 522 · crash or hang · third-party levels or missions · source: DXX-Rebirth, current code
-
-$R<n> stores n unchecked in robot_num, and show_spinning_robot_frame() uses Robot_info[robot_num].model_num as the model for draw_model_picture(); both checks are Asserts. Robot_info has MAX_ROBOT_TYPES (30) entries: numbers 24..29 hit zeroed entries (model 0 is drawn, harmless), 30 and above read whatever follows the array and pass it as a model number into Polygon_models[], which can fault. Stock briefings use robot numbers up to 22 (checked). Rebirth has no real runtime check either.
-
-Ours:
-```c
-robot_num = get_message_num(&message);
-...
-Assert(Robot_info[robot_num].model_num != -1);
-draw_model_picture(Robot_info[robot_num].model_num, &Robot_angles);
-```
-
-Proposed repair:
-```c
-robot_num = get_message_num(&message);
-if (robot_num >= N_robot_types || Robot_info[robot_num].model_num == -1)
-	robot_num = -1;
-```
-
 ### C0742. Briefing parser loops skip to newline without an end test and run off the text
 
 `main/titles.c` get_message_num, line 631 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 6dc900f51](https://github.com/dxx-rebirth/dxx-rebirth/commit/6dc900f51d90cb33e95f99d0b880091b5ad4ec0f), [DXX-Rebirth 1335af4b5](https://github.com/dxx-rebirth/dxx-rebirth/commit/1335af4b5127688e1d8654a1e42f066ce452d8b3)
@@ -7132,6 +7111,14 @@ BUGS.md section 2 (faults of the original that DOS hid), row without a D1X numbe
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/titles.c:441: bitmap_canv unset for an unknown Animating_bitmap_type. The fix returns in the default case.
+
+### C0757. Briefing $R robot number of 30 or more reads past Robot_info
+
+`main/titles.c` show_spinning_robot_frame, line 522 · crash or hang · third-party levels or missions · source: DXX-Rebirth, current code
+
+Fixed by the commit "Ignore briefing robot numbers without a model".
+
+$R<n> stores n unchecked in robot_num, and show_spinning_robot_frame() uses Robot_info[robot_num].model_num as the model for draw_model_picture(); both checks are Asserts. Robot_info has MAX_ROBOT_TYPES (30) entries: numbers 24..29 hit zeroed entries (model 0 is drawn, harmless), 30 and above read whatever follows the array and pass it as a model number into Polygon_models[], which can fault. Stock briefings use robot numbers up to 22 (checked). Rebirth has no real runtime check either.
 
 ### H14. Missing briefing picture calls printf with a null format string
 
