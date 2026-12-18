@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-166 fixed, 169 open, 83 open and waiting for a decision.
+167 fixed, 168 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -227,7 +227,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0418 | `main/kconfig.c` controls_read_all | Mouse turning gets slower the higher the frame rate | DXX-Rebirth | fixed |
 | C0424 | `main/kconfig.c` controls_read_all | Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps | DXX-Rebirth | open |
 | C0421 | `main/kconfig.c` controls_read_all | Damaged pilot file control bindings index mouse and axis arrays out of range | DXX-Rebirth | open |
-| C0423 | `main/kconfig.c` controls_read_all | Cruise control speed ramps per frame: much faster at high frame rate | DXX-Rebirth | open |
+| C0423 | `main/kconfig.c` controls_read_all | Cruise control speed ramps per frame: much faster at high frame rate | DXX-Rebirth | fixed |
 | H04 | `main/kmatrix.c` kmatrix_view | Score table between levels can close at once because of an unset variable | D1X bugfix | fixed |
 | G02 | `main/laser.c` Laser_create_new | Multiplayer: overcharged fusion does up to double damage for D1X players | D1X bugfix | open, see REVIEW.md |
 | C0442 | `main/laser.c` Laser_create_new | Game hangs when a smart blob reuses the dead boss's object slot | Chocolate Descent, DXX-Rebirth | open |
@@ -2463,29 +2463,6 @@ if ((kc_mouse[i].type == BT_MOUSE_BUTTON && kc_mouse[i].value >= 3) ||
 if ((kc_joystick[i].type == BT_JOY_AXIS && kc_joystick[i].value >= 4) ||
     (kc_joystick[i].type == BT_JOY_BUTTON && kc_joystick[i].value >= 28))
 	kc_joystick[i].value = 255;
-```
-
-### C0423. Cruise control speed ramps per frame: much faster at high frame rate
-
-`main/kconfig.c` controls_read_all, line 1862 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff)
-
-key_down_time of a held key is about the frame's length, so fixdiv(key_down_time*5, FrameTime) adds about 5.0 per frame: 0 to 100% in 20 frames, 0.13 s at 150 fps, 0.7 s at 30 fps, several seconds on a slow m68k. The division by FrameTime is also a risk: fixdiv is an idiv (arch/x86/inline.asm) and our div0_init does nothing, so FrameTime 0 would kill the program; in the game calc_frame_time runs first and keeps FrameTime >= 1/150 s, only the paused automap sets FrameTime=t2-t1 unclamped (0 needs an automap frame shorter than one timer tick, not seen).
-
-Ours:
-```c
-if ( kc_keyboard[38].value < 255 ) Cruise_speed += fixdiv(speed_factor*key_down_time(kc_keyboard[38].value)*5,FrameTime);
-if ( kc_keyboard[39].value < 255 ) Cruise_speed += fixdiv(speed_factor*key_down_time(kc_keyboard[39].value)*5,FrameTime);
-if ( kc_keyboard[40].value < 255 ) Cruise_speed -= fixdiv(speed_factor*key_down_time(kc_keyboard[40].value)*5,FrameTime);
-if ( kc_keyboard[41].value < 255 ) Cruise_speed -= fixdiv(speed_factor*key_down_time(kc_keyboard[41].value)*5,FrameTime);
-```
-
-Proposed repair:
-```c
-/* 80% per second while held (rebirth's rate), no division */
-if ( kc_keyboard[38].value < 255 ) Cruise_speed += speed_factor*key_down_time(kc_keyboard[38].value)*80;
-if ( kc_keyboard[39].value < 255 ) Cruise_speed += speed_factor*key_down_time(kc_keyboard[39].value)*80;
-if ( kc_keyboard[40].value < 255 ) Cruise_speed -= speed_factor*key_down_time(kc_keyboard[40].value)*80;
-if ( kc_keyboard[41].value < 255 ) Cruise_speed -= speed_factor*key_down_time(kc_keyboard[41].value)*80;
 ```
 
 ### C0442. Game hangs when a smart blob reuses the dead boss's object slot
@@ -5482,6 +5459,14 @@ FindArg returns the index of '-socket'; when it is the last argument Args[t+1] i
 Fixed by the commit "Make mouse turning independent of the frame rate".
 
 dx/dy are the mouse counts since the last frame, so their sum over a second depends only on the hand movement. Each frame's count is multiplied by FrameTime, so the turn per second for the same movement is proportional to FrameTime: at 150 fps a fifth of the turn at 30 fps; on a slow m68k much more. Keyboard and joystick give a rate independent of fps.
+
+### C0423. Cruise control speed ramps per frame: much faster at high frame rate
+
+`main/kconfig.c` controls_read_all, line 1862 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff)
+
+Fixed by the commit "Ramp cruise speed per second instead of per frame".
+
+key_down_time of a held key is about the frame's length, so fixdiv(key_down_time*5, FrameTime) adds about 5.0 per frame: 0 to 100% in 20 frames, 0.13 s at 150 fps, 0.7 s at 30 fps, several seconds on a slow m68k. The division by FrameTime is also a risk: fixdiv is an idiv (arch/x86/inline.asm) and our div0_init does nothing, so FrameTime 0 would kill the program; in the game calc_frame_time runs first and keeps FrameTime >= 1/150 s, only the paused automap sets FrameTime=t2-t1 unclamped (0 needs an automap frame shorter than one timer tick, not seen).
 
 ### H04. Score table between levels can close at once because of an unset variable
 
