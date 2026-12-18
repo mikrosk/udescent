@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-203 fixed, 134 open, 81 open and waiting for a decision.
+204 fixed, 133 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -294,7 +294,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0551 | `main/multibot.c` multi_do_robot_explode | Multiplayer robot games: master's matcens stop for the level after about 15 robots | DXX-Rebirth, DXX-Redux | fixed |
 | C0548 | `main/multibot.c` multi_do_create_robot | Create-robot packet: robot type and object number unchecked, Robot_info out of bounds | DXX-Rebirth | fixed |
 | C0547 | `main/multibot.c` multi_do_boss_actions | Boss teleport index check off by one: boss can teleport to a stale segment | DXX-Rebirth | fixed |
-| C0546 | `main/multibot.c` multi_do_boss_actions | Boss gate/teleport packet: robot type and player number used unchecked, out of bounds | DXX-Rebirth | open |
+| C0546 | `main/multibot.c` multi_do_boss_actions | Boss gate/teleport packet: robot type and player number used unchecked, out of bounds | DXX-Rebirth | fixed |
 | C0550 | `main/multibot.c` multi_do_create_robot_powerups | Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes | DXX-Rebirth | open |
 | C0557 | `main/multibot.c` multi_robot_request_change | Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays | DXX-Rebirth | open |
 | B18 | `main/network.c` can_join_netgame | Rejoining a full open game is refused even though the slot is your own | D1X bugfix | open, see REVIEW.md |
@@ -2483,37 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0546. Boss gate/teleport packet: robot type and player number used unchecked, out of bounds
-
-`main/multibot.c` multi_do_boss_actions, line 1003 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 7a183c18d](https://github.com/dxx-rebirth/dxx-rebirth/commit/7a183c18d909e6af5a39b95955afd856f2c2a02c)
-
-pnum = buf[1] and secondary = buf[5] are 0..255 (-funsigned-char); the dispatcher multi_process_data checks neither. Gate (action 3): gate_in_robot(secondary,...) -> create_gated_robot reads Robot_info[secondary] and Polygon_models[robptr->model_num] with MAX_ROBOT_TYPES 30, then obj_create with that id; map_objnum_local_to_remote(..., pnum) writes remote_to_local[pnum][...] (Asserts only). Teleport (action 1): Players[pnum].objnum with pnum >= MAX_PLAYERS reads past Players and then Objects[garbage].pos. A legal sender sends randtype from Super_boss_gate_list and its own Player_num, so only a malformed or hostile packet triggers it.
-
-Ours:
-```c
-pnum = buf[loc]; 							loc += 1;
-...
-secondary = buf[loc];					loc += 1;
-...
-vm_vec_sub(&boss_dir, &Objects[Players[pnum].objnum].pos, &boss_obj->pos);
-...
-if (gate_in_robot(secondary, segnum))
-	map_objnum_local_to_remote(Net_create_objnums[0], remote_objnum, pnum);
-```
-
-Proposed repair:
-```c
-if ((pnum < 0) || (pnum >= N_players) || (pnum == Player_num))
-	return;
-...
-case 3:
-	if (... || (secondary >= N_robot_types))
-	{
-		Int3();
-		return;
-	}
 ```
 
 ### C0550. Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes
@@ -5021,6 +4990,14 @@ type = buf[5] is 0..255 and goes into create_morph_robot, which reads Robot_info
 Fixed by the commit "Refuse boss teleports one past the segment list".
 
 The test accepts secondary == Num_boss_teleport_segs, so Boss_teleport_segs[Num_boss_teleport_segs] is read: a stale entry from an earlier level, or with 100 entries the element past the array (Boss_gate_segs follows in ai.c, layout not guaranteed). The following segnum range check prevents a crash but the boss is moved to a wrong segment. The legal sender teleport_boss sends rand_seg = (rand()*Num)>>15 < Num, and both machines build the same list, so only a malformed or hostile packet hits it.
+
+### C0546. Boss gate/teleport packet: robot type and player number used unchecked, out of bounds
+
+`main/multibot.c` multi_do_boss_actions, line 1003 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 7a183c18d](https://github.com/dxx-rebirth/dxx-rebirth/commit/7a183c18d909e6af5a39b95955afd856f2c2a02c)
+
+Fixed by the commit "Check player and robot type in boss action packets".
+
+pnum = buf[1] and secondary = buf[5] are 0..255 (-funsigned-char); the dispatcher multi_process_data checks neither. Gate (action 3): gate_in_robot(secondary,...) -> create_gated_robot reads Robot_info[secondary] and Polygon_models[robptr->model_num] with MAX_ROBOT_TYPES 30, then obj_create with that id; map_objnum_local_to_remote(..., pnum) writes remote_to_local[pnum][...] (Asserts only). Teleport (action 1): Players[pnum].objnum with pnum >= MAX_PLAYERS reads past Players and then Objects[garbage].pos. A legal sender sends randtype from Super_boss_gate_list and its own Player_num, so only a malformed or hostile packet triggers it.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 
