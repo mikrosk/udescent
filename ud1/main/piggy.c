@@ -799,6 +799,8 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 		if ( bmp->bm_flags & BM_FLAG_RLE )	{
 			int zsize = 0;
 			cfread( &zsize, 1, sizeof(int), Piggy_fp );
+			if ( zsize < 4 || zsize >= Piggy_bitmap_cache_size )
+				Error( "Bad bitmap size %d in pig file\n", zsize );
 	
 			// GET JOHN NOW IF YOU GET THIS ASSERT!!!
 			Assert( Piggy_bitmap_cache_next+zsize < Piggy_bitmap_cache_size );	
