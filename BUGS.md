@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-291 fixed, 53 open, 74 open and waiting for a decision.
+292 fixed, 52 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -309,7 +309,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G07 | `main/network.c` network_do_frame | A silent player is removed after 10 seconds instead of 5 | D1X bugfix | open, see REVIEW.md |
 | G08 | `main/network.c` network_read_pdata_packet | Safety net for invisible ships removed | D1X bugfix | open, see REVIEW.md |
 | C0575 | `main/newdemo.c` newdemo_get_percent_done | Demo playback percentage wrong for demo files above about 43 MB | DXX-Rebirth | fixed |
-| C0564 | `main/newdemo.c` my_extract_shortpos | Damaged demo: segment and side numbers index Segments/Walls without any check | DXX-Rebirth | open |
+| C0564 | `main/newdemo.c` my_extract_shortpos | Damaged demo: segment and side numbers index Segments/Walls without any check | DXX-Rebirth | fixed |
 | C0602 | `main/newdemo.c` newdemo_write | Write error while recording a demo recurses until the stack overflows | DXX-Rebirth | fixed |
 | C0572 | `main/newdemo.c` nd_read_string | Demo string length unchecked: HUD message or name overflows a stack buffer | DXX-Rebirth | fixed |
 | C0569 | `main/newdemo.c` nd_read_shortpos | Demo objects without recorded matrix get their orientation from stack garbage | DXX-Rebirth | listed as BUGS.md section 3, 'Found while comparin |
@@ -1355,37 +1355,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0564. Damaged demo: segment and side numbers index Segments/Walls without any check
-
-`main/newdemo.c` my_extract_shortpos, line 888 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-Every segment number in a demo is a short or int taken straight from the file. my_extract_shortpos reads Segments[segnum].verts[0] and then Vertices[...] before the caller's 'segnum > Highest_segment_index' test, which also lets negative values through. WALL_HIT_PROCESS, TRIGGER, WALL_TOGGLE (int segnum, side), EFFECT_BLOWUP, DOOR_OPENING (short segnum, byte side) and WALL_SET_TMAP_NUM1/2 (seg, cseg, side, cside) index Segments[] and sides[] unchecked and the last two write tmap_num there; MORPH_FRAME calls obj_link with the read segment without even the Highest_segment_index test. A damaged or hostile .dem therefore reads and writes outside Segments (MAX_SEGMENTS 900) and Vertices. Guess, not traced: rewinding across a level change in a multi-level demo can feed segment numbers of the other level to the paths without the Highest_segment_index test.
-
-Ours:
-```c
-segnum = spp->segment;
-objp->segnum = segnum;
-objp->pos.x = (spp->xo << RELPOS_PRECISION) + Vertices[Segments[segnum].verts[0]].x;
-...
-wall_hit_process(&Segments[segnum], side, damage, player, &(Objects[0]) );
-...
-Segments[seg].sides[side].tmap_num = Segments[cseg].sides[cside].tmap_num = tmap;
-...
-check_effect_blowup(&(Segments[segnum]), side, &pnt);
-```
-
-Proposed repair:
-```c
-/* in my_extract_shortpos */
-if (segnum < 0 || segnum > Highest_segment_index) {
-	nd_bad_read = -1;
-	segnum = 0;
-}
-/* before each event's Segments[] use */
-if (segnum < 0 || segnum > Highest_segment_index || side < 0 || side >= MAX_SIDES_PER_SEGMENT)
-	break;
 ```
 
 ### C0567. Damaged demo: object id and model number index game tables unchecked
@@ -3461,6 +3430,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H05: "Sends uninitia
 Fixed by the commit "Show the demo playback percentage for large demos".
 
 ftell() returns a 32 bit long; ftell*100 wraps (-fwrapv) above 2^31, but the division by the unsigned int Newdemo_size converts it to unsigned, so the value stays correct up to a product of 2^32, i.e. a file position of 42,949,672 bytes (not 21 MB as claimed). Beyond that the 'DEMO PLAYBACK (x% DONE)' text in game.c shows a wrong percentage. Display only.
+
+### C0564. Damaged demo: segment and side numbers index Segments/Walls without any check
+
+`main/newdemo.c` my_extract_shortpos, line 888 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Ignore demo segments and sides outside the mine".
+
+Every segment number in a demo is a short or int taken straight from the file. my_extract_shortpos reads Segments[segnum].verts[0] and then Vertices[...] before the caller's 'segnum > Highest_segment_index' test, which also lets negative values through. WALL_HIT_PROCESS, TRIGGER, WALL_TOGGLE (int segnum, side), EFFECT_BLOWUP, DOOR_OPENING (short segnum, byte side) and WALL_SET_TMAP_NUM1/2 (seg, cseg, side, cside) index Segments[] and sides[] unchecked and the last two write tmap_num there; MORPH_FRAME calls obj_link with the read segment without even the Highest_segment_index test. A damaged or hostile .dem therefore reads and writes outside Segments (MAX_SEGMENTS 900) and Vertices. Guess, not traced: rewinding across a level change in a multi-level demo can feed segment numbers of the other level to the paths without the Highest_segment_index test.
 
 ### C0602. Write error while recording a demo recurses until the stack overflows
 

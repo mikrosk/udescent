@@ -884,6 +884,8 @@ void my_extract_shortpos(object *objp, shortpos *spp)
 
 	segnum = spp->segment;
 	objp->segnum = segnum;
+	if (segnum < 0 || segnum > Highest_segment_index)
+		segnum = 0;
 
 	objp->pos.x = (spp->xo << RELPOS_PRECISION) + Vertices[Segments[segnum].verts[0]].x;
 	objp->pos.y = (spp->yo << RELPOS_PRECISION) + Vertices[Segments[segnum].verts[0]].y;
@@ -1085,7 +1087,7 @@ static void nd_read_shortpos(object *obj)
 	nd_read_short(&(sp.velz));
 
 	my_extract_shortpos(obj, &sp);
-	if ((obj->id == VCLIP_MORPHING_ROBOT) && (render_type == RT_FIREBALL) && (obj->control_type == CT_EXPLOSION))
+	if ((obj->id == VCLIP_MORPHING_ROBOT) && (render_type == RT_FIREBALL) && (obj->control_type == CT_EXPLOSION) && (obj->segnum >= 0) && (obj->segnum <= Highest_segment_index))
 		extract_orient_from_segment(&obj->orient,&Segments[obj->segnum]);
 
 }
@@ -2126,6 +2128,12 @@ void newdemo_pop_ctrlcen_triggers()
 #define N_PLAYER_SHIP_TEXTURES 6
 
 
+//returns true if a segment and side read from a demo are not in the mine
+static int nd_bad_side(int segnum, int side)
+{
+	return segnum < 0 || segnum > Highest_segment_index || side < 0 || side >= MAX_SIDES_PER_SEGMENT;
+}
+
 int newdemo_read_frame_information()
 {
 	int done, segnum, side, objnum, soundno, angle, volume, i;
@@ -2177,7 +2185,7 @@ int newdemo_read_frame_information()
 // HACK HACK HACK -- that is greater than the highest index of segments.  Bash
 // HACK HACK HACK -- the viewer to segment 0 for bogus view.
 
-				if (segnum > Highest_segment_index)
+				if (segnum < 0 || segnum > Highest_segment_index)
 					segnum = 0;
 				obj_link(Viewer-Objects,segnum);
 			}
@@ -2197,7 +2205,7 @@ int newdemo_read_frame_information()
 // HACK HACK HACK -- don't render objects is segments greater than Highest_segment_index
 // HACK HACK HACK -- (see above)
 
-				if (segnum > Highest_segment_index)
+				if (segnum < 0 || segnum > Highest_segment_index)
 					break;
 
 				obj_link(obj-Objects,segnum);
@@ -2265,6 +2273,8 @@ int newdemo_read_frame_information()
 			nd_read_fix(&damage);
 			nd_read_int(&player);
 			if (nd_bad_read) { done = -1; break; }
+			if (nd_bad_side(segnum, side))
+				break;
 			if (Newdemo_vcr_state != ND_STATE_PAUSED)
 				wall_hit_process(&Segments[segnum], side, damage, player, &(Objects[0]) );
 			break;
@@ -2275,6 +2285,8 @@ int newdemo_read_frame_information()
 			nd_read_int(&side);
 			nd_read_int(&objnum);
 			if (nd_bad_read) { done = -1; break; }
+			if (nd_bad_side(segnum, side))
+				break;
 			if (Newdemo_vcr_state != ND_STATE_PAUSED)
 				check_trigger(&Segments[segnum], side, objnum);
 			break;
@@ -2309,6 +2321,8 @@ int newdemo_read_frame_information()
 				if (Newdemo_vcr_state != ND_STATE_PAUSED) {
 					segnum = obj->segnum;
 					obj->next = obj->prev = obj->segnum = -1;
+					if (segnum < 0 || segnum > Highest_segment_index)
+						break;
 					obj_link(obj-Objects,segnum);
 				}
 			}
@@ -2319,6 +2333,8 @@ int newdemo_read_frame_information()
 			nd_read_int(&segnum);
 			nd_read_int(&side);
 			if (nd_bad_read) {done = -1; break; }
+			if (nd_bad_side(segnum, side))
+				break;
 			if (Newdemo_vcr_state != ND_STATE_PAUSED)
 				wall_toggle(&Segments[segnum], side);
 			break;
@@ -2487,6 +2503,8 @@ int newdemo_read_frame_information()
 			nd_read_short(&segnum);
 			nd_read_byte(&side);
 			nd_read_vector(&pnt);
+			if (nd_bad_side(segnum, side))
+				break;
 			if (Newdemo_vcr_state != ND_STATE_PAUSED)
 				check_effect_blowup(&(Segments[segnum]), side, &pnt);
 			break;
@@ -2557,6 +2575,8 @@ int newdemo_read_frame_information()
 			nd_read_short(&cseg);
 			nd_read_byte(&cside);
 			nd_read_short( &tmap );
+			if (nd_bad_side(seg, side) || nd_bad_side(cseg, cside))
+				break;
 			if ((Newdemo_vcr_state != ND_STATE_PAUSED) && (Newdemo_vcr_state != ND_STATE_REWINDING) && (Newdemo_vcr_state != ND_STATE_ONEFRAMEBACKWARD))
 				Segments[seg].sides[side].tmap_num = Segments[cseg].sides[cside].tmap_num = tmap;
 			break;
@@ -2571,6 +2591,8 @@ int newdemo_read_frame_information()
 			nd_read_short(&cseg);
 			nd_read_byte(&cside);
 			nd_read_short( &tmap );
+			if (nd_bad_side(seg, side) || nd_bad_side(cseg, cside))
+				break;
 			if ((Newdemo_vcr_state != ND_STATE_PAUSED) && (Newdemo_vcr_state != ND_STATE_REWINDING) && (Newdemo_vcr_state != ND_STATE_ONEFRAMEBACKWARD)) {
 				Assert(tmap!=0 && Segments[seg].sides[side].tmap_num2!=0);
 				Segments[seg].sides[side].tmap_num2 = Segments[cseg].sides[cside].tmap_num2 = tmap;
@@ -2768,6 +2790,8 @@ int newdemo_read_frame_information()
 
 			nd_read_short(&segnum);
 			nd_read_byte(&side);
+			if (nd_bad_side(segnum, side) || Segments[segnum].children[side] < 0 || Segments[segnum].sides[side].wall_num < 0)
+				break;
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD)) {
 				int anim_num;
 				int cside;
