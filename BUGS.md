@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-81 fixed, 254 open, 83 open and waiting for a decision.
+85 fixed, 250 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -138,7 +138,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | open |
 | C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | open |
 | C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | open |
-| C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | open |
+| C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | fixed |
 | C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | open |
 | C0278 | `main/fuelcen.c` trigger_matcen | Matcen trigger aimed at a non-matcen segment writes a random Station entry | DXX-Rebirth | open |
 | C0266 | `main/fuelcen.c` create_morph_robot | Failed matcen robot creation still counts a robot | DXX-Rebirth | open |
@@ -152,7 +152,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | open |
 | B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | fixed |
 | C0819 | `main/game.c` ReadControls | Typing a cheat code reads one entry past cheat_enable_keys |  | fixed |
-| C0306 | `main/game.c` init_game | Wall explosion of the previous level continues in the loaded level, writes before Segments | DXX-Rebirth | open |
+| C0306 | `main/game.c` init_game | Wall explosion of the previous level continues in the loaded level, writes before Segments | DXX-Rebirth | fixed |
 | W10 | `main/game.c` toggle_cockpit | new_mode unset for an unknown cockpit mode |  | fixed |
 | G13 | `main/game.c` calc_frame_time | Frame rate limited to 80 by default | D1X bugfix | open, see REVIEW.md |
 | H07 | `main/game.c` calc_frame_time | Game runs too fast above 150 frames per second | D1X bugfix | fixed |
@@ -192,7 +192,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0347 | `main/gamesave.c` load_game_data | Object with negative segment number in a level writes Segments[-1] | DXX-Rebirth | open |
 | C0364 | `main/gamesave.c` load_game_data | Object with negative segment in a level is linked into Segments[negative] | DXX-Rebirth | open |
 | C0351 | `main/gamesave.c` load_game_data | Muzzle flash fired before a level change lights spots of the new level | DXX-Rebirth | fixed |
-| C0359 | `main/gamesave.c` load_game_data | Wall explosion still running at level change continues on the new level, corrupts segments | DXX-Rebirth | open |
+| C0359 | `main/gamesave.c` load_game_data | Wall explosion still running at level change continues on the new level, corrupts segments | DXX-Rebirth | fixed |
 | C0333 | `main/gamesave.c` load_game_data | Door wall without a back wall or child segment makes door code write out of bounds | DXX-Rebirth | open |
 | C0334 | `main/gamesave.c` load_game_data | Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds | DXX-Rebirth | fixed |
 | C0378 | `main/gameseg.c` trace_segs | trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out | Chocolate Descent, DXX-Rebirth | open |
@@ -204,7 +204,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W14 | `main/gameseq.c` | strncpy leaves a text unterminated when it fills the buffer |  | fixed |
 | C0396 | `main/gameseq.c` DoPlayerDead | Anarchy player dying in the mine on the last level enters the high score list | DXX-Rebirth | open |
 | C0691 | `main/gameseq.c` DoPlayerDead | Anarchy game ending after death in the mine enters the high score table | DXX-Rebirth | open |
-| C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | open |
+| C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | fixed |
 | C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | open |
 | C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | open |
 | C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | open |
@@ -2293,29 +2293,6 @@ obj->ctype.ai_info.GOAL_STATE = AIS_LOCK;
 (init_ai_object zeroes the velocity: set phys_info.velocity after it)
 ```
 
-### C0249. Wall explosion from the last level continues on a side of the next level
-
-`main/fireball.c` init_exploding_walls, line 1145 · memory or data corruption · normal play, 1.5 data · source: [DXX-Rebirth b316afc30](https://github.com/dxx-rebirth/dxx-rebirth/commit/b316afc30f3676e365ac15edb4c80cecde3adb56)
-
-expl_wall_list is cleared only in init_game (game.c:520). An exploding wall lasts 1 s (EXPL_WALL_TIME). GameLoop returns before do_exploding_wall_frame while Endlevel_sequence runs (game.c:3206-3214), so a wall blown up less than a second before flying into the exit keeps its entry; the same happens on loading a savegame or aborting and starting a new game within that second. On the next level the old segnum/sidenum are used: Walls[seg->sides[sidenum].wall_num] with wall_num possibly -1, WallAnims[garbage], Segments[children] possibly -1, wall_set_tmap_num changes textures of an unrelated side, and badass fireballs appear there. Stock 1.5 data has exploding wall clips (wall01 and door24 have WCF_EXPLODES).
-
-Ours:
-```c
-void init_exploding_walls()
-{
-	int i;
-
-	for (i=0;i<MAX_EXPLODING_WALLS;i++)
-		expl_wall_list[i].segnum = -1;
-}
-(only caller: game.c:520 init_game)
-```
-
-Proposed repair:
-```c
-Call init_exploding_walls() where a level is loaded (load_level in gamesave.c, so new levels, savegames and demos all pass through it).
-```
-
 ### C0269. Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters
 
 `main/fuelcen.c` fuelcen_create, line 353 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 862e203a8](https://github.com/dxx-rebirth/dxx-rebirth/commit/862e203a8dab53ac67efd9385763493a076fdcdd), [DXX-Rebirth 5acbb949d](https://github.com/dxx-rebirth/dxx-rebirth/commit/5acbb949ded8fb5f4ab862d51a44d0cbcda7a54e), [DXX-Redux 18f29bdef](https://github.com/dxx-redux/dxx-redux/commit/18f29bdefea41eedb24566909847b27497373b80)
@@ -2524,27 +2501,6 @@ Proposed repair:
 ```c
 for (ii=0;ii<temp_n_segs && *n_segs<MAX_FVI_SEGS-1;)
 	seglist[(*n_segs)++] = temp_seglist[ii++];
-```
-
-### C0306. Wall explosion of the previous level continues in the loaded level, writes before Segments
-
-`main/game.c` init_game, line 520 · memory or data corruption · savegame · source: [DXX-Rebirth e440bc1b1](https://github.com/dxx-rebirth/dxx-rebirth/commit/e440bc1b1751e5a2334ccedd0f3f3183990f73ef)
-
-expl_wall_list (fireball.c) is cleared only by init_exploding_walls(), called once at program start from init_game(). An entry lives for one second of game time; do_exploding_wall_frame is skipped during the exit sequence and playback. If a savegame is loaded, the game is aborted and a new one started, or the level is left within that second, the entry runs on in the new level with the old segnum/sidenum. After 0.75 s it reads Walls[seg->sides[sidenum].wall_num] (wall_num may be -1), and uses &Segments[seg->children[sidenum]] (children may be -1); wall_set_tmap_num then writes tmap_num/tmap_num2 into that segment, which can be Segments[-1]. It also spawns damaging explosions at that side of the new level.
-
-Ours:
-```c
-void init_game()
-{
-	...
-	init_exploding_walls();
-```
-
-Proposed repair:
-```c
-In gamesave.c load_level(), which every level start and savegame restore goes through:
-	init_exploding_walls();	//forget wall explosions of the previous level
-(with an extern declaration of init_exploding_walls from fireball.c)
 ```
 
 ### C0297. Demo rear view switched off at once after the viewer once held the rear-view key
@@ -3105,31 +3061,6 @@ if (objsegnum < 0 || objsegnum > Highest_segment_index)		//bogus object
 	Objects[i].type = OBJ_NONE;
 ```
 
-### C0359. Wall explosion still running at level change continues on the new level, corrupts segments
-
-`main/gamesave.c` load_game_data, line 1120 · memory or data corruption · normal play, 1.5 data · source: DXX-Rebirth, current code
-
-expl_wall_list is cleared only by init_exploding_walls() in init_game() (game.c:520), which runs once at startup. An entry lives 1 s of game frames; frames stop while a menu is open and do_exploding_wall_frame is also skipped during the endlevel sequence and demo playback. Blowing a blastable wall and then aborting the game (Esc, Yes) or loading a savegame within that second leaves the entry; the first frames of the next level (new game, savegame or demo load all go through load_level) use the old segnum/sidenum on the new mine. After 3/4 s it reads Walls[seg->sides[sidenum].wall_num] (Walls[-1] if that side has no wall), WallAnims[garbage], Segments[seg->children[sidenum]] (Segments[-1] for a solid side) and wall_set_tmap_num writes csegp->sides[cside] with cside possibly -1; it also spawns up to 32 explosions, a quarter of them damaging, on that side of the new level.
-
-Ours:
-```c
-game.c init_game():	init_exploding_walls();
-fireball.c do_exploding_wall_frame():
-a = Walls[seg->sides[sidenum].wall_num].clip_num;
-n = WallAnims[a].num_frames;
-csegp = &Segments[seg->children[sidenum]];
-cside = find_connect_side(seg, csegp);
-wall_set_tmap_num(seg,sidenum,csegp,cside,a,n-1);
-```
-
-Proposed repair:
-```c
-#include "fireball.h"
-...
-	clear_transient_objects(1);		//1 means clear proximity bombs
-	init_exploding_walls();
-```
-
 ### C0333. Door wall without a back wall or child segment makes door code write out of bounds
 
 `main/gamesave.c` load_game_data, line 1123 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 57bf5d6e4](https://github.com/dxx-rebirth/dxx-rebirth/commit/57bf5d6e411b5f9497e08753948f39b73c082030)
@@ -3342,26 +3273,6 @@ Proposed repair:
 scores_maybe_add_player, at the top:
 	if ((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_COOP))
 		return;
-```
-
-### C0397. Wall explosion still running when the level changes continues on the new level
-
-`main/gameseq.c` StartNewLevelSub, line 1417 · memory or data corruption · normal play, 1.5 data · source: [DXX-Redux dd2c67b60](https://github.com/dxx-redux/dxx-redux/commit/dd2c67b60614b91c1b365568d330c2d322618969)
-
-expl_wall_list is cleared only by init_game at program start (game.c:520). An exploding wall lasts EXPL_WALL_TIME = 1 s of game time; blowing up a blastable wall and within that second aborting the game and starting a new one, or loading a savegame (Alt+F3), leaves the slot active. do_exploding_wall_frame then uses the old segnum/sidenum in the new level: Walls[seg->sides[sidenum].wall_num] with wall_num possibly -1, Segments[seg->children[sidenum]] with child possibly -1, and wall_set_tmap_num writes texture numbers into that side and into csegp->sides[cside] (cside -1 if not connected), plus damaging explosions at that side.
-
-Ours:
-```c
-reset_special_effects();
-
-#ifdef NETWORK
-if (Network_rejoined == 1)
-```
-
-Proposed repair:
-```c
-	reset_special_effects();
-	init_exploding_walls();
 ```
 
 ### C0392. Deathmatch respawn divides by zero on a level without player starts
@@ -6922,6 +6833,14 @@ Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:691: object_create_egg returns an unset object number when nothing is contained. The fix initialises objnum to -1.
 
+### C0249. Wall explosion from the last level continues on a side of the next level
+
+`main/fireball.c` init_exploding_walls, line 1145 · memory or data corruption · normal play, 1.5 data · source: [DXX-Rebirth b316afc30](https://github.com/dxx-rebirth/dxx-rebirth/commit/b316afc30f3676e365ac15edb4c80cecde3adb56)
+
+Fixed by the commit "Clear exploding walls when a level is loaded".
+
+expl_wall_list is cleared only in init_game (game.c:520). An exploding wall lasts 1 s (EXPL_WALL_TIME). GameLoop returns before do_exploding_wall_frame while Endlevel_sequence runs (game.c:3206-3214), so a wall blown up less than a second before flying into the exit keeps its entry; the same happens on loading a savegame or aborting and starting a new game within that second. On the next level the old segnum/sidenum are used: Walls[seg->sides[sidenum].wall_num] with wall_num possibly -1, WallAnims[garbage], Segments[children] possibly -1, wall_set_tmap_num changes textures of an unrelated side, and badass fireballs appear there. Stock 1.5 data has exploding wall clips (wall01 and door24 have WCF_EXPLODES).
+
 ### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
 
 `main/game.c` ReadControls · source: D1X bugfix
@@ -6937,6 +6856,14 @@ BUGS.md section 3 lists it under "From the comparison with D1X" (open unless mar
 Fixed by the commit "Stop reading past the cheat code after it is typed".
 
 Seen in the scripted play test: after the cheat code gabbagabbahey is typed, the address sanitizer reports a read of cheat_enable_keys[13] in ReadControls, one past the end of the table. The fault is in the code before any fix commit. The exact line was not analysed yet.
+
+### C0306. Wall explosion of the previous level continues in the loaded level, writes before Segments
+
+`main/game.c` init_game, line 520 · memory or data corruption · savegame · source: [DXX-Rebirth e440bc1b1](https://github.com/dxx-rebirth/dxx-rebirth/commit/e440bc1b1751e5a2334ccedd0f3f3183990f73ef)
+
+Fixed by the commit "Clear exploding walls when a level is loaded", together with another entry.
+
+expl_wall_list (fireball.c) is cleared only by init_exploding_walls(), called once at program start from init_game(). An entry lives for one second of game time; do_exploding_wall_frame is skipped during the exit sequence and playback. If a savegame is loaded, the game is aborted and a new one started, or the level is left within that second, the entry runs on in the new level with the old segnum/sidenum. After 0.75 s it reads Walls[seg->sides[sidenum].wall_num] (wall_num may be -1), and uses &Segments[seg->children[sidenum]] (children may be -1); wall_set_tmap_num then writes tmap_num/tmap_num2 into that segment, which can be Segments[-1]. It also spawns damaging explosions at that side of the new level.
 
 ### W10. new_mode unset for an unknown cockpit mode
 
@@ -7002,6 +6929,14 @@ Fixed by the commit "Clear muzzle flashes when a level is loaded".
 
 Muzzle_data is never cleared on level load. cast_muzzle_flash_light computes time_since_flash as a short from the real-time clock, so after a gap of seconds the value is the low 16 bits taken as signed: with about 83% probability it is below FLASH_LEN (F1_0/3) and the flash is applied with the old segnum and position in the new mine, negative values even brighter than a fresh flash, until a frame falls into the 1/6 s window per second that clears it. Concrete case: firing while flying into the secret exit (switch.c calls PlayerFinishedLevel(1) without a rendered exit sequence). The same short wrap makes a flash shot just before opening a menu or pausing reappear afterwards.
 
+### C0359. Wall explosion still running at level change continues on the new level, corrupts segments
+
+`main/gamesave.c` load_game_data, line 1120 · memory or data corruption · normal play, 1.5 data · source: DXX-Rebirth, current code
+
+Fixed by the commit "Clear exploding walls when a level is loaded", together with another entry.
+
+expl_wall_list is cleared only by init_exploding_walls() in init_game() (game.c:520), which runs once at startup. An entry lives 1 s of game frames; frames stop while a menu is open and do_exploding_wall_frame is also skipped during the endlevel sequence and demo playback. Blowing a blastable wall and then aborting the game (Esc, Yes) or loading a savegame within that second leaves the entry; the first frames of the next level (new game, savegame or demo load all go through load_level) use the old segnum/sidenum on the new mine. After 3/4 s it reads Walls[seg->sides[sidenum].wall_num] (Walls[-1] if that side has no wall), WallAnims[garbage], Segments[seg->children[sidenum]] (Segments[-1] for a solid side) and wall_set_tmap_num writes csegp->sides[cside] with cside possibly -1; it also spawns up to 32 explosions, a quarter of them damaging, on that side of the new level.
+
 ### C0334. Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds
 
 `main/gamesave.c` load_game_data, line 1141 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth c58d26a79](https://github.com/dxx-rebirth/dxx-rebirth/commit/c58d26a7918f6c7de5d0a59a6e3362bf0ff7e6ab)
@@ -7017,6 +6952,14 @@ Walls[i].trigger (signed char) is copied from the file unchecked. check_trigger 
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): gameseq, mission, newdemo: strncpy leaves a text unterminated when it fills the buffer (also scores.c, kconfig.c). Fixed in main/gameseq.c (callsign copies at lines 801, 830 and in RegisterPlayer), main/mission.c (build_mission_list, names that do not fit are skipped), main/newdemo.c (newdemo_stop_playback), main/scores.c (scores_maybe_add_player) and main/kconfig.c (kc_drawitem).
+
+### C0397. Wall explosion still running when the level changes continues on the new level
+
+`main/gameseq.c` StartNewLevelSub, line 1417 · memory or data corruption · normal play, 1.5 data · source: [DXX-Redux dd2c67b60](https://github.com/dxx-redux/dxx-redux/commit/dd2c67b60614b91c1b365568d330c2d322618969)
+
+Fixed by the commit "Clear exploding walls when a level is loaded", together with another entry.
+
+expl_wall_list is cleared only by init_game at program start (game.c:520). An exploding wall lasts EXPL_WALL_TIME = 1 s of game time; blowing up a blastable wall and within that second aborting the game and starting a new one, or loading a savegame (Alt+F3), leaves the slot active. do_exploding_wall_frame then uses the old segnum/sidenum in the new level: Walls[seg->sides[sidenum].wall_num] with wall_num possibly -1, Segments[seg->children[sidenum]] with child possibly -1, and wall_set_tmap_num writes texture numbers into that side and into csegp->sides[cside] (cside -1 if not connected), plus damaging explosions at that side.
 
 ### P03. Pointer to history[-1] in the i-glasses head tracking filter
 
