@@ -198,13 +198,13 @@ int ReadConfigFile()
 			else if (!strcmp(token, last_player_str))	{
 				char * p;
 				strncpy( config_last_player, value, CALLSIGN_LEN );
-				p = strchr( config_last_player, '\n');
+				p = strpbrk( config_last_player, "\r\n");
 				if ( p ) *p = 0;
 			}
 			else if (!strcmp(token, last_mission_str))	{
 				char * p;
 				strncpy( config_last_mission, value, MISSION_NAME_LEN );
-				p = strchr( config_last_mission, '\n');
+				p = strpbrk( config_last_mission, "\r\n");
 				if ( p ) *p = 0;
 			}
 		}
