@@ -1036,13 +1036,14 @@ void add_segment_edges(segment *seg)
 					//mprintf((0, "Seg %i, side %i has RED wall\n", segnum, sn));
 				} else if (!(WallAnims[Walls[seg->sides[sn].wall_num].clip_num].flags & WCF_HIDDEN)) {
 					int	connected_seg = seg->children[sn];
-					if (connected_seg != -1) {
+					if (connected_seg >= 0) {
 						int connected_side = find_connect_side(seg, &Segments[connected_seg]);
-						int	keytype = Walls[Segments[connected_seg].sides[connected_side].wall_num].keys;
+						int	cwall = (connected_side == -1) ? -1 : Segments[connected_seg].sides[connected_side].wall_num;
+						int	keytype = (cwall == -1) ? KEY_NONE : Walls[cwall].keys;
 						if ((keytype != KEY_BLUE) && (keytype != KEY_GOLD) && (keytype != KEY_RED))
 							color = WALL_DOOR_COLOR;
 						else {
-							switch (Walls[Segments[connected_seg].sides[connected_side].wall_num].keys) {
+							switch (keytype) {
 								case KEY_BLUE:	color = WALL_DOOR_BLUE;	no_fade = 1; break;
 								case KEY_GOLD:	color = WALL_DOOR_GOLD;	no_fade = 1; break;
 								case KEY_RED:	color = WALL_DOOR_RED;	no_fade = 1; break;
