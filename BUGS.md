@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-312 fixed, 32 open, 74 open and waiting for a decision.
+313 fixed, 31 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -187,7 +187,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0346 | `main/gamesave.c` load_game_data | Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters | DXX-Rebirth | fixed |
 | C0354 | `main/gamesave.c` load_game_data | Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered | DXX-Rebirth | fixed |
 | C0335 | `main/gamesave.c` load_game_data | Reactor and wall trigger link counts and segment/side values are not checked | DXX-Rebirth | fixed |
-| C0355 | `main/gamesave.c` load_game_data | Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays | DXX-Rebirth | open |
+| C0355 | `main/gamesave.c` load_game_data | Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays | DXX-Rebirth | fixed |
 | P01 | `main/gamesave.c` load_game_data | Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly |  | fixed |
 | C0347 | `main/gamesave.c` load_game_data | Object with negative segment number in a level writes Segments[-1] | DXX-Rebirth | fixed |
 | C0364 | `main/gamesave.c` load_game_data | Object with negative segment in a level is linked into Segments[negative] | DXX-Rebirth | fixed |
@@ -1028,38 +1028,6 @@ Proposed repair:
 		Segments[segnum].sides[sidenum].tmap_num2 =
 			((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) % NumTextures) |
 			(Segments[segnum].sides[sidenum].tmap_num2 & 0xc000);
-```
-
-### C0355. Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays
-
-`main/gamesave.c` load_game_data, line 1069 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 94cfeede5](https://github.com/dxx-rebirth/dxx-rebirth/commit/94cfeede5c62dce143d23c027b97daec3a91159a), [DXX-Rebirth f92e5e900](https://github.com/dxx-rebirth/dxx-rebirth/commit/f92e5e900eef391b1c1600023e4bc1dde8f0122b)
-
-ControlCenterTriggers is read raw (record size 42) or field by field, without checking num_links, seg[] or side[]. do_controlcen_destroyed_stuff (cntrlcen.c:216) and the demo code (newdemo.c:2083) loop num_links times over the 10 entry arrays and call wall_toggle(&Segments[seg[i]], side[i]), which reads sides[side].wall_num and writes Walls[] state. num_links > 10 runs past the structure into other globals; a bad seg or side indexes Segments/sides out of range. In addition the structure is never cleared: a level without a control center section (control_offset -1 or control_howmany 0) keeps the links of the previous level, and savegames restore it raw (state.c:1022) without a check.
-
-Ours:
-```c
-if ( sizeof(ControlCenterTriggers) == game_fileinfo.control_sizeof )	{
-	if (cfread(&ControlCenterTriggers, game_fileinfo.control_sizeof,1,LoadFile)!=1)
-...
-	ControlCenterTriggers.num_links = read_short( LoadFile );
-...
-for (i=0;i<ControlCenterTriggers.num_links;i++)
-	wall_toggle(&Segments[ControlCenterTriggers.seg[i]], ControlCenterTriggers.side[i]);
-```
-
-Proposed repair:
-```c
-/* before the control center section */
-ControlCenterTriggers.num_links = 0;
-/* after it */
-if (ControlCenterTriggers.num_links < 0 || ControlCenterTriggers.num_links > MAX_WALLS_PER_LINK)
-	ControlCenterTriggers.num_links = 0;
-for (j=0; j<ControlCenterTriggers.num_links; j++)
-	if (ControlCenterTriggers.seg[j] < 0 || ControlCenterTriggers.seg[j] > Highest_segment_index ||
-	    ControlCenterTriggers.side[j] < 0 || ControlCenterTriggers.side[j] >= MAX_SIDES_PER_SEGMENT) {
-		ControlCenterTriggers.num_links = j;
-		break;
-	}
 ```
 
 ### C0451. Weapon flash_vclip above 69 in descent.pig indexes past Vclip
@@ -2226,6 +2194,14 @@ num_links, seg[] and side[] of every trigger are taken from the level file as th
 Fixed by the commit "Check trigger and reactor links of a level".
 
 ControlCenterTriggers is read raw (control_sizeof 42 in stock files) and Triggers[i].num_links, seg[] and side[] with read_short, all unchecked. do_controlcen_destroyed_stuff (cntrlcen.c:216), newdemo.c:2083 and do_link/do_matcen/do_il_on/do_il_off (switch.c:203-250) loop to num_links over seg[10]/side[10], so num_links > 10 reads past the arrays into the next structure or global, and a seg outside 0..Highest_segment_index or side outside 0..5 makes wall_toggle use a pointer outside Segments and then index Walls with whatever it finds, and wall_open_door writes there. Stock maxima: 4 reactor links, 9 trigger links.
+
+### C0355. Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays
+
+`main/gamesave.c` load_game_data, line 1069 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 94cfeede5](https://github.com/dxx-rebirth/dxx-rebirth/commit/94cfeede5c62dce143d23c027b97daec3a91159a), [DXX-Rebirth f92e5e900](https://github.com/dxx-rebirth/dxx-rebirth/commit/f92e5e900eef391b1c1600023e4bc1dde8f0122b)
+
+Fixed by the commit "Clear and check reactor trigger links".
+
+ControlCenterTriggers is read raw (record size 42) or field by field, without checking num_links, seg[] or side[]. do_controlcen_destroyed_stuff (cntrlcen.c:216) and the demo code (newdemo.c:2083) loop num_links times over the 10 entry arrays and call wall_toggle(&Segments[seg[i]], side[i]), which reads sides[side].wall_num and writes Walls[] state. num_links > 10 runs past the structure into other globals; a bad seg or side indexes Segments/sides out of range. In addition the structure is never cleared: a level without a control center section (control_offset -1 or control_howmany 0) keeps the links of the previous level, and savegames restore it raw (state.c:1022) without a check.
 
 ### P01. Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly
 

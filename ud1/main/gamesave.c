@@ -1130,6 +1130,8 @@ int load_game_data(CFILE *LoadFile)
 
 	//================ READ CONTROL CENTER TRIGGER INFO ===============
 
+	ControlCenterTriggers.num_links = 0;
+
 	if (game_fileinfo.control_offset > -1)
 	{
 		if (!cfseek( LoadFile, game_fileinfo.control_offset,SEEK_SET ))	{
