@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-205 fixed, 132 open, 81 open and waiting for a decision.
+206 fixed, 131 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -296,7 +296,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0547 | `main/multibot.c` multi_do_boss_actions | Boss teleport index check off by one: boss can teleport to a stale segment | DXX-Rebirth | fixed |
 | C0546 | `main/multibot.c` multi_do_boss_actions | Boss gate/teleport packet: robot type and player number used unchecked, out of bounds | DXX-Rebirth | fixed |
 | C0550 | `main/multibot.c` multi_do_create_robot_powerups | Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes | DXX-Rebirth | fixed |
-| C0557 | `main/multibot.c` multi_robot_request_change | Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays | DXX-Rebirth | open |
+| C0557 | `main/multibot.c` multi_robot_request_change | Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays | DXX-Rebirth | fixed |
 | B18 | `main/network.c` can_join_netgame | Rejoining a full open game is refused even though the slot is your own | D1X bugfix | open, see REVIEW.md |
 | C0559 | `main/network.c` network_send_game_list_request | Game list request and quit-joining packets send 3 uninitialised stack bytes | DXX-Rebirth | open |
 | H05 | `main/network.c` network_send_endlevel_sub | Uninitialised stack bytes are sent in end-of-level and refusal packets | D1X bugfix | fixed |
@@ -2483,36 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0557. Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays
-
-`main/multibot.c` multi_robot_request_change, line 1162 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth bb9930bf5](https://github.com/dxx-rebirth/dxx-rebirth/commit/bb9930bf5b187aaf9aab0831f0c981f617adf3ea)
-
-multi_do_claim_robot (and multi_do_robot_position for an unowned robot with REMOTE_SLOT_NUM > 3) sets REMOTE_OWNER = pnum from the packet without rejecting our own Player_num, leaving a robot with REMOTE_OWNER == Player_num and REMOTE_SLOT_NUM 0 that is not in robot_controlled[]. When the player hits it, multi_robot_request_change releases robot_controlled[0] (another robot or -1) and sets this robot's REMOTE_SLOT_NUM = 5 while REMOTE_OWNER stays Player_num. multi_can_move_robot then reads robot_fired[5] and writes robot_agitation[5] and robot_last_message_time[5] (MAX_ROBOTS_CONTROLLED is 3), and multi_send_robot_fire/position write robot_fire_buf/robot_send_pending/robot_last_send_time[5]; the slot checks are Asserts. Triggered by a packet carrying our player number; a path from legal packets alone was not found.
-
-Ours:
-```c
-if (robot_send_pending[slot])
-	multi_send_robot_position(robot_controlled[slot], -1);
-multi_send_release_robot(robot_controlled[slot]);
-robot->ctype.ai_info.REMOTE_SLOT_NUM = 5;  // Hands-off period
-...
-int slot_num = Objects[objnum].ctype.ai_info.REMOTE_SLOT_NUM;
-Assert((slot_num > -1) && (slot_num < MAX_ROBOTS_CONTROLLED));
-```
-
-Proposed repair:
-```c
-/* multi_robot_request_change, after the slot range test */
-if (robot_controlled[slot] != robot-Objects)
-	return;
-/* multi_can_move_robot */
-if ((slot_num < 0) || (slot_num >= MAX_ROBOTS_CONTROLLED))
-	return 0;
-/* multi_do_claim_robot / multi_do_robot_position */
-if ((pnum < 0) || (pnum >= N_players) || (pnum == Player_num))
-	return;
 ```
 
 ### C0559. Game list request and quit-joining packets send 3 uninitialised stack bytes
@@ -4974,6 +4944,14 @@ pnum = buf[1] and secondary = buf[5] are 0..255 (-funsigned-char); the dispatche
 Fixed by the commit "Validate robot drop packets before creating them".
 
 contains_count/type/id come from bytes 0..255 and segnum from a short, none checked; pnum is only Asserted. In object_create_egg a type other than OBJ_POWERUP/OBJ_ROBOT reaches Error() and ends the program; contains_id indexes Powerup_info or is used as robot id unchecked; segnum goes to obj_create unchecked. The OBJ_ROBOT branch has no Net_create_loc >= MAX_NET_CREATE_OBJECTS test (the powerup branch has), so a count above 19/20 writes past Net_create_objnums. That last point is also reachable on the sending side via multi_drop_robot_powerups for a custom level robot containing more than 20 robots (not checked whether any such level exists). Stock packets from a legal sender are in range.
+
+### C0557. Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays
+
+`main/multibot.c` multi_robot_request_change, line 1162 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth bb9930bf5](https://github.com/dxx-rebirth/dxx-rebirth/commit/bb9930bf5b187aaf9aab0831f0c981f617adf3ea)
+
+Fixed by the commit "Refuse robot claims carrying our own player number".
+
+multi_do_claim_robot (and multi_do_robot_position for an unowned robot with REMOTE_SLOT_NUM > 3) sets REMOTE_OWNER = pnum from the packet without rejecting our own Player_num, leaving a robot with REMOTE_OWNER == Player_num and REMOTE_SLOT_NUM 0 that is not in robot_controlled[]. When the player hits it, multi_robot_request_change releases robot_controlled[0] (another robot or -1) and sets this robot's REMOTE_SLOT_NUM = 5 while REMOTE_OWNER stays Player_num. multi_can_move_robot then reads robot_fired[5] and writes robot_agitation[5] and robot_last_message_time[5] (MAX_ROBOTS_CONTROLLED is 3), and multi_send_robot_fire/position write robot_fire_buf/robot_send_pending/robot_last_send_time[5]; the slot checks are Asserts. Triggered by a packet carrying our player number; a path from legal packets alone was not found.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 

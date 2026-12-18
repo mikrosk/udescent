@@ -607,6 +607,11 @@ multi_do_claim_robot(char *buf)
 	remote_botnum = *(short *)(buf+2);
 	botnum = objnum_remote_to_local(remote_botnum, (byte)buf[4]);
 
+	if ((pnum >= N_players) || (pnum == Player_num)) {
+		Int3(); // Bogus data
+		return;
+	}
+
 	if ((botnum > Highest_object_index) || (botnum < 0)) {
 		mprintf((1, "Ignoring claim message for object I don't have.\n"));
 //		Int3(); // See rob
@@ -687,6 +692,11 @@ multi_do_robot_position(char *buf)
 
 	botnum = objnum_remote_to_local(*(short *)(buf+loc), (byte)buf[loc+2]);
 																loc += 3;
+
+	if ((pnum >= N_players) || (pnum == Player_num)) {
+		Int3(); // Bogus data
+		return;
+	}
 
 	if ((botnum < 0) || (botnum > Highest_object_index)) {
 		mprintf((1, "Got robot position for object I don't have.\n"));
