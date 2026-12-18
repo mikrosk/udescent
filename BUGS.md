@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-102 fixed, 233 open, 83 open and waiting for a decision.
+103 fixed, 232 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -377,7 +377,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | open |
 | C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | open |
 | C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | open |
-| C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | open |
+| C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | fixed |
 | C0732 | `main/switch.c` do_link | Trigger links with bad segment or side numbers index out of bounds | DXX-Rebirth | open |
 | C0730 | `main/switch.c` check_trigger_sub | Energy drain trigger makes player energy negative | DXX-Rebirth | open |
 | C0728 | `main/switch.c` check_trigger | One-shot trigger clears a bit in memory before Triggers[] in custom levels | DXX-Rebirth | open |
@@ -5609,29 +5609,6 @@ if ( Num_robot_centers < 0 || Num_robot_centers > MAX_ROBOT_CENTERS ) Error( "Ba
 if ( Num_fuelcenters < 0 || Num_fuelcenters > MAX_NUM_FUELCENS ) Error( "Bad fuel centre count in saved game" );
 ```
 
-### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
-
-`main/state.c` state_restore_all_sub, line 1057 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth f4dfae832](https://github.com/dxx-rebirth/dxx-rebirth/commit/f4dfae832f731e46862962d5fbdbb7609f773ee7)
-
-The restore overwrites Cheats_enabled and Game_turbo_mode, and for version 7 saves also Laser_rapid_fire, Ugly_robot_cheat, Ugly_robot_texture and Physics_cheat_flag, but Lunacy is only switched on, never off, and game_disable_cheats() is not called. With Lunacy active, Alt-F3 restore of a save made without it leaves Lunacy=1 with the old Diff_save; the next save stores Lunacy=1, and switching Lunacy off with the cheat sets Difficulty_level to the previous game's level. Version 6 saves (STATE_COMPATIBLE_VERSION) keep all the in-session cheat flags. Reverse effect seen in the code: after a restore from the main menu, game() runs do_lunacy_on(); do_lunacy_off(); and drops a Lunacy that the save switched on.
-
-Ours:
-```c
-fread( &Cheats_enabled, sizeof(int), 1, fp );
-fread( &Game_turbo_mode, sizeof(int), 1, fp );
-...
-fread( &tmp_Lunacy, sizeof(int), 1, fp );
-if ( tmp_Lunacy )
-	do_lunacy_on();
-```
-
-Proposed repair:
-```c
-// before the 'Restore the difficulty level' fread:
-game_disable_cheats();
-(declare extern void game_disable_cheats(); as gameseq.c does)
-```
-
 ### C0732. Trigger links with bad segment or side numbers index out of bounds
 
 `main/switch.c` do_link, line 204 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth fbe3bbd0f](https://github.com/dxx-rebirth/dxx-rebirth/commit/fbe3bbd0fa79a520d33c8ba2ec68cc3ca30286b2), [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
@@ -6890,6 +6867,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H17: "Always expects
 Fixed by the commit "Save the chosen difficulty while lunacy is on".
 
 do_lunacy_on sets Difficulty_level = NDL-1 and keeps the real value in Diff_save; state_save_all_sub writes Difficulty_level, so a save made with lunacy stores Insane. state_restore_all reads that value and, if the Lunacy flag is set, calls do_lunacy_on, which takes Diff_save = NDL-1. Loaded from the main menu, game() then calls do_lunacy_on/do_lunacy_off and the game continues without lunacy on Insane; loaded in game, switching lunacy off later also leaves Insane. Restoring in game while lunacy is on never switches it off, so a later do_lunacy_off puts back the difficulty of the game played before the restore. Needs the lunacy cheat.
+
+### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
+
+`main/state.c` state_restore_all_sub, line 1057 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth f4dfae832](https://github.com/dxx-rebirth/dxx-rebirth/commit/f4dfae832f731e46862962d5fbdbb7609f773ee7)
+
+Fixed by the commit "Switch off cheats before restoring a savegame".
+
+The restore overwrites Cheats_enabled and Game_turbo_mode, and for version 7 saves also Laser_rapid_fire, Ugly_robot_cheat, Ugly_robot_texture and Physics_cheat_flag, but Lunacy is only switched on, never off, and game_disable_cheats() is not called. With Lunacy active, Alt-F3 restore of a save made without it leaves Lunacy=1 with the old Diff_save; the next save stores Lunacy=1, and switching Lunacy off with the cheat sets Difficulty_level to the previous game's level. Version 6 saves (STATE_COMPATIBLE_VERSION) keep all the in-session cheat flags. Reverse effect seen in the code: after a restore from the main menu, game() runs do_lunacy_on(); do_lunacy_off(); and drops a Lunacy that the save switched on.
 
 ### H10. Exit sequence terrain lighting reads past the end of the height map
 
