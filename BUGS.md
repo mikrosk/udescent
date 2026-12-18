@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-65 fixed, 270 open, 83 open and waiting for a decision.
+66 fixed, 270 open, 82 open and waiting for a decision.
 
 ## Index
 
@@ -11,7 +11,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 |---|---|---|---|---|
 | C0048 | `2d/font.c` gr_internal_string0 | Text ending in '&' runs past its terminator and draws leftover bytes | DXX-Rebirth | open |
 | C0045 | `2d/font.c` gr_init_font | Damaged font file corrupts memory: header size and offsets used unchecked | DXX-Rebirth | open |
-| A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | open, see REVIEW.md |
+| A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | fixed |
 | C0063 | `2d/pcx.c` pcx_read_bitmap | Picture buffer leaks when a truncated PCX fails to load | DXX-Rebirth | open, see REVIEW.md |
 | C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | open |
 | C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | open |
@@ -7142,6 +7142,14 @@ Proposed repair:
 ```
 
 ## Fixed
+
+### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
+
+`2d/linear.asm` gr_update_buffer_, line 512
+
+Fixed by the commit "Store each changed dword at its own position".
+
+BUGS.md A11 (2d/linear.asm gr_update_buffer): writes 4 bytes too far. Nothing calls it. It is the one bug of section 1 ("Bugs in the PC assembly") that was not fixed. Our tree (reading of the code, not tested): after repe cmpsd, esi points one dword past the mismatching one, and the destination address is computed from esi, so the dword lands 4 bytes after its place; gr_update_buffer is only declared in 2d/gr.h, no code calls it.
 
 ### C0793. Scaled-up sprite showing only two texel columns at the screen edge is not drawn
 

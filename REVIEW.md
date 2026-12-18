@@ -501,29 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (63)
-
-### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
-
-`2d/linear.asm` gr_update_buffer_, line 512
-
-BUGS.md A11 (2d/linear.asm gr_update_buffer): writes 4 bytes too far. Nothing calls it. It is the one bug of section 1 ("Bugs in the PC assembly") that was not fixed. Our tree (reading of the code, not tested): after repe cmpsd, esi points one dword past the mismatching one, and the destination address is computed from esi, so the dword lands 4 bytes after its place; gr_update_buffer is only declared in 2d/gr.h, no code calls it.
-
-Ours:
-```asm
-FindNextMismatch:
-		repe    cmpsd
-
-		mov     eax, [esi-4]
-
-		mov     edx, ebx
-		add     edx, esi
-		sub     edx, ebp
-		mov     [edx], eax       ; EDX = dest + size - bytes to end
-
-		cmp     ecx, 0
-		jne     FindNextMismatch
-```
+## From the comparison with D1X and our own notes: bug or not, repair or not (62)
 
 ### T01. Clipping divides without an overflow check; faults only with out-of-range coordinates
 
