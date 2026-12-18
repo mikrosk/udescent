@@ -3384,8 +3384,12 @@ void newdemo_start_recording()
 	Newdemo_size -= 100000;
 	Newdemo_num_written = 0;
 	Newdemo_no_space=0;
-	Newdemo_state = ND_STATE_RECORDING;
 	outfile = fopen( DEMO_FILENAME, "wb" );
+	if (outfile == NULL) {
+		nm_messagebox(NULL, 1, TXT_OK, "Cannot create demo file.");
+		return;
+	}
+	Newdemo_state = ND_STATE_RECORDING;
 	newdemo_record_start_demo();
 }
 
