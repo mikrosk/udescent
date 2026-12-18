@@ -286,6 +286,7 @@ extern fix Fusion_next_sound_time;
 extern int Laser_rapid_fire, Ugly_robot_cheat, Ugly_robot_texture;
 extern int Physics_cheat_flag;
 extern int	Lunacy;
+extern int	Diff_save;
 extern void do_lunacy_on(void);
 extern void do_lunacy_off(void);
 
@@ -675,8 +676,11 @@ int state_save_all_sub(char *filename, char *desc, int between_levels)
 	fwrite( &Primary_weapon, sizeof(byte), 1, fp );
 	fwrite( &Secondary_weapon, sizeof(byte), 1, fp );
 
-// Save the difficulty level
-	fwrite( &Difficulty_level, sizeof(int), 1, fp );
+// Save the difficulty level (lunacy keeps the chosen one in Diff_save)
+	if ( Lunacy )
+		fwrite( &Diff_save, sizeof(int), 1, fp );
+	else
+		fwrite( &Difficulty_level, sizeof(int), 1, fp );
 
 // Save the Cheats_enabled
 	fwrite( &Cheats_enabled, sizeof(int), 1, fp );
