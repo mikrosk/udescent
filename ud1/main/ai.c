@@ -3816,6 +3816,20 @@ int ai_restore_state( FILE * fp )
 	fread( &Boss_hit_this_frame, sizeof(int), 1, fp );
 	fread( &Boss_been_hit, sizeof(int), 1, fp );
 
+	//	The states index Ai_transition_table, so do not take them from the file unchecked.
+	for (i=0; i<=Highest_object_index; i++) {
+		ai_static	*aip = &Objects[i].ctype.ai_info;
+
+		if ((Objects[i].control_type != CT_AI) && (Objects[i].control_type != CT_MORPH))
+			continue;
+		if ((ubyte)Ai_local_info[i].player_awareness_type > AI_MAX_EVENT)
+			Ai_local_info[i].player_awareness_type = 0;
+		if ((ubyte)aip->CURRENT_STATE >= AI_MAX_STATE)
+			aip->CURRENT_STATE = AIS_REST;
+		if ((ubyte)aip->GOAL_STATE >= AI_MAX_STATE)
+			aip->GOAL_STATE = AIS_REST;
+	}
+
 	//	Loading the level stopped all sounds. Give the boss back the looping sound teleport_boss() links,
 	//	unless no boss has teleported or fired yet.
 	if (Last_teleport_time != 0)
