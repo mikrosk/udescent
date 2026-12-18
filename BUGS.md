@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-324 fixed, 20 open, 74 open and waiting for a decision.
+325 fixed, 19 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -336,7 +336,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0608 | `main/newmenu.c` nm_messagebox | Message box text formatted into a 300 byte stack buffer without a bound | DXX-Rebirth | listed as MAP.md D11 |
 | W08 | `main/nocomlib.c` HMSendString | HMSendString returns nothing, modem.c uses the result |  | fixed |
 | C0820 | `main/object.c` draw_object_blob | A 0x0 bitmap in the pig makes drawing an object blob divide by zero |  | fixed |
-| C0613 | `main/object.c` draw_polygon_object | Texture override number from a level, demo or savegame indexes Textures[] unchecked | DXX-Rebirth | open |
+| C0613 | `main/object.c` draw_polygon_object | Texture override number from a level, demo or savegame indexes Textures[] unchecked | DXX-Rebirth | fixed |
 | C0616 | `main/object.c` draw_polygon_object | alt_textures from a savegame indexes multi_player_textures out of bounds | DXX-Rebirth | open, see REVIEW.md |
 | C0615 | `main/object.c` draw_polygon_object | Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked | DXX-Rebirth | open |
 | C0610 | `main/object.c` create_small_fireball_on_object | Small explosions on the dying boss make no sound | DXX-Rebirth | fixed |
@@ -858,36 +858,6 @@ Proposed repair:
 	for (i=0; i<MAX_VERTICES_PER_SEGMENT; i++)
 		if ((ushort)Segments[segnum].verts[i] >= Num_vertices)
 			Error("Segment %d has bad vertex %d", segnum, Segments[segnum].verts[i]);
-```
-
-### C0613. Texture override number from a level, demo or savegame indexes Textures[] unchecked
-
-`main/object.c` draw_polygon_object, line 644 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5), [DXX-Rebirth 40c567f55](https://github.com/dxx-rebirth/dxx-rebirth/commit/40c567f559ac9a29bc4bbe888948d985674407a0)
-
-read_object (gamesave.c:781) and nd_read_object (newdemo.c:1259) store tmap_override as a raw int, and state.c freads whole objects. draw_polygon_object only tests != -1 and then uses Textures[tmap_override] (800 entries) for every texture of the model, and draw_polygon_model pages in and draws GameBitmaps[that index]. A damaged or hostile file with tmap_override = -2 or >= 800 reads outside Textures[] and uses a garbage bitmap index, which can crash. Same root as verified vg-13 C0360 (loader side).
-
-Ours:
-```c
-if (obj->rtype.pobj_info.tmap_override != -1) {
-	polymodel *pm = &Polygon_models[obj->rtype.pobj_info.model_num];
-	bitmap_index bm_ptrs[10];
-	...
-	for (i=0;i<pm->n_textures;i++)
-		bm_ptrs[i] = Textures[obj->rtype.pobj_info.tmap_override];
-/* gamesave.c read_object */
-tmo = read_int(f);
-obj->rtype.pobj_info.tmap_override	= tmo;
-```
-
-Proposed repair:
-```c
-/* gamesave.c read_object and newdemo.c nd_read_object */
-if (tmo < -1 || tmo >= NumTextures)
-	tmo = -1;
-obj->rtype.pobj_info.tmap_override	= tmo;
-/* state.c, after reading the objects */
-if (Objects[i].rtype.pobj_info.tmap_override < -1 || Objects[i].rtype.pobj_info.tmap_override >= NumTextures)
-	Objects[i].rtype.pobj_info.tmap_override = -1;
 ```
 
 ### C0615. Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked
@@ -2938,6 +2908,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Skip object blobs whose bitmap has no pixels".
 
 draw_object_blob scales the blob by the bitmap's proportions with fixmuldiv(size, bm_w or bm_h, the other one). A bitmap of 0x0 in a damaged pig gives fixmuldiv(size,0,0), a division by zero. Found while repairing the scaler; not reproduced in game.
+
+### C0613. Texture override number from a level, demo or savegame indexes Textures[] unchecked
+
+`main/object.c` draw_polygon_object, line 644 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5), [DXX-Rebirth 40c567f55](https://github.com/dxx-rebirth/dxx-rebirth/commit/40c567f559ac9a29bc4bbe888948d985674407a0)
+
+Fixed by the commit "Check texture overrides read from demos and saves".
+
+read_object (gamesave.c:781) and nd_read_object (newdemo.c:1259) store tmap_override as a raw int, and state.c freads whole objects. draw_polygon_object only tests != -1 and then uses Textures[tmap_override] (800 entries) for every texture of the model, and draw_polygon_model pages in and draws GameBitmaps[that index]. A damaged or hostile file with tmap_override = -2 or >= 800 reads outside Textures[] and uses a garbage bitmap index, which can crash. Same root as verified vg-13 C0360 (loader side).
 
 ### C0610. Small explosions on the dying boss make no sound
 
