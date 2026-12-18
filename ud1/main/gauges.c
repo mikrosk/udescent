@@ -2043,9 +2043,10 @@ void hud_show_kill_list()
 		}
 
 		if (Show_kill_list == 2)
-			strcpy(name, Netgame.team_name[i]);
+			strncpy(name, Netgame.team_name[i], sizeof(name)-1);
 		else
-			strcpy(name,Players[player_num].callsign);	// Note link to above if!!
+			strncpy(name,Players[player_num].callsign, sizeof(name)-1);	// Note link to above if!!
+		name[sizeof(name)-1] = 0;
 		gr_get_string_size(name,&sw,&sh,&aw);
 		while (sw > (x1-x0-3)) {
 			name[strlen(name)-1]=0;
