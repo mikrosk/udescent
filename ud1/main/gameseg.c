@@ -1884,7 +1884,7 @@ int set_segment_depths(int start_seg, ubyte *segbuf)
 				if (segbuf[childnum])
 					if (!visited[childnum]) {
 						visited[childnum] = 1;
-						segbuf[childnum] = parent_depth+1;
+						segbuf[childnum] = (parent_depth < 255) ? parent_depth+1 : 255;
 						queue[tail++] = childnum;
 					}
 		}

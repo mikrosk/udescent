@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-136 fixed, 199 open, 83 open and waiting for a decision.
+137 fixed, 198 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -197,7 +197,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0334 | `main/gamesave.c` load_game_data | Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds | DXX-Rebirth | fixed |
 | C0378 | `main/gameseg.c` trace_segs | trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out | Chocolate Descent, DXX-Rebirth | open |
 | C0373 | `main/gameseg.c` set_segment_depths | Automap reads Automap_visited[-2] at the exit side; other layouts write out of bounds | DXX-Rebirth | fixed |
-| C0374 | `main/gameseg.c` set_segment_depths | Segments over 255 steps away vanish from the automap and lose their visited flag | DXX-Rebirth | open |
+| C0374 | `main/gameseg.c` set_segment_depths | Segments over 255 steps away vanish from the automap and lose their visited flag | DXX-Rebirth | fixed |
 | C0383 | `main/gameseq.c` gameseq_init_network_players | Level with more than 8 player starts writes past Player_init and Players | DXX-Rebirth | open |
 | C0385 | `main/gameseq.c` init_player_stats_level | After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time | DXX-Rebirth | fixed |
 | C0394 | `main/gameseq.c` set_sound_sources | Overlay texture number from the level file indexes TmapInfo out of bounds | DXX-Rebirth | open |
@@ -2405,27 +2405,6 @@ int trace_segs(vms_vector *p0,int oldsegnum,int depth)
 				check = trace_segs(p0,seg->children[biggest_side],depth+1);
 /* find_point_seg: */
 		newseg = trace_segs(p,segnum,0);
-```
-
-### C0374. Segments over 255 steps away vanish from the automap and lose their visited flag
-
-`main/gameseg.c` set_segment_depths, line 1887 · wrong drawing · third-party levels or missions · source: [DXX-Rebirth f817a7e60](https://github.com/dxx-rebirth/dxx-rebirth/commit/f817a7e603d5a97084379b94245f01b57c6b8ee9), [DXX-Rebirth 05244122b](https://github.com/dxx-rebirth/dxx-rebirth/commit/05244122bde75921535d567e47ffe2ea7bcbc5d6)
-
-The BFS depths are written into Automap_visited itself (ubyte). A visited segment 255 steps from the player gets parent_depth+1 = 256, stored as 0, which means 'not visited': the automap does not draw it, its children restart at depth 1, and the 0 stays in Automap_visited (and in savegames, state.c:756) until the segment is rendered again. The 'if (depth == 0) depth = 255' after the first store tests the wrong variable and never fires. Needs a chain of more than 255 seen segments; whether a stock level has one was not checked, a user level with a long tunnel has.
-
-Ours:
-```c
-segbuf[start_seg] = depth++;
-
-if (depth == 0)
-	depth = 255;
-...
-			segbuf[childnum] = parent_depth+1;
-```
-
-Proposed repair:
-```c
-			segbuf[childnum] = (parent_depth < 255) ? parent_depth+1 : 255;
 ```
 
 ### C0383. Level with more than 8 player starts writes past Player_init and Players
@@ -5978,6 +5957,14 @@ Walls[i].trigger (signed char) is copied from the file unchecked. check_trigger 
 Fixed by the commit "Skip the exit side in the automap depth search".
 
 Stock D1 levels mark the exit side with child -2 (endlevel.c:1677 and game.c:3445 search for it). set_segment_depths only skips -1, so when the BFS from the player reaches the exit segment (it is marked visited as soon as render_segment draws it, render.c:776) it reads segbuf[-2], two bytes before Automap_visited. If that byte is nonzero it writes visited[-2] on its own stack, writes segbuf[-2], queues -2 and then reads Segments[-2].children. In our current i386 binary Automap_visited is at 0x08238260 and the two bytes before it are alignment padding after the 4 byte pointer name_canv, so they read 0 and nothing else happens; any other link layout (the planned m68k build) can turn this into stack and data writes.
+
+### C0374. Segments over 255 steps away vanish from the automap and lose their visited flag
+
+`main/gameseg.c` set_segment_depths, line 1887 · wrong drawing · third-party levels or missions · source: [DXX-Rebirth f817a7e60](https://github.com/dxx-rebirth/dxx-rebirth/commit/f817a7e603d5a97084379b94245f01b57c6b8ee9), [DXX-Rebirth 05244122b](https://github.com/dxx-rebirth/dxx-rebirth/commit/05244122bde75921535d567e47ffe2ea7bcbc5d6)
+
+Fixed by the commit "Cap automap segment depths at 255".
+
+The BFS depths are written into Automap_visited itself (ubyte). A visited segment 255 steps from the player gets parent_depth+1 = 256, stored as 0, which means 'not visited': the automap does not draw it, its children restart at depth 1, and the 0 stays in Automap_visited (and in savegames, state.c:756) until the segment is rendered again. The 'if (depth == 0) depth = 255' after the first store tests the wrong variable and never fires. Needs a chain of more than 255 seen segments; whether a stock level has one was not checked, a user level with a long tunnel has.
 
 ### C0385. After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time
 
