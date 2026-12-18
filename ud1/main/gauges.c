@@ -820,7 +820,8 @@ void play_homing_warning(void)
 		else if (beep_delay < F1_0/8)
 			beep_delay = F1_0/8;
 
-		if (GameTime - Last_warning_beep_time[VR_current_page] > beep_delay/2) {
+		if (GameTime - Last_warning_beep_time[VR_current_page] > beep_delay/2 ||
+		    Last_warning_beep_time[VR_current_page] > GameTime) {
 			digi_play_sample( SOUND_HOMING_WARNING, F1_0 );
 			Last_warning_beep_time[VR_current_page] = GameTime;
 		}
