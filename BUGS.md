@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-60 fixed, 275 open, 83 open and waiting for a decision.
+61 fixed, 274 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -39,7 +39,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | fixed |
 | T05 | `3d/interp.asm` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | open, see REVIEW.md |
 | A06 | `3d/points.asm` g3_project_point | Projection overflow clears the "temporary point" flag: points leak until the next frame |  | fixed |
-| C0806 | `3d/rod.asm` g3_draw_bitmap | Blob centred just in front of the eye wraps its screen width: one frame of garbage |  | open |
+| C0806 | `3d/rod.asm` g3_draw_bitmap | Blob centred just in front of the eye wraps its screen width: one frame of garbage |  | fixed |
 | T02 | `3d/rod.asm` calc_rod_corners | Rod corner calculation divides without an overflow check |  | open, see REVIEW.md |
 | G19 | `arch/dos/dos.c` dos_rand | Random numbers: own copy of the Watcom generator, same sequence as DOS | D1X bugfix | open, see REVIEW.md |
 | O03 | `arch/sdl/digi.c` voice_set_gain | Sound volumes above 0x7fff are clamped; not compared with DOS |  | open, see REVIEW.md |
@@ -863,31 +863,6 @@ Validate each model once after bm_read_all loads it (main/bm.c): walk the opcode
 Error() unless opcode < 9, every SORTNORM/SUBCALL offset and every record lies inside model_data_size,
 DEFPOINTS/DEFP_START have n > 0 and start+n <= MAX_POLYGON_VECS, FLATPOLY/TMAPPOLY have 3 <= nv <= 20
 (so clipping by 5 planes stays within MAX_TMAP_VERTS 25), GLOW index 0, SUBCALL nesting <= 4.
-```
-
-### C0806. Blob centred just in front of the eye wraps its screen width: one frame of garbage
-
-`3d/rod.asm` g3_draw_bitmap, line 271 · wrong drawing · normal play, 1.5 data
-
-divcheck only guarantees that the 2D half width w = size*Canv_w2/z (and half height h) fits below 2^31. g3_draw_bitmap then stores sx-w and sx+w, and scale_bitmap divides by x1-x0 = 2w in FIND_SCALED_NUM. For w >= 2^30 (16384 px) that difference wraps negative, so the clipped u (or v for h) comes out negative, about -bm_w/2. scale_row_asm_transparent takes the texel with 'shr eax,16', so it reads sbits[~65500] per pixel (64 KB past the row, or past scale_rle_data for RLE bitmaps), a negative v starts rows before the bitmap, and the full-screen-clipped blob draws garbage. At 320x200 this needs the blob centre between size/205 and size/102 units in front of the eye, e.g. z 0.05..0.1 for a size 10 robot explosion the player flies through. Whether the far read can fault is a guess (it stays in .bss or the pig buffer in most layouts).
-
-Ours:
-```asm
-blob_div0:	divcheck	[esi].z,blob_overflow_handler
-	idiv	[esi].z	;width3d*canv_w/z
-	fixmul	Matrix_scale.x	;*scale
-	mov	edi,eax	;save width
-...
-	sub	eax,edi	;- width
-	mov	[edx],eax	;p0.x
-	lea	eax,[eax+edi*2]	;+ 2*width
-```
-
-Proposed repair:
-```asm
-after each fixmul (width and height):
-	cmp	eax,3fffffffh	;2*w must fit in 32 bits
-	ja	blob_off_screen	;unsigned, also catches negatives
 ```
 
 ### C0018. Zero-width font character or empty picture makes the copy loops run 2^32 times
@@ -7312,6 +7287,14 @@ BUGS.md A01 (3d/interp.asm:844, tmap_got3): when a materialising robot is drawn,
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A06 (3d/points.asm, g3_project_point): an overflow clears the "temporary point" flag, so points leak until the next frame. Seen in random tests; nobody has checked how often it happens in the real game. The overflow handler (div_overflow_handler) stored PF_OVERFLOW with mov over all flags; the fix ORs it in.
+
+### C0806. Blob centred just in front of the eye wraps its screen width: one frame of garbage
+
+`3d/rod.asm` g3_draw_bitmap, line 271 · wrong drawing · normal play, 1.5 data
+
+Fixed by the commit "Limit the screen size of blobs close to the eye".
+
+divcheck only guarantees that the 2D half width w = size*Canv_w2/z (and half height h) fits below 2^31. g3_draw_bitmap then stores sx-w and sx+w, and scale_bitmap divides by x1-x0 = 2w in FIND_SCALED_NUM. For w >= 2^30 (16384 px) that difference wraps negative, so the clipped u (or v for h) comes out negative, about -bm_w/2. scale_row_asm_transparent takes the texel with 'shr eax,16', so it reads sbits[~65500] per pixel (64 KB past the row, or past scale_rle_data for RLE bitmaps), a negative v starts rows before the bitmap, and the full-screen-clipped blob draws garbage. At 320x200 this needs the blob centre between size/205 and size/102 units in front of the eye, e.g. z 0.05..0.1 for a size 10 robot explosion the player flies through. Whether the far read can fault is a guess (it stays in .bss or the pig buffer in most layouts).
 
 ### A12. Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy
 
