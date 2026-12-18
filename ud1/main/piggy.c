@@ -613,7 +613,8 @@ int piggy_init()
 		mprintf( (0, "Using alternate pigfile, '%s'\n", filename ));
 	}
 	Piggy_fp = cfopen( filename, "rb" );
-	if (Piggy_fp==NULL) return 0;
+	if (Piggy_fp==NULL)
+		Error( "Cannot open %s\n", filename );
 
 	cfread( &Pigdata_start, sizeof(int), 1, Piggy_fp );
 	{
