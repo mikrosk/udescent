@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-142 fixed, 195 open, 81 open and waiting for a decision.
+143 fixed, 194 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -206,7 +206,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0691 | `main/gameseq.c` DoPlayerDead | Anarchy game ending after death in the mine enters the high score table | DXX-Rebirth | fixed |
 | C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | fixed |
 | C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | fixed |
-| C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | open |
+| C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | fixed |
 | C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | open |
 | C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | open |
 | C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | open |
@@ -2425,27 +2425,6 @@ Proposed repair:
 /* gamemine.c, after reading tmap_num2 (both loaders) */
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0395. Multiplayer respawn deletes all shots and explosions and disables matcens locally
-
-`main/gameseq.c` StartLevel, line 1571 · wrong game behaviour · multiplayer (not reachable now) · source: [DXX-Rebirth a9c07f81e](https://github.com/dxx-rebirth/dxx-rebirth/commit/a9c07f81e72ad50bf626558d797dfae689230ecc)
-
-StartLevel runs at level start and at every respawn (DoPlayerDead -> StartLevel(1)). It calls disable_matcens and clear_transient_objects(0) also in multiplayer, so on the respawning player's machine only, all weapons in flight (except proximity bombs), fireballs, debris and exploding objects of other players and robots vanish and matcens stop, while the other machines keep them. Multiplayer only.
-
-Ours:
-```c
-disable_matcens();
-
-clear_transient_objects(0);		//0 means leave proximity bombs
-```
-
-Proposed repair:
-```c
-if (!(Game_mode & GM_MULTI)) {
-	disable_matcens();
-	clear_transient_objects(0);		//0 means leave proximity bombs
-}
 ```
 
 ### C0408. Homing warning beeps twice in demo playback
@@ -5969,6 +5948,14 @@ expl_wall_list is cleared only by init_game at program start (game.c:520). An ex
 Fixed by the commit "Avoid division by zero on levels without starts".
 
 In an anarchy game a random respawn picks rand() % NumNetPlayerPositions; NumNetPlayerPositions is the count of player objects found in gameseq_init_network_players and is 0 for a level without them. With fewer starts than players, players beyond the count keep the objnum of the previous level. Multiplayer only.
+
+### C0395. Multiplayer respawn deletes all shots and explosions and disables matcens locally
+
+`main/gameseq.c` StartLevel, line 1571 · wrong game behaviour · multiplayer (not reachable now) · source: [DXX-Rebirth a9c07f81e](https://github.com/dxx-rebirth/dxx-rebirth/commit/a9c07f81e72ad50bf626558d797dfae689230ecc)
+
+Fixed by the commit "Keep shots and matcens on respawn in a net game".
+
+StartLevel runs at level start and at every respawn (DoPlayerDead -> StartLevel(1)). It calls disable_matcens and clear_transient_objects(0) also in multiplayer, so on the respawning player's machine only, all weapons in flight (except proximity bombs), fireballs, debris and exploding objects of other players and robots vanish and matcens stop, while the other machines keep them. Multiplayer only.
 
 ### P03. Pointer to history[-1] in the i-glasses head tracking filter
 
