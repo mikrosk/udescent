@@ -252,14 +252,20 @@ g3_draw_bitmap:	pushm	edx,edi
 blob_div0:	divcheck	[esi].z,blob_overflow_handler
 	idiv	[esi].z	;width3d*canv_w/z
 	fixmul	Matrix_scale.x	;*scale
-	mov	edi,eax	;save width
+	cmp	eax,3fffffffh	;2*width must fit in 32 bits
+	jle	blob_w_ok
+	mov	eax,3fffffffh
+blob_w_ok:	mov	edi,eax	;save width
 
 	mov	eax,ecx	;get height
 	imul	Canv_h2
 blob_div1:	divcheck	[esi].z,blob_overflow_handler
 	idiv	[esi].z	;height3d*canv_h/z
 	fixmul	Matrix_scale.y	;*scale
-	mov	ecx,eax	;save height
+	cmp	eax,3fffffffh	;2*height must fit in 32 bits
+	jle	blob_h_ok
+	mov	eax,3fffffffh
+blob_h_ok:	mov	ecx,eax	;save height
 
 ;copy 2d points into buffer
 
