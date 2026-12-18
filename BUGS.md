@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-238 fixed, 100 open, 80 open and waiting for a decision.
+239 fixed, 100 open, 79 open and waiting for a decision.
 
 ## Index
 
@@ -168,7 +168,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0310 | `main/game.c` ReadControls | After the turbo cheat the next key is compared with a byte past new_cheats | DXX-Rebirth | fixed |
 | M01 | `main/game.c` GameLoop | The game clock overflows after 9.1 hours of play | descent-source mailing list, 1998 | open |
 | C0299 | `main/game.c` GameLoop | After a demo the fusion cannon charges silently and never overcharges for a long time | DXX-Rebirth | fixed |
-| G16 | `main/game.c` GameLoop | Other players hear a fusion cannon being overcharged | D1X bugfix | open, see REVIEW.md |
+| G16 | `main/game.c` GameLoop | Other players hear a fusion cannon being overcharged | D1X bugfix | fixed |
 | C0301 | `main/game.c` GameLoop | Fusion charging shakes the ship harder at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | C0307 | `main/game.c` mark_player_path_to_segment | Exit path cheat does nothing on the first secret level | DXX-Rebirth | fixed |
 | C0315 | `main/gamemine.c` load_mine_data_compiled_new | Level with more than 900 segments or 3600 vertices overwrites memory | DXX-Redux, Chocolate Descent | open |
@@ -3700,6 +3700,14 @@ The turbo branch is the only cheat that does not reset its index on success, so 
 Fixed by the commit "Recover the fusion sound timer when GameTime goes back".
 
 Demo playback loads the recorded clock (newdemo.c: nd_read_fix(&GameTime)), and a new game does not reset GameTime. Fusion_next_sound_time is reset only when a savegame is restored (state.c). If the fusion cannon was charged at a later clock than the demo's, Fusion_next_sound_time stays ahead of GameTime in the next game: no warm-up sound, no awareness event and no overcharge self-damage until the clock catches up (the difference can be hours). This is a cause apart from the known 9.1 hour wrap in BUGS.md.
+
+### G16. Other players hear a fusion cannon being overcharged
+
+`main/game.c` GameLoop, line 3273 · source: D1X bugfix
+
+Fixed by the commit "Let other players hear an overcharged fusion cannon".
+
+The damage sound of an overcharged fusion cannon is now also sent to the other players; the original sends only the warm-up sound. It uses the existing play-sound message, so it stays compatible with Descent 1.5. Active by default. (Main loop, HUD, D1X `main/game.c:4445`, confidence high) Our tree: game.c GameLoop plays the overcharge damage sound (sample 11) locally only; only the warm-up sound goes through multi_send_play_sound (original behaviour).
 
 ### C0307. Exit path cheat does nothing on the first secret level
 
