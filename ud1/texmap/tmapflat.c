@@ -104,6 +104,8 @@ void tmap_scanline_flat(int y, fix xleft, fix xright)
 
 	fx_y = y;
 	fx_xleft = f2i(xleft);
+	if (fx_xleft < 0)
+		fx_xleft = 0;
 	fx_xright = f2i(xright);
 
 	if ( Gr_scanline_darkening_level >= GR_FADE_LEVELS )
