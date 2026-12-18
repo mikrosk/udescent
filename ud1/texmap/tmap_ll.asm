@@ -434,10 +434,10 @@ loop1a:
 	add	ebp,edx	; u += du, v += dv
 
 	mov	al,es:[eax]	; get pixel from source bitmap
+	mov	ah,bh	; get lighting table
+	add	ebx,esi	; _fx_dl_dx	; update lighting value, also when transparent
 	cmp	al,255
 	je	skip1a
-	mov	ah,bh	; get lighting table
-	add	ebx,esi	; _fx_dl_dx	; update lighting value
 	mov	al,fs:[eax]	; xlat pixel through lighting tables
 	mov	[edi],al	; write pixel...
 skip1a:	inc	edi	; ...and advance
@@ -451,10 +451,10 @@ skip1a:	inc	edi	; ...and advance
 	add	ebp,edx	; u += du, v += dv
 
 	mov	al,es:[eax]	; get pixel from source bitmap
+	mov	ah,bh	; get lighting table
+	add	ebx,esi	; _fx_dl_dx	; update lighting value, also when transparent
 	cmp	al,255
 	je	skip2a
-	mov	ah,bh	; get lighting table
-	add	ebx,esi	; _fx_dl_dx	; update lighting value
 	mov	al,fs:[eax]	; xlat pixel through lighting tables
 	mov	[edi],al	; write pixel...
 skip2a:	inc	edi	; ...and advance

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-225 fixed, 110 open, 83 open and waiting for a decision.
+226 fixed, 109 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -419,7 +419,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | fixed |
 | C0031 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit transparent textures drawn linearly lose the rightmost pixel of each span | DXX-Rebirth, Chocolate Descent | fixed |
 | C0812 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256 | DXX-Rebirth | fixed |
-| C0813 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel | DXX-Rebirth, Chocolate Descent | open |
+| C0813 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel | DXX-Rebirth, Chocolate Descent | fixed |
 | C0815 | `texmap/tmap_per.asm` asm_tmap_scanline_per_ | Lit transparent textures in perspective: light gradient stalls on every transparent pixel | Chocolate Descent | open |
 | C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | fixed |
 | A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | fixed |
@@ -3172,37 +3172,6 @@ In draw_tmap, draw_tmap_flat and gr_upoly_tmap_ylr:
 and limit model polygons to 20 vertices when the models are loaded (see the model validation).
 ```
 
-### C0813. Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel
-
-`texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_, line 435 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth cde0244a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/cde0244a09d5e419bce91f21248c5d807170e8cc), [Chocolate Descent 2720981a0](https://github.com/InsanityBringer/ChocolateDescent/commit/2720981a0776293615e6b294b684f200bc129080)
-
-In do_transparency_ll, 'je skip1a' / 'je skip2a' jump over 'add ebx,esi', so the light value advances only on opaque texels, while the opaque path (loop1) and the C scanline mappers advance it for every pixel. Each transparent texel shifts the light of the rest of the span back by one step: a span from light 2.0 to 30.0 over 100 pixels with 50 transparent texels ends near 16. This mapper is used for lit transparent bitmaps (see-through grates, transparent robot parts) whenever the linear path is taken: faces beyond Max_perspective_depth and polygon objects with Linear_tmap_polygon_objects. The error is largest on long spans with a steep light gradient.
-
-Ours:
-```asm
-	mov	al,es:[eax]	; get pixel from source bitmap
-	cmp	al,255
-	je	skip1a
-	mov	ah,bh	; get lighting table
-	add	ebx,esi	; _fx_dl_dx	; update lighting value
-	mov	al,fs:[eax]	; xlat pixel through lighting tables
-	mov	[edi],al	; write pixel...
-skip1a:	inc	edi	; ...and advance
-```
-
-Proposed repair:
-```asm
-	mov	al,es:[eax]	; get pixel from source bitmap
-	mov	ah,bh	; get lighting table
-	add	ebx,esi	; update lighting value for every pixel
-	cmp	al,255
-	je	skip1a
-	mov	al,fs:[eax]	; xlat pixel through lighting tables
-	mov	[edi],al	; write pixel...
-skip1a:	inc	edi
-(same for the second pixel at skip2a)
-```
-
 ### C0815. Lit transparent textures in perspective: light gradient stalls on every transparent pixel
 
 `texmap/tmap_per.asm` asm_tmap_scanline_per_, line 585 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 561e0be6c](https://github.com/InsanityBringer/ChocolateDescent/commit/561e0be6c56185b7845e020a544c8d4c6b26a8d1)
@@ -4981,6 +4950,14 @@ loop_count = xright - xleft; the opaque path draws loop_count+1 pixels, the tran
 Fixed by the commit "Round negative light slopes towards zero".
 
 The light step is converted from 16.16 to 8.8 with 'sar _fx_dl_dx,8' and, for negative values, 'inc' to round towards zero. sar already gives floor, so floor+1 is the truncation only when low 8 bits are not all zero; for an exact multiple of 256 the result is one 8.8 unit too large (towards zero). Example: fx_dl_dx = -256 becomes 0, so a span that should fall from light 10.0 to 9.0 over 256 pixels stays at 10; -512 falls at half the rate. The error is at most loop_count/256 light levels at the span end, so the effect is a small light mismatch on roughly 1 in 256 falling spans.
+
+### C0813. Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel
+
+`texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_, line 435 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth cde0244a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/cde0244a09d5e419bce91f21248c5d807170e8cc), [Chocolate Descent 2720981a0](https://github.com/InsanityBringer/ChocolateDescent/commit/2720981a0776293615e6b294b684f200bc129080)
+
+Fixed by the commit "Advance the light over transparent linear texels".
+
+In do_transparency_ll, 'je skip1a' / 'je skip2a' jump over 'add ebx,esi', so the light value advances only on opaque texels, while the opaque path (loop1) and the C scanline mappers advance it for every pixel. Each transparent texel shifts the light of the rest of the span back by one step: a span from light 2.0 to 30.0 over 100 pixels with 50 transparent texels ends near 16. This mapper is used for lit transparent bitmaps (see-through grates, transparent robot parts) whenever the linear path is taken: faces beyond Max_perspective_depth and polygon objects with Linear_tmap_polygon_objects. The error is largest on long spans with a steep light gradient.
 
 ### C0032. Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative
 
