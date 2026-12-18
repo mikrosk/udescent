@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-238 fixed, 100 open, 80 open and waiting for a decision.
+239 fixed, 100 open, 79 open and waiting for a decision.
 
 ## Index
 
@@ -239,7 +239,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0467 | `main/laser.c` track_track_goal | Re-search of a missile follows the current occupant of reused parent and goal slots | DXX-Rebirth | fixed |
 | C0458 | `main/laser.c` Laser_do_weapon_sequence | A homing target found by the re-search is forgotten after one frame | DXX-Rebirth | open, see REVIEW.md |
 | B05 | `main/laser.c` Laser_do_weapon_sequence | Homing missiles turn faster at higher frame rates (D1X's fix has no effect) | D1X bugfix | open, see REVIEW.md |
-| B10 | `main/laser.c` do_laser_firing_player | Dying while charging the fusion cannon fired a shot after respawn | D1X bugfix | open, see REVIEW.md |
+| B10 | `main/laser.c` do_laser_firing_player | Dying while charging the fusion cannon fired a shot after respawn | D1X bugfix | fixed |
 | C0431 | `main/laser.c` do_laser_firing_player | After the GameTime wrap the first held trigger press does not fire | DXX-Rebirth | listed as BUGS.md section 3: main/game.c, GameTime |
 | B02 | `main/laser.c` do_laser_firing_player | Holding fire without energy gave a burst of shots on entering an energy centre | D1X bugfix | open, see REVIEW.md |
 | C0434 | `main/laser.c` do_laser_firing_player | Several primary shots in one frame charge energy for 1+2+...+N shots | DXX-Rebirth | fixed |
@@ -4004,6 +4004,16 @@ In coop object_is_trackable returns 0 for every homing weapon, also robot-fired 
 Fixed by the commit "Search homing goals by the shooter's type".
 
 The player/robot branch is chosen by the current type of the parent slot, not laser_info.parent_type, and the robot branch searches for the current type of the stored goal slot. In single player this is not reached with stock data: the player object is never freed and robot-fired goals are the player (object 0, see C0449). In multiplayer a dead shooter's object is OBJ_GHOST, so his missiles take the robot branch and search players (in coop: his team mates), and a goal that is a dead player makes robot missiles search for ghosts. Seen while checking (not a candidate claim): object_is_trackable has no type check either, so a stored goal whose robot died keeps being tracked at the stale position, or whatever object reuses the slot.
+
+### B10. Dying while charging the fusion cannon fired a shot after respawn
+
+`main/laser.c` do_laser_firing_player, line 1049 · source: D1X bugfix
+
+Fixed by the commit "Clear the pending laser shot when a new ship starts".
+
+BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Dying while charging the fusion cannon fired a shot after respawn (main/laser.c:1047)". MAP.md B10 (Gameplay, original main/laser.c:1047, D1X main/gameseq.c:664, confidence high, partly): The delayed fusion shot becomes due while the player is dead. The firing function returns at once for a dead player without clearing the request, so one laser shot goes off as soon as the new ship appears. Our tree: the delayed shot sets Global_laser_firing_count = 1 in GameLoop (game.c:3292-3294).
+
+The other ports: Same mechanism as B10: the delayed fusion shot sets Global_laser_firing_count = 1 while the player is dead, do_laser_firing_player returns 0 at once for a dead player without clearing it. The candidate adds the fix site: clear the count in allowed_to_fire_laser next to Global_missile_firing_count, or when the new ship is set up.
 
 ### C0434. Several primary shots in one frame charge energy for 1+2+...+N shots
 

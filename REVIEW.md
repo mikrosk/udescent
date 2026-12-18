@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (60)
+## From the comparison with D1X and our own notes: bug or not, repair or not (59)
 
 ### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
 
@@ -1093,25 +1093,6 @@ Ours:
 Proposed repair:
 ```c
 D1X's maximum turn angle never applies (wrong units). A real fix has to be written anew: make the per-frame steering independent of the frame rate, for example steer at a fixed 25 updates a second as DXX-Redux does in single player.
-```
-
-### B10. Dying while charging the fusion cannon fired a shot after respawn
-
-`main/laser.c` do_laser_firing_player, line 1049 · source: D1X bugfix
-
-BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Dying while charging the fusion cannon fired a shot after respawn (main/laser.c:1047)". MAP.md B10 (Gameplay, original main/laser.c:1047, D1X main/gameseq.c:664, confidence high, partly): The delayed fusion shot becomes due while the player is dead. The firing function returns at once for a dead player without clearing the request, so one laser shot goes off as soon as the new ship appears. Our tree: the delayed shot sets Global_laser_firing_count = 1 in GameLoop (game.c:3292-3294).
-
-The other ports: Same mechanism as B10: the delayed fusion shot sets Global_laser_firing_count = 1 while the player is dead, do_laser_firing_player returns 0 at once for a dead player without clearing it. The candidate adds the fix site: clear the count in allowed_to_fire_laser next to Global_missile_firing_count, or when the new ship is set up.
-
-Ours:
-```c
-	if (Player_is_dead)
-		return 0;
-```
-
-Proposed repair:
-```c
-D1X clears the request at the respawn (D1X main/gameseq.c:664).
 ```
 
 ### B02. Holding fire without energy gave a burst of shots on entering an energy centre
