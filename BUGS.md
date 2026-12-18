@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-187 fixed, 148 open, 83 open and waiting for a decision.
+188 fixed, 147 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -340,7 +340,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0616 | `main/object.c` draw_polygon_object | alt_textures from a savegame indexes multi_player_textures out of bounds | DXX-Rebirth | open, see REVIEW.md |
 | C0615 | `main/object.c` draw_polygon_object | Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked | DXX-Rebirth | open |
 | C0610 | `main/object.c` create_small_fireball_on_object | Small explosions on the dying boss make no sound | DXX-Rebirth | fixed |
-| C0618 | `main/object.c` free_object_slots | Object table near full: fewer debris, fireballs and shots freed than needed | DXX-Rebirth | open |
+| C0618 | `main/object.c` free_object_slots | Object table near full: fewer debris, fireballs and shots freed than needed | DXX-Rebirth | fixed |
 | G06 | `main/object.c` object_move_all | Destroyed objects still move for one frame while the player is dead | D1X bugfix | open, see REVIEW.md |
 | C0633 | `main/paging.c` paging_touch_side | Level texture number above 799 read past Textures[] already while paging | DXX-Rebirth | open |
 | W12 | `main/physics.c` do_physics_align_object | best_side unset with broken level data |  | fixed |
@@ -3247,29 +3247,6 @@ Proposed repair:
 if (obj->type == OBJ_WEAPON && obj->id < N_weapon_types && (Weapon_info[obj->id].model_num_inner > -1 )) {
 ```
 
-### C0618. Object table near full: fewer debris, fireballs and shots freed than needed
-
-`main/object.c` free_object_slots, line 1334 · minor · normal play, 1.5 data · source: [DXX-Rebirth 722164b32](https://github.com/dxx-rebirth/dxx-rebirth/commit/722164b3229880eb85ddd9db835fcf1835a72344)
-
-free_object_slots runs every frame while Highest_object_index > 330. Each of the four passes decrements num_to_free inside a loop bounded by i < num_to_free, and also scans only the first num_to_free entries of obj_list instead of all olind entries. Example: num_to_free 4, obj_list = debris, debris, weapon, debris: after two debris num_to_free is 2 and the loop stops at i == 2, the third debris is skipped, and the later passes look only at the first two entries (already marked). Fewer slots are freed, so obj_create keeps failing (missing shots, explosions, debris) for more frames in very busy scenes; the next frames free more, so it recovers.
-
-Ours:
-```c
-for (i=0; i<num_to_free; i++)
-	if (Objects[obj_list[i]].type == OBJ_DEBRIS) {
-		num_to_free--;
-		mprintf((0, "Freeing   DEBRIS object %3i\n", obj_list[i]));
-		Objects[obj_list[i]].flags |= OF_SHOULD_BE_DEAD;
-	}
-```
-
-Proposed repair:
-```c
-/* in all four passes */
-for (i=0; i<olind && num_to_free>0; i++)
-	if (Objects[obj_list[i]].type == OBJ_DEBRIS) {
-```
-
 ### C0633. Level texture number above 799 read past Textures[] already while paging
 
 `main/paging.c` paging_touch_side, line 325 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -5382,6 +5359,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Play the small explosion sound on robots too".
 
 The sound call is in the else branch of the robot test, so for robots the volume is doubled and then never used, and no sound is linked. The only robot caller is do_boss_dying_frame (ai.c:2411), which passes sound_flag 1 during the first part of the boss death; those small explosions are silent. The dead vol *= 2 shows that robots were meant to get the sound louder. Reactor (cntrlcen.c:203) and player (object.c:1695, multi.c:1644) calls are not robots and are not affected. The same else is in the original D2 code (choco main_d2); Rebirth and Redux changed it to a plain if.
+
+### C0618. Object table near full: fewer debris, fireballs and shots freed than needed
+
+`main/object.c` free_object_slots, line 1334 · minor · normal play, 1.5 data · source: [DXX-Rebirth 722164b32](https://github.com/dxx-rebirth/dxx-rebirth/commit/722164b3229880eb85ddd9db835fcf1835a72344)
+
+Fixed by the commit "Scan all candidates when freeing object slots".
+
+free_object_slots runs every frame while Highest_object_index > 330. Each of the four passes decrements num_to_free inside a loop bounded by i < num_to_free, and also scans only the first num_to_free entries of obj_list instead of all olind entries. Example: num_to_free 4, obj_list = debris, debris, weapon, debris: after two debris num_to_free is 2 and the loop stops at i == 2, the third debris is skipped, and the later passes look only at the first two entries (already marked). Fewer slots are freed, so obj_create keeps failing (missing shots, explosions, debris) for more frames in very busy scenes; the next frames free more, so it recovers.
 
 ### W12. best_side unset with broken level data
 
