@@ -193,7 +193,7 @@ void do_powerup_frame(object *obj)
 
 	vci->frametime -= FrameTime;
 	
-	while (vci->frametime < 0 ) {
+	while (vci->frametime < 0 && vc->frame_time > 0) {
 
 		vci->frametime += vc->frame_time;
 		

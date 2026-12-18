@@ -495,6 +495,15 @@ void verify_object( object * obj )	{
 		obj->control_type = CT_POWERUP;
 
 		obj->size = Powerup_info[obj->id].size;
+
+		if ( obj->render_type == RT_POWERUP )	{
+			vclip_info *vci = &obj->rtype.vclip_info;
+
+			if ( vci->vclip_num < 0 || vci->vclip_num >= VCLIP_MAXNUM )
+				vci->vclip_num = Powerup_info[obj->id].vclip_num;
+			if ( vci->framenum < 0 || vci->framenum >= Vclip[vci->vclip_num].num_frames )
+				vci->framenum = 0;
+		}
 	}
 
 	//if ( obj->type == OBJ_HOSTAGE )	{
