@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-224 fixed, 111 open, 83 open and waiting for a decision.
+225 fixed, 110 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -418,7 +418,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | fixed |
 | C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | fixed |
 | C0031 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit transparent textures drawn linearly lose the rightmost pixel of each span | DXX-Rebirth, Chocolate Descent | fixed |
-| C0812 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256 | DXX-Rebirth | open |
+| C0812 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256 | DXX-Rebirth | fixed |
 | C0813 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel | DXX-Rebirth, Chocolate Descent | open |
 | C0815 | `texmap/tmap_per.asm` asm_tmap_scanline_per_ | Lit transparent textures in perspective: light gradient stalls on every transparent pixel | Chocolate Descent | open |
 | C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | fixed |
@@ -3172,31 +3172,6 @@ In draw_tmap, draw_tmap_flat and gr_upoly_tmap_ylr:
 and limit model polygons to 20 vertices when the models are loaded (see the model validation).
 ```
 
-### C0812. Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256
-
-`texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_, line 162 · minor · normal play, 1.5 data · source: [DXX-Rebirth aaa720914](https://github.com/dxx-rebirth/dxx-rebirth/commit/aaa7209146ef0fabcda681605df2ed222cb8b64c)
-
-The light step is converted from 16.16 to 8.8 with 'sar _fx_dl_dx,8' and, for negative values, 'inc' to round towards zero. sar already gives floor, so floor+1 is the truncation only when low 8 bits are not all zero; for an exact multiple of 256 the result is one 8.8 unit too large (towards zero). Example: fx_dl_dx = -256 becomes 0, so a span that should fall from light 10.0 to 9.0 over 256 pixels stays at 10; -512 falls at half the rate. The error is at most loop_count/256 light levels at the span end, so the effect is a small light mismatch on roughly 1 in 256 falling spans.
-
-Ours:
-```asm
-	sar	dword ptr _fx_dl_dx,8
-	jns	dl_dx_ok
-	inc	_fx_dl_dx	; round towards 0 for negative deltas
-dl_dx_ok:
-```
-
-Proposed repair:
-```asm
-	mov	eax,_fx_dl_dx
-	mov	ebx,eax
-	sar	ebx,31
-	and	ebx,255
-	add	eax,ebx	; +255 for negative deltas
-	sar	eax,8	; round towards 0
-	mov	_fx_dl_dx,eax	; (edx holds du/dv here, ebx is reloaded below)
-```
-
 ### C0813. Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel
 
 `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_, line 435 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth cde0244a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/cde0244a09d5e419bce91f21248c5d807170e8cc), [Chocolate Descent 2720981a0](https://github.com/InsanityBringer/ChocolateDescent/commit/2720981a0776293615e6b294b684f200bc129080)
@@ -4998,6 +4973,14 @@ f2i floors, so a left edge just left of 0 (clip points rounded down, edge walk e
 Fixed by the commit "Draw the last pixel of transparent linear spans".
 
 loop_count = xright - xleft; the opaque path draws loop_count+1 pixels, the transparent path tests for 0 and runs dec/jne, so it draws loop_count pixels and nothing for a one-pixel span. Stock wall texture 328 (misc17, eclip 2) is transparent and BM_FLAG_NO_LIGHTING and is used as base texture on 384 sides of the stock levels; drawn linearly (segment deeper than Max_perspective_depth) it misses its right column. With fx_xleft = -1 the raw-left fault (tmap_lin finding) adds one pixel and the count is right by accident.
+
+### C0812. Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256
+
+`texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_, line 162 · minor · normal play, 1.5 data · source: [DXX-Rebirth aaa720914](https://github.com/dxx-rebirth/dxx-rebirth/commit/aaa7209146ef0fabcda681605df2ed222cb8b64c)
+
+Fixed by the commit "Round negative light slopes towards zero".
+
+The light step is converted from 16.16 to 8.8 with 'sar _fx_dl_dx,8' and, for negative values, 'inc' to round towards zero. sar already gives floor, so floor+1 is the truncation only when low 8 bits are not all zero; for an exact multiple of 256 the result is one 8.8 unit too large (towards zero). Example: fx_dl_dx = -256 becomes 0, so a span that should fall from light 10.0 to 9.0 over 256 pixels stays at 10; -512 falls at half the rate. The error is at most loop_count/256 light levels at the span end, so the effect is a small light mismatch on roughly 1 in 256 falling spans.
 
 ### C0032. Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative
 

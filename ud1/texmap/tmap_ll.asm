@@ -159,10 +159,13 @@ _ok_to_do:
 	shl	edx,10	; put 6:10 int:frac into high word
 	mov	dx,ax	; put delta u in low word
 
-	sar	dword ptr _fx_dl_dx,8
-	jns	dl_dx_ok
-	inc	_fx_dl_dx	; round towards 0 for negative deltas
-dl_dx_ok:
+	mov	eax,_fx_dl_dx	; 8.8 from 16.16, rounded towards 0
+	mov	ebx,eax
+	sar	ebx,31
+	and	ebx,255	; add 255 to negative deltas
+	add	eax,ebx
+	sar	eax,8
+	mov	_fx_dl_dx,eax
 
   if ALLOW_DITHERING
 ; do dithering, use lighting values which are .5 less than and .5 more than actual value
