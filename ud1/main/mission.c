@@ -136,8 +136,12 @@ char *mfgets(char *s,int n,FILE *f)
 	char *r;
 
 	r = fgets(s,n,f);
-	if (r && s[strlen(s)-1] == '\n')
-		s[strlen(s)-1] = 0;
+	if (r) {
+		int l = strlen(s);
+
+		while (l > 0 && (s[l-1] == '\n' || s[l-1] == '\r'))
+			s[--l] = 0;
+	}
 
 	return r;
 }
@@ -243,6 +247,7 @@ int build_mission_list(int anarchy_mode)
 						*t=0;
 					t = p + strlen(p)-1;
 					while (isspace(*t)) t--;
+					t[1] = 0;
 					strncpy(Mission_list[count].mission_name,p,MISSION_NAME_LEN);
 				}
 				else {
