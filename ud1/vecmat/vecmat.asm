@@ -300,14 +300,19 @@ vm_vec_sub2:	push	ebx	;save work reg
 
 ;averages two vectors. takes eax=dest, esi,edi=srcs
 vm_vec_avg:	push	ebx
+	push	ecx
 
-	for	ofs,<x,y,z>
+	for	ofs,<x,y,z>	;(a and b) + (a xor b)/2, which cannot overflow
 	 mov	ebx,[esi].ofs
-	 add	ebx,[edi].ofs
+	 mov	ecx,ebx
+	 xor	ebx,[edi].ofs
+	 and	ecx,[edi].ofs
 	 sar	ebx,1
+	 add	ebx,ecx
 	 mov	[eax].ofs,ebx
 	endm
 
+	pop	ecx
 	pop	ebx
 	ret
 
