@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-325 fixed, 19 open, 74 open and waiting for a decision.
+326 fixed, 18 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -338,7 +338,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0820 | `main/object.c` draw_object_blob | A 0x0 bitmap in the pig makes drawing an object blob divide by zero |  | fixed |
 | C0613 | `main/object.c` draw_polygon_object | Texture override number from a level, demo or savegame indexes Textures[] unchecked | DXX-Rebirth | fixed |
 | C0616 | `main/object.c` draw_polygon_object | alt_textures from a savegame indexes multi_player_textures out of bounds | DXX-Rebirth | open, see REVIEW.md |
-| C0615 | `main/object.c` draw_polygon_object | Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked | DXX-Rebirth | open |
+| C0615 | `main/object.c` draw_polygon_object | Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked | DXX-Rebirth | fixed |
 | C0610 | `main/object.c` create_small_fireball_on_object | Small explosions on the dying boss make no sound | DXX-Rebirth | fixed |
 | C0618 | `main/object.c` free_object_slots | Object table near full: fewer debris, fireballs and shots freed than needed | DXX-Rebirth | fixed |
 | G06 | `main/object.c` object_move_all | Destroyed objects still move for one frame while the player is dead | D1X bugfix | open, see REVIEW.md |
@@ -858,25 +858,6 @@ Proposed repair:
 	for (i=0; i<MAX_VERTICES_PER_SEGMENT; i++)
 		if ((ushort)Segments[segnum].verts[i] >= Num_vertices)
 			Error("Segment %d has bad vertex %d", segnum, Segments[segnum].verts[i]);
-```
-
-### C0615. Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked
-
-`main/object.c` draw_polygon_object, line 665 · crash or hang · damaged or hostile file · source: [DXX-Rebirth ae4804251](https://github.com/dxx-rebirth/dxx-rebirth/commit/ae4804251f19581c5cde290863ea361bdf9a42fc)
-
-obj->id is a ubyte read from the demo (nd_read_object, newdemo.c:1099) or freaded with the object from a savegame, without a range check. For a polygon weapon object draw_polygon_object reads Weapon_info[obj->id] (30 entries) and, if model_num_inner (signed byte) is > -1, passes it as the model number to draw_polygon_model, which indexes Polygon_models without a check. An id of 30..255 reads past Weapon_info into other globals and a garbage model number up to 127 reads past Polygon_models and its model_data pointer. Same class as verified vg-20 C0567.
-
-Ours:
-```c
-if (obj->type == OBJ_WEAPON && (Weapon_info[obj->id].model_num_inner > -1 )) {
-	fix dist_to_eye = vm_vec_dist_quick(&Viewer->pos, &obj->pos);
-	if (dist_to_eye < Simple_model_threshhold_scale * F1_0*2)
-		draw_polygon_model(&obj->pos,&obj->orient,obj->rtype.pobj_info.anim_angles,Weapon_info[obj->id].model_num_inner,obj->rtype.pobj_info.subobj_flags,light,&engine_glow_value,alt_textures);
-```
-
-Proposed repair:
-```c
-if (obj->type == OBJ_WEAPON && obj->id < N_weapon_types && (Weapon_info[obj->id].model_num_inner > -1 )) {
 ```
 
 ### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
@@ -2916,6 +2897,14 @@ draw_object_blob scales the blob by the bitmap's proportions with fixmuldiv(size
 Fixed by the commit "Check texture overrides read from demos and saves".
 
 read_object (gamesave.c:781) and nd_read_object (newdemo.c:1259) store tmap_override as a raw int, and state.c freads whole objects. draw_polygon_object only tests != -1 and then uses Textures[tmap_override] (800 entries) for every texture of the model, and draw_polygon_model pages in and draws GameBitmaps[that index]. A damaged or hostile file with tmap_override = -2 or >= 800 reads outside Textures[] and uses a garbage bitmap index, which can crash. Same root as verified vg-13 C0360 (loader side).
+
+### C0615. Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked
+
+`main/object.c` draw_polygon_object, line 665 · crash or hang · damaged or hostile file · source: [DXX-Rebirth ae4804251](https://github.com/dxx-rebirth/dxx-rebirth/commit/ae4804251f19581c5cde290863ea361bdf9a42fc)
+
+Fixed by the commit "Reject weapon ids out of range in demos and saves".
+
+obj->id is a ubyte read from the demo (nd_read_object, newdemo.c:1099) or freaded with the object from a savegame, without a range check. For a polygon weapon object draw_polygon_object reads Weapon_info[obj->id] (30 entries) and, if model_num_inner (signed byte) is > -1, passes it as the model number to draw_polygon_model, which indexes Polygon_models without a check. An id of 30..255 reads past Weapon_info into other globals and a garbage model number up to 127 reads past Polygon_models and its model_data pointer. Same class as verified vg-20 C0567.
 
 ### C0610. Small explosions on the dying boss make no sound
 

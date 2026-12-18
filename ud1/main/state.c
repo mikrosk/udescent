@@ -962,6 +962,8 @@ int state_restore_all_sub(char *filename, int multi)
 			if ( obj->type != OBJ_NONE )	{
 				if ( (segnum<0) || (segnum>Highest_segment_index) )
 					Error( "Bad object segment %d in saved game", segnum );
+				if ( obj->type == OBJ_WEAPON && obj->id >= N_weapon_types )
+					Error( "Bad weapon id %d in saved game", obj->id );
 				obj_link(i,segnum);
 				if ( (obj->render_type == RT_POLYOBJ || obj->render_type == RT_MORPH) && (obj->rtype.pobj_info.tmap_override < -1 || obj->rtype.pobj_info.tmap_override >= NumTextures) )
 					obj->rtype.pobj_info.tmap_override = -1;

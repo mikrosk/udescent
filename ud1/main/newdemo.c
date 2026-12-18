@@ -1116,6 +1116,7 @@ void nd_read_object(object *obj)
 	if ((obj->type == OBJ_ROBOT && obj->id >= N_robot_types) ||
 	    (obj->type == OBJ_POWERUP && obj->id >= N_powerup_types) ||
 	    (obj->type == OBJ_CLUTTER && obj->id >= N_polygon_models) ||
+	    (obj->type == OBJ_WEAPON && obj->id >= N_weapon_types) ||
 	    (obj->type == OBJ_PLAYER && obj->id >= MAX_PLAYERS)) {
 		nd_bad_read = -1;
 		return;
