@@ -524,7 +524,7 @@ int pick_up_secondary(int weapon_index,int count)
 		select_weapon(weapon_index,1, 0, 1);
 
 	//note: flash for all but concussion was 7,14,21
-	if (count>1) {
+	if (num_picked_up>1) {
 		PALETTE_FLASH_ADD(15,15,15);
 		HUD_init_message("%d %s%s",num_picked_up,SECONDARY_WEAPON_NAMES(weapon_index), TXT_SX);
 	}
