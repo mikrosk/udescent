@@ -980,7 +980,7 @@ if ((aip->hide_index + aip->path_length > Point_segs_free_ptr - Point_segs) && (
 			} else if (aip->behavior == AIB_STATION) {
 				mprintf((0, "Object %i reached end of line, creating path back to station.\n", objp-Objects));
 				create_path_to_station(objp, 15);
-				if (aip->hide_segment != Point_segs[aip->hide_index+aip->path_length-1].segnum) {
+				if ((aip->hide_index == -1) || (aip->path_length == 0) || (aip->hide_segment != Point_segs[aip->hide_index+aip->path_length-1].segnum)) {
 					mprintf((0, "Couldn't make it back to path.  Put in still mode.\n"));
 					ailp->mode = AIM_STILL;
 				}

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-230 fixed, 107 open, 81 open and waiting for a decision.
+232 fixed, 105 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -78,7 +78,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0126 | `main/ai.c` ai_do_actual_firing_stuff | Robot gun number from the level file unchecked: writes outside Ai_local_info goal states | DXX-Rebirth | open |
 | C0097 | `main/ai.c` ai_do_actual_firing_stuff | Homing-missile robot out of sight fires from world origin instead of its gun | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
 | C0109 | `main/ai.c` do_ai_frame | Robots wandering near the dead player never path through segment 1 | DXX-Rebirth | fixed |
-| C0110 | `main/ai.c` do_ai_frame | Station robot on a reset path reads Point_segs[-2] | DXX-Rebirth, DXX-Retro | open |
+| C0110 | `main/ai.c` do_ai_frame | Station robot on a reset path reads Point_segs[-2] | DXX-Rebirth, DXX-Retro | fixed |
 | C0116 | `main/ai.c` do_ai_frame | Damaged savegame: brain robot door side indexes side vertex table out of bounds | DXX-Rebirth | open |
 | C0106 | `main/ai.c` do_ai_frame | Damaged savegame AI states index the robot state table out of bounds | DXX-Rebirth | open |
 | C0140 | `main/ai.c` process_awareness_events | Awareness events of the old level wake robots in the next level |  | fixed |
@@ -86,7 +86,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0105 | `main/ai.c` ai_restore_state | Boss loses its looping presence sound after loading a savegame until it teleports | DXX-Rebirth | open |
 | C0151 | `main/aipath.c` create_path_points | Robot path search through a door on an unconnected side writes visited[-1/-2] | DXX-Rebirth | open |
 | C0147 | `main/aipath.c` create_path_points | Path search reads seg_queue[-1] from the stack when nothing was queued | DXX-Rebirth, Chocolate Descent | fixed |
-| C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | open |
+| C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | fixed |
 | C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | fixed |
 | C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | fixed |
 | C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | fixed |
@@ -970,25 +970,6 @@ In init_ai_object:
 		aip->CURRENT_GUN = 0;
 ```
 
-### C0110. Station robot on a reset path reads Point_segs[-2]
-
-`main/ai.c` do_ai_frame, line 3218 · minor · normal play, 1.5 data · source: [DXX-Rebirth c991f8b10](https://github.com/dxx-rebirth/dxx-rebirth/commit/c991f8b10750326b8ec1b17009deef7121a2b110), [DXX-Retro 49766990e](https://github.com/CDarrow/DXX-Retro/commit/49766990efec1e01a7d941566cdd95b51ed68672)
-
-ai_reset_all_paths sets hide_index = -1 and path_length = 0 for every AI object but leaves ailp->mode alone, so an AIB_STATION robot in AIM_FOLLOW_PATH then evaluates Point_segs[-1+0-1].segnum. In the current binary the 16 bytes before Point_segs belong to Ai_cloak_info, so the read cannot fault, and its only use is anger_level 64/65, which matters only in multiplayer (ai_multiplayer_awareness returns 1 in single player). Not settled: how often Point_segs runs full (ai_reset_all_paths is called only when the free pointer gets within 2*MAX_PATH_LENGTH of the end after garbage collection) in stock levels. Seen in the scripted play test: the address sanitizer reports the read of Point_segs[-2] during normal play of level 1.
-
-Ours:
-```c
-if (aip->behavior == AIB_STATION)
-	if (Point_segs[aip->hide_index + aip->path_length - 1].segnum == aip->hide_segment) {
-		anger_level = 64;
-```
-
-Proposed repair:
-```c
-if ((aip->behavior == AIB_STATION) && (aip->hide_index >= 0) && (aip->path_length > 0))
-	if (Point_segs[aip->hide_index + aip->path_length - 1].segnum == aip->hide_segment) {
-```
-
 ### C0116. Damaged savegame: brain robot door side indexes side vertex table out of bounds
 
 `main/ai.c` do_ai_frame, line 3352 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9fdf6005d](https://github.com/dxx-rebirth/dxx-rebirth/commit/9fdf6005df970cad6fdbb2f545836ccf0ad6f03a)
@@ -1087,25 +1068,6 @@ int	this_seg = segp->children[snum];
 if (this_seg < 0)
 	continue;
 if ((WALL_IS_DOORWAY(segp, snum) & WID_FLY_FLAG) || (ai_door_is_openable(objp, segp, snum))) {
-```
-
-### C0143. Station robot reads Point_segs[-2] or [-1] after its path is reset
-
-`main/aipath.c` ai_follow_path, line 979 · minor · normal play, 1.5 data · source: DXX-Rebirth, current code
-
-When create_path_to_station() pushes Point_segs_free_ptr past MAX_POINT_SEGS-2*MAX_PATH_LENGTH (2440 of 2500) it calls ai_reset_all_paths(): this robot gets hide_index -1 and path_length 0, so the test reads Point_segs[-2], memory of the global before the array. If create_path_points() itself resets (safety_flag, line 397), path_length is 0 and hide_index the free index after the collection, i.e. 0, so Point_segs[-1] is read. The read value only decides whether the robot goes to AIM_STILL; no write. Open: whether stock levels fill Point_segs that far (collection runs at 1/2 and 3/4 full). Seen in the scripted play test: the address sanitizer reports the read of Point_segs[-2] during normal play of level 1.
-
-Ours:
-```c
-create_path_to_station(objp, 15);
-if (aip->hide_segment != Point_segs[aip->hide_index+aip->path_length-1].segnum) {
-```
-
-Proposed repair:
-```c
-create_path_to_station(objp, 15);
-if ((aip->hide_index == -1) || (aip->path_length == 0) ||
-    (aip->hide_segment != Point_segs[aip->hide_index+aip->path_length-1].segnum)) {
 ```
 
 ### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
@@ -3410,6 +3372,14 @@ Fixed by the commit "Do not keep dead-player paths out of segment 1".
 
 The third argument of create_n_segment_path is avoid_seg; every other caller passes -1 for 'avoid nothing'. Here the literal 1 (copied from the safety_flag of the create_path_to_player call below it) makes create_path_points mark segment 1 as visited, so when the player is dead and a robot within 30 units picks a random 5 segment path, that path never enters segment 1 of the level unless the robot already stands there; if no path is possible it falls back to -1. Effect is small and limited to the death sequence.
 
+### C0110. Station robot on a reset path reads Point_segs[-2]
+
+`main/ai.c` do_ai_frame, line 3218 · minor · normal play, 1.5 data · source: [DXX-Rebirth c991f8b10](https://github.com/dxx-rebirth/dxx-rebirth/commit/c991f8b10750326b8ec1b17009deef7121a2b110), [DXX-Retro 49766990e](https://github.com/CDarrow/DXX-Retro/commit/49766990efec1e01a7d941566cdd95b51ed68672)
+
+Fixed by the commit "Do not read the end of an empty station path".
+
+ai_reset_all_paths sets hide_index = -1 and path_length = 0 for every AI object but leaves ailp->mode alone, so an AIB_STATION robot in AIM_FOLLOW_PATH then evaluates Point_segs[-1+0-1].segnum. In the current binary the 16 bytes before Point_segs belong to Ai_cloak_info, so the read cannot fault, and its only use is anger_level 64/65, which matters only in multiplayer (ai_multiplayer_awareness returns 1 in single player). Not settled: how often Point_segs runs full (ai_reset_all_paths is called only when the free pointer gets within 2*MAX_PATH_LENGTH of the end after garbage collection) in stock levels. Seen in the scripted play test: the address sanitizer reports the read of Point_segs[-2] during normal play of level 1.
+
 ### C0140. Awareness events of the old level wake robots in the next level
 
 `main/ai.c` process_awareness_events, line 3616 · wrong game behaviour · normal play, 1.5 data
@@ -3433,6 +3403,14 @@ obj_delete sets type OBJ_NONE and obj_unlink sets segnum = -1, but control_type 
 Fixed by the commit "Do not read before the path search queue".
 
 qtail stays 0 when start_seg == end_seg (station robot calling create_path_to_station in its hide segment from move_object_to_goal, robot in the player's segment) or when the start segment has no passable unvisited side. Then seg_queue[qtail-1] and seg_queue[--qtail] read index -1, stack memory below the array, before the qtail<0 test. With an unreachable goal end_seg is set from that slot and compared with the same slot, so the result is a 1 point path; with start == end the result is -1 with 0 points or a 1 point path depending on the stack content. Callers treat both as path_length < 2, so no gameplay effect was found; it is an out of bounds read on every such call. The parent walk at line 365 always finds its parent and is fine.
+
+### C0143. Station robot reads Point_segs[-2] or [-1] after its path is reset
+
+`main/aipath.c` ai_follow_path, line 979 · minor · normal play, 1.5 data · source: DXX-Rebirth, current code
+
+Fixed by the commit "Do not read the end of an empty station path".
+
+When create_path_to_station() pushes Point_segs_free_ptr past MAX_POINT_SEGS-2*MAX_PATH_LENGTH (2440 of 2500) it calls ai_reset_all_paths(): this robot gets hide_index -1 and path_length 0, so the test reads Point_segs[-2], memory of the global before the array. If create_path_points() itself resets (safety_flag, line 397), path_length is 0 and hide_index the free index after the collection, i.e. 0, so Point_segs[-1] is read. The read value only decides whether the robot goes to AIM_STILL; no write. Open: whether stock levels fill Point_segs that far (collection runs at 1/2 and 3/4 full). Seen in the scripted play test: the address sanitizer reports the read of Point_segs[-2] during normal play of level 1.
 
 ### C0146. Path-following robots turn their velocity faster at high frame rates
 
