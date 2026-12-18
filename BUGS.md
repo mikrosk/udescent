@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-59 fixed, 276 open, 83 open and waiting for a decision.
+60 fixed, 275 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -17,7 +17,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | open |
 | C0065 | `2d/rle.c` rle_expand_texture | After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break | DXX-Rebirth | open |
 | C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | open |
-| C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | open |
+| C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | fixed |
 | C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | open |
 | A09 | `3d/3d.inc` divcheck | Projection overflow test negates only the upper half of the product, so it is inexact |  | fixed |
 | T01 | `3d/clipper.asm` clip_value | Clipping divides without an overflow check; faults only with out-of-range coordinates |  | open, see REVIEW.md |
@@ -611,29 +611,6 @@ Proposed repair:
 Give the decoder a destination end and stop there (C loop or an extra cmp edi,limit in the asm), e.g. in C:
 while (d < dend) { c = *s++; if ((c & 0xE0) != 0xE0) { *d++ = c; continue; }
 	if (!(c &= 31)) break; if (c > dend-d) c = dend-d; memset(d, *s++, c); d += c; }
-```
-
-### C0793. Scaled-up sprite showing only two texel columns at the screen edge is not drawn
-
-`2d/scale.c` scale_bitmap, line 239 · wrong drawing · normal play, 1.5 data
-
-scale_bitmap takes the compiled-code scaler whenever 0 < dtemp < visible width, dtemp = f2i(clipped_u1)-f2i(clipped_u0). For dtemp == 1 scale_bitmap_cc_asm(_rle) calls rls_stretch_scanline_setup(width, 1), which sets scale_ydelta_minus_1 = 0, and the next line returns without drawing anything. scale_bitmap_asm(_rle) would have drawn the two columns. This happens for every blob (fireball, powerup, hostage, weapon vclip via g3_draw_bitmap) drawn larger than its bitmap whose visible part is clipped by the left or right screen border to texel columns n and n+1 (e.g. only columns 62-63 of a 64 wide sprite visible): the sliver vanishes and reappears when 1 or 3+ columns are visible.
-
-Ours:
-```c
-dtemp = f2i(clipped_u1)-f2i(clipped_u0);
-...
-if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>0) )
-	scale_bitmap_cc_asm(bp, dbp, dx0, dy0, dx1, dy1, clipped_u0, clipped_v0, clipped_u1, clipped_v1  );
-...
-rls_stretch_scanline_setup( (int)(x1-x0), f2i(u1)-f2i(u0) );
-if ( scale_ydelta_minus_1 < 1 ) return;
-```
-
-Proposed repair:
-```c
-In both branches of scale_bitmap use the compiled-code path only for dtemp > 1:
-	if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>1) )
 ```
 
 ### C0794. Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash
@@ -7263,6 +7240,14 @@ Proposed repair:
 ```
 
 ## Fixed
+
+### C0793. Scaled-up sprite showing only two texel columns at the screen edge is not drawn
+
+`2d/scale.c` scale_bitmap, line 239 · wrong drawing · normal play, 1.5 data
+
+Fixed by the commit "Draw scaled sprites with two visible columns".
+
+scale_bitmap takes the compiled-code scaler whenever 0 < dtemp < visible width, dtemp = f2i(clipped_u1)-f2i(clipped_u0). For dtemp == 1 scale_bitmap_cc_asm(_rle) calls rls_stretch_scanline_setup(width, 1), which sets scale_ydelta_minus_1 = 0, and the next line returns without drawing anything. scale_bitmap_asm(_rle) would have drawn the two columns. This happens for every blob (fireball, powerup, hostage, weapon vclip via g3_draw_bitmap) drawn larger than its bitmap whose visible part is clipped by the left or right screen border to texel columns n and n+1 (e.g. only columns 62-63 of a 64 wide sprite visible): the sliver vanishes and reappears when 1 or 3+ columns are visible.
 
 ### A09. Projection overflow test negates only the upper half of the product, so it is inexact
 

@@ -231,12 +231,12 @@ void scale_bitmap(grs_bitmap *bp, grs_point *vertbuf )
 	dtemp = f2i(clipped_u1)-f2i(clipped_u0);
 
 	if ( bp->bm_flags & BM_FLAG_RLE )	{
-		if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>0) )
+		if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>1) )
 			scale_bitmap_cc_asm_rle(bp, dbp, dx0, dy0, dx1, dy1, clipped_u0, clipped_v0, clipped_u1, clipped_v1  );
 		else
 			scale_bitmap_asm_rle(bp, dbp, dx0, dy0, dx1, dy1, clipped_u0, clipped_v0, clipped_u1, clipped_v1  );
 	} else {
-		if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>0) )
+		if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>1) )
 			scale_bitmap_cc_asm(bp, dbp, dx0, dy0, dx1, dy1, clipped_u0, clipped_v0, clipped_u1, clipped_v1  );
 		else
 			scale_bitmap_asm(bp, dbp, dx0, dy0, dx1, dy1, clipped_u0, clipped_v0, clipped_u1, clipped_v1  );
