@@ -375,7 +375,7 @@ uint check_point_to_face(vms_vector *checkp,segment *sp, side *s,int facenum,int
 
 	for (edge=edgemask=0;edge<nv;edge++) {
 		vec2d edgevec,checkvec;
-		fix d;
+		long long d;
 
 		v0 = (vms_vector_array *)&Vertices[vertex_list[facenum*3+edge]];
 		v1 = (vms_vector_array *)&Vertices[vertex_list[facenum*3+((edge+1)%nv)]];
@@ -386,7 +386,7 @@ uint check_point_to_face(vms_vector *checkp,segment *sp, side *s,int facenum,int
 		checkvec.i = check_i - v0->xyz[i];
 		checkvec.j = check_j - v0->xyz[j];
 
-		d = fixmul(checkvec.i,edgevec.j) - fixmul(checkvec.j,edgevec.i);
+		d = ((long long)checkvec.i*edgevec.j >> 16) - ((long long)checkvec.j*edgevec.i >> 16);
 
 		if (d < 0)              		//we are outside of triangle
 			edgemask |= (1<<edge);

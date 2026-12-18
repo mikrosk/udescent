@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-117 fixed, 218 open, 83 open and waiting for a decision.
+118 fixed, 217 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -146,7 +146,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0265 | `main/fuelcen.c` controlcen_proc | Ship rocks harder after reactor destruction at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | B04 | `main/fuelcen.c` fuelcen_give_fuel | Energy centre started its sound, and sent a network packet, on every frame | D1X bugfix | open, see REVIEW.md |
 | C0267 | `main/fuelcen.c` disable_matcens | Respawn disables the wrong stations; later matcens keep producing | DXX-Rebirth | fixed |
-| C0281 | `main/fvi.c` check_point_to_face | Wall collision misses or invents hits on faces larger than about 180 units | DXX-Rebirth | open |
+| C0281 | `main/fvi.c` check_point_to_face | Wall collision misses or invents hits on faces larger than about 180 units | DXX-Rebirth | fixed |
 | C0291 | `main/fvi.c` special_check_line_to_face | Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge | DXX-Rebirth | open |
 | C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | open |
 | C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | open |
@@ -1985,32 +1985,6 @@ Proposed repair:
 ```c
 if ((ubyte)Objects[i].matcen_creator == (my_station_num | 0x80))
 	count++;
-```
-
-### C0281. Wall collision misses or invents hits on faces larger than about 180 units
-
-`main/fvi.c` check_point_to_face, line 389 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth 4f8a60983](https://github.com/dxx-rebirth/dxx-rebirth/commit/4f8a60983edb1c29735f59392a9d0f146bafae3f)
-
-The 2D inside test multiplies coordinate differences with fixmul, whose asm (imul; shrd eax,edx,16) keeps only the low 32 bits of the shifted product. A product of 32768 square units or more wraps, and the difference of two products wraps from about 16384 square units each. Example: edge vector (200,0) units, check point 200 units along j from v0: fixmul gives 40000 units^2, which wraps and flips the sign of d. The edgemask is then wrong, so check_sphere_to_face/special_check_line_to_face report no hit inside the face (objects pass through the wall) or treat an outside point as inside. Needs faces with edges and distances of roughly 128-180 units or more; stock levels were not checked.
-
-Ours:
-```c
-edgevec.i = v1->xyz[i] - v0->xyz[i];
-edgevec.j = v1->xyz[j] - v0->xyz[j];
-checkvec.i = check_i - v0->xyz[i];
-checkvec.j = check_j - v0->xyz[j];
-d = fixmul(checkvec.i,edgevec.j) - fixmul(checkvec.j,edgevec.i);
-if (d < 0)              		//we are outside of triangle
-	edgemask |= (1<<edge);
-```
-
-Proposed repair:
-```c
-long long dd;	//gcc extension, fine in gnu89
-...
-dd = (long long)checkvec.i*edgevec.j - (long long)checkvec.j*edgevec.i;
-if (dd < 0)		//we are outside of triangle
-	edgemask |= (1<<edge);
 ```
 
 ### C0291. Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge
@@ -6237,6 +6211,14 @@ num_robots_level/num_robots_total are raised before obj_create. When obj_create 
 Fixed by the commit "Disable all matcens when a new ship starts".
 
 Station[] holds fuel centres, repair centres, the reactor segment and matcens in segment order, but disable_matcens clears Enabled/Disable_time of Station[0..Num_robot_centers-1]. It is called from StartLevel on every new ship (gameseq.c:1571). Matcens whose station index is Num_robot_centers or higher stay enabled after the player dies and continue until their Disable_time runs out; clearing Enabled of fuel centres has no effect. Whether a given 1.5 level has such an ordering was not checked in the data; any level with a fuel centre or reactor segment numbered below a matcen has it (guess: common).
+
+### C0281. Wall collision misses or invents hits on faces larger than about 180 units
+
+`main/fvi.c` check_point_to_face, line 389 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth 4f8a60983](https://github.com/dxx-rebirth/dxx-rebirth/commit/4f8a60983edb1c29735f59392a9d0f146bafae3f)
+
+Fixed by the commit "Compute the face edge test without overflow".
+
+The 2D inside test multiplies coordinate differences with fixmul, whose asm (imul; shrd eax,edx,16) keeps only the low 32 bits of the shifted product. A product of 32768 square units or more wraps, and the difference of two products wraps from about 16384 square units each. Example: edge vector (200,0) units, check point 200 units along j from v0: fixmul gives 40000 units^2, which wraps and flips the sign of d. The edgemask is then wrong, so check_sphere_to_face/special_check_line_to_face report no hit inside the face (objects pass through the wall) or treat an outside point as inside. Needs faces with edges and distances of roughly 128-180 units or more; stock levels were not checked.
 
 ### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
 
