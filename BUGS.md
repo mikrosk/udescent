@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-112 fixed, 223 open, 83 open and waiting for a decision.
+113 fixed, 222 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -121,7 +121,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0238 | `main/endlevel.c` start_endlevel_sequence | Demo recorded leaving a level in rear view keeps rear view on in the next level | DXX-Rebirth | open |
 | C0239 | `main/endlevel.c` start_endlevel_sequence | Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel | DXX-Rebirth | open |
 | W15 | `main/endlevel.c` do_endlevel_flythrough | entry_side unset on the first segment of the exit flythrough |  | fixed |
-| C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | open |
+| C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | fixed |
 | C0232 | `main/endlevel.c` load_endlevel_data | Empty decoded line in a level .txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
 | C0234 | `main/endlevel.c` load_endlevel_data | Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit | DXX-Rebirth | open |
 | C0236 | `main/endlevel.c` load_endlevel_data | Incomplete .END/.TXB file still enables the exit sequence with null bitmaps | Chocolate Descent | open |
@@ -1956,29 +1956,6 @@ while (segnum >= 0 && tunnel_length <= Highest_segment_index) {
 	tunnel_length++;
 }
 if (segnum != -2 || tunnel_length == 0) { PlayerFinishedLevel(0); return; }
-```
-
-### C0225. Every exit flythrough reads Segments[-2] and wild vertices in the exit segment
-
-`main/endlevel.c` do_endlevel_flythrough, line 1376 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth eac771f01](https://github.com/dxx-rebirth/dxx-rebirth/commit/eac771f01e254353a4fcce4af67597d38d1948f7), [Chocolate Descent f3dbcf452](https://github.com/InsanityBringer/ChocolateDescent/commit/f3dbcf45285ab0f4b008d59ea3c2e26968951068)
-
-When the player (and later the camera) enters exit_segnum, matt_find_connect_side finds the entry side and the opposite side is the one whose child is -2. The test only calls find_exit_side for -1, so compute_segment_center is called on Segments[-2], memory before the array, and uses its 8 garbage shorts as indexes into Vertices[] (up to 32767*12 bytes either way). The result sets headvec and the target orientation for the last segment. Whether the wild Vertices read can fault depends on what the linker puts before Segments (not checked); otherwise the ship or camera turns toward a garbage direction in that segment.
-
-Ours:
-```c
-compute_segment_center(&curcenter,pseg);
-compute_segment_center(&nextcenter,&Segments[pseg->children[exit_side]]);
-vm_vec_sub(&flydata->headvec,&nextcenter,&curcenter);
-```
-
-Proposed repair:
-```c
-compute_segment_center(&curcenter,pseg);
-if (pseg->children[exit_side] == -2)
-	nextcenter = dest_point;
-else
-	compute_segment_center(&nextcenter,&Segments[pseg->children[exit_side]]);
-vm_vec_sub(&flydata->headvec,&nextcenter,&curcenter);
 ```
 
 ### C0232. Empty decoded line in a level .txb makes the decode loop overwrite the stack
@@ -6197,6 +6174,14 @@ gr_use_palette_table("credits.256") and three gr_init_font calls (each mallocs t
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/endlevel.c:1322: entry_side unset on the first segment of the exit flythrough. The fix takes the side opposite the exit side on the first segment.
+
+### C0225. Every exit flythrough reads Segments[-2] and wild vertices in the exit segment
+
+`main/endlevel.c` do_endlevel_flythrough, line 1376 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth eac771f01](https://github.com/dxx-rebirth/dxx-rebirth/commit/eac771f01e254353a4fcce4af67597d38d1948f7), [Chocolate Descent f3dbcf452](https://github.com/InsanityBringer/ChocolateDescent/commit/f3dbcf45285ab0f4b008d59ea3c2e26968951068)
+
+Fixed by the commit "Do not read Segments[-2] in the exit flythrough".
+
+When the player (and later the camera) enters exit_segnum, matt_find_connect_side finds the entry side and the opposite side is the one whose child is -2. The test only calls find_exit_side for -1, so compute_segment_center is called on Segments[-2], memory before the array, and uses its 8 garbage shorts as indexes into Vertices[] (up to 32767*12 bytes either way). The result sets headvec and the target orientation for the last segment. Whether the wild Vertices read can fault depends on what the linker puts before Segments (not checked); otherwise the ship or camera turns toward a garbage direction in that segment.
 
 ### W09. exit_side unset when the level has no exit side
 
