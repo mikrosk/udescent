@@ -827,6 +827,17 @@ int object_create_egg(object *objp)
 //				new_pos.y += (rand()-16384)*7;
 //				new_pos.z += (rand()-16384)*6;
 
+				#ifdef NETWORK
+				if (Game_mode & GM_MULTI)
+				{
+					if (Net_create_loc >= MAX_NET_CREATE_OBJECTS)
+					{
+					 	mprintf( (0, "Not enough slots to drop all robots!\n" ));
+						return (-1);
+					}
+				}
+				#endif
+
 				objnum = obj_create(OBJ_ROBOT, objp->contains_id, objp->segnum, &new_pos, &vmd_identity_matrix, Polygon_models[Robot_info[objp->contains_id].model_num].rad, CT_AI, MT_PHYSICS, RT_POLYOBJ);
 
 mprintf((0, "Object %2i, Scatter vector = [%7.3f %7.3f %7.3f]\n", objnum, f2fl(new_velocity.x), f2fl(new_velocity.y), f2fl(new_velocity.z)));
