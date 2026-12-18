@@ -726,8 +726,12 @@ int show_briefing_message(int screen_num, char *message)
 
 	while (!done) {
 		ch = *message++;
+		if (ch == 0)
+			break;
 		if (ch == '$') {
 			ch = *message++;
+			if (ch == 0)
+				break;
 			if (ch == 'C') {
 				Current_color = get_message_num(&message)-1;
 				Assert((Current_color >= 0) && (Current_color < MAX_BRIEFING_COLORS));
@@ -943,6 +947,9 @@ char * get_briefing_message(int screen_num)
 		}
 	}
 
+	if (screen_num != cur_screen)
+		return NULL;
+
 	return tptr;
 }
 
@@ -969,13 +976,13 @@ void load_screen_text(char *filename, char **buf)
 
 		len = cfilelength(ifile);
 		//MALLOC(*buf,char, len);//Unable to get this to compile...is it a case issue? -KRB
-		*buf=(char *)malloc(len*sizeof(char));//My hack -KRB
+		*buf=(char *)malloc((len+1)*sizeof(char));//My hack -KRB
 		cfread(*buf, 1, len, ifile);
 		cfclose(ifile);
 	} else {
 		len = cfilelength(tfile);
 		//MALLOC(*buf, char, len);-KRB
-		*buf=(char *)malloc(len*sizeof(char));//-KRB
+		*buf=(char *)malloc((len+1)*sizeof(char));//-KRB
 		cfread(*buf, 1, len, tfile);
 		cfclose(tfile);
 	}
@@ -992,6 +999,7 @@ void load_screen_text(char *filename, char **buf)
 		}
 	}
 
+	(*buf)[len] = 0;
 }
 
 //	-----------------------------------------------------------------------------
@@ -1011,6 +1019,8 @@ int show_briefing_text(int screen_num)
 	Erase_color = gr_find_closest_color_current(0, 0, 0);
 
 	message_ptr = get_briefing_message(Briefing_screens[screen_num].message_num);
+	if (message_ptr == NULL)
+		return 0;
 
 	return show_briefing_message(screen_num, message_ptr);
 }
