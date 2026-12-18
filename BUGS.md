@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-185 fixed, 150 open, 83 open and waiting for a decision.
+186 fixed, 149 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -424,7 +424,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | open |
 | A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | fixed |
 | C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | open |
-| C0029 | `texmap/tmapflat.c` tmap_scanline_flat | Flat and cloaked polygon spans starting at x = -1 are one pixel too wide | DXX-Rebirth | open |
+| C0029 | `texmap/tmapflat.c` tmap_scanline_flat | Flat and cloaked polygon spans starting at x = -1 are one pixel too wide | DXX-Rebirth | fixed |
 | C0041 | `vecmat/vecmat.asm` vm_vec_avg | Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot | DXX-Rebirth | open |
 | G26 | `vecmat/vecmat.asm` vm_vec_avg | C vector average rounds towards zero, original rounds down | D1X bugfix | open, see REVIEW.md |
 | T03 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 divides without an overflow check |  | open, see REVIEW.md |
@@ -4198,34 +4198,6 @@ Proposed repair:
 	ja	_none_to_do
 ```
 
-### C0029. Flat and cloaked polygon spans starting at x = -1 are one pixel too wide
-
-`texmap/tmapflat.c` tmap_scanline_flat, line 106 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth c5d74a31a](https://github.com/dxx-rebirth/dxx-rebirth/commit/c5d74a31ae0d6468a13f821e72c439e4f24c43c8), [DXX-Rebirth fe2dd897f](https://github.com/dxx-rebirth/dxx-rebirth/commit/fe2dd897f7f2b60bff55865740c49a3929f68593), [DXX-Rebirth 85e415153](https://github.com/dxx-rebirth/dxx-rebirth/commit/85e41515347686e6a5765c4097318b3add7fba80)
-
-tmap_scanline_flat converts xleft with f2i, which gives -1 for xleft in (-1,0) (left clip rounding, edge walk error). tmap_flt.asm and tmapfade.asm clamp the start address to x = 0 but subtract the raw fx_xleft for the count, then draw count+1 pixels: the span covers 0..xright+1, and when xright is the right window edge window_width+1 bytes are written, one past the row (past the canvas on the last row). Reached by flat polygons (g3_draw_poly, models' flat faces), walls beyond Max_linear_depth drawn by draw_tmap_flat, and the darkening of cloaked objects. C0036/C0037/C0038 ask whether the clipper can pass a negative xleft: it can, the clip points lie on the x = -z plane and round either way.
-
-Ours:
-```c
-	fx_y = y;
-	fx_xleft = f2i(xleft);
-	fx_xright = f2i(xright);
-(tmap_flt.asm:)
-	mov	eax,_fx_xleft
-	test	eax, eax
-	jns	eax_ok
-	sub	eax,eax
-...
-	mov	ebx,_fx_xleft
-	sub	eax,ebx
-```
-
-Proposed repair:
-```c
-	fx_xleft = f2i(xleft);
-	if (fx_xleft < 0)
-		fx_xleft = 0;
-```
-
 ### C0041. Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot
 
 `vecmat/vecmat.asm` vm_vec_avg, line 305 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth f2994a314](https://github.com/dxx-rebirth/dxx-rebirth/commit/f2994a314f9add217fb342c1e9050782364753a2)
@@ -5723,6 +5695,14 @@ f2i floors, so a left edge just left of 0 (clip points rounded down, edge walk e
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A13 (texmap/tmapfade.asm:127): a span of a cloaked object wider than 320 pixels (640 wide modes): DOS darkens only its first 320 pixels; on Linux the int 3 there kills the program. The fix sets num_iters to 640 so that spans as wide as the 640x480 mode are drawn.
+
+### C0029. Flat and cloaked polygon spans starting at x = -1 are one pixel too wide
+
+`texmap/tmapflat.c` tmap_scanline_flat, line 106 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth c5d74a31a](https://github.com/dxx-rebirth/dxx-rebirth/commit/c5d74a31ae0d6468a13f821e72c439e4f24c43c8), [DXX-Rebirth fe2dd897f](https://github.com/dxx-rebirth/dxx-rebirth/commit/fe2dd897f7f2b60bff55865740c49a3929f68593), [DXX-Rebirth 85e415153](https://github.com/dxx-rebirth/dxx-rebirth/commit/85e41515347686e6a5765c4097318b3add7fba80)
+
+Fixed by the commit "Start flat polygon spans at column 0, not -1".
+
+tmap_scanline_flat converts xleft with f2i, which gives -1 for xleft in (-1,0) (left clip rounding, edge walk error). tmap_flt.asm and tmapfade.asm clamp the start address to x = 0 but subtract the raw fx_xleft for the count, then draw count+1 pixels: the span covers 0..xright+1, and when xright is the right window edge window_width+1 bytes are written, one past the row (past the canvas on the last row). Reached by flat polygons (g3_draw_poly, models' flat faces), walls beyond Max_linear_depth drawn by draw_tmap_flat, and the darkening of cloaked objects. C0036/C0037/C0038 ask whether the clipper can pass a negative xleft: it can, the clip points lie on the x = -z plane and round either way.
 
 ### A05. vm_vec_scale2 with divisor 0 returns to a garbage address
 
