@@ -1251,12 +1251,19 @@ multi_do_position(char *buf)
 	//	mprintf((0, "Got position packet.\n"));
 
 	int pnum = (Player_num+1)%2;
+	shortpos *spp = (shortpos *)(buf+1);
 
 	Assert(&Objects[Players[pnum].objnum] != ConsoleObject);
 
 	Assert(!(Game_mode & GM_NETWORK));
 
-	extract_shortpos(&Objects[Players[pnum].objnum], (shortpos *)(buf+1));
+	if ((Game_mode & GM_NETWORK) || (spp->segment < 0) || (spp->segment > Highest_segment_index))
+	{
+		Int3();
+		return;
+	}
+
+	extract_shortpos(&Objects[Players[pnum].objnum], spp);
 
 	if (Objects[Players[pnum].objnum].movement_type == MT_PHYSICS)
 		set_thrust_from_velocity(&Objects[Players[pnum].objnum]);
