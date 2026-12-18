@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-156 fixed, 179 open, 83 open and waiting for a decision.
+157 fixed, 178 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -345,7 +345,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0633 | `main/paging.c` paging_touch_side | Level texture number above 799 read past Textures[] already while paging | DXX-Rebirth | open |
 | W12 | `main/physics.c` do_physics_align_object | best_side unset with broken level data |  | fixed |
 | W19 | `main/piggy.c` piggy_register_sound | strncpy leaves the name of a sound unterminated when it fills 12 bytes |  | fixed |
-| C0654 | `main/piggy.c` piggy_init | Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later | DXX-Rebirth | open |
+| C0654 | `main/piggy.c` piggy_init | Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later | DXX-Rebirth | fixed |
 | C0653 | `main/piggy.c` piggy_init | Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables | DXX-Rebirth | open |
 | C0658 | `main/piggy.c` piggy_is_needed | AltSounds values 250 to 254 read past Sounds[] with -lowmem | DXX-Rebirth | open |
 | C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | open |
@@ -3978,25 +3978,6 @@ if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
 ```
 
-### C0654. Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later
-
-`main/piggy.c` piggy_init, line 616 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 6d8cc7ff3](https://github.com/dxx-rebirth/dxx-rebirth/commit/6d8cc7ff302c4a1e570acc18d1318ba46f37b69e)
-
-When cfopen fails piggy_init returns 0 and bm_init ignores the result. bm_read_all never runs, so Textures, TmapInfo, Vclip, Robot_info and Polygon_models stay zero, BitmapBits and Piggy_bitmap_cache_data stay NULL and Num_bitmap_files is 1, so piggy_bitmap_page_in returns early for every bitmap. The game goes on with NULL bitmap data and model pointers instead of stopping with a message. Where exactly it then crashes was not traced. Same with a wrong -piggy file name.
-
-Ours:
-```c
-Piggy_fp = cfopen( filename, "rb" );
-if (Piggy_fp==NULL) return 0;
-```
-
-Proposed repair:
-```c
-Piggy_fp = cfopen( filename, "rb" );
-if (Piggy_fp==NULL)
-	Error( "Cannot open %s\n", filename );
-```
-
 ### C0653. Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables
 
 `main/piggy.c` piggy_init, line 630 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 24b9411b4](https://github.com/dxx-rebirth/dxx-rebirth/commit/24b9411b4595edb139fe85fe464ab0067d08fe9b), [DXX-Rebirth a398091b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/a398091b61cae729b3269cb0a3bf81ef833fa713)
@@ -5928,6 +5909,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/piggy.c:531: strncpy leaves the name of a sound unterminated when it fills 12 bytes. The fix terminates it.
+
+### C0654. Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later
+
+`main/piggy.c` piggy_init, line 616 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 6d8cc7ff3](https://github.com/dxx-rebirth/dxx-rebirth/commit/6d8cc7ff302c4a1e570acc18d1318ba46f37b69e)
+
+Fixed by the commit "Stop when the pig file cannot be opened".
+
+When cfopen fails piggy_init returns 0 and bm_init ignores the result. bm_read_all never runs, so Textures, TmapInfo, Vclip, Robot_info and Polygon_models stay zero, BitmapBits and Piggy_bitmap_cache_data stay NULL and Num_bitmap_files is 1, so piggy_bitmap_page_in returns early for every bitmap. The game goes on with NULL bitmap data and model pointers instead of stopping with a message. Where exactly it then crashes was not traced. Same with a wrong -piggy file name.
 
 ### H12. Pilot file opened with a name padded by spaces
 
