@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-134 fixed, 201 open, 83 open and waiting for a decision.
+135 fixed, 200 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -364,7 +364,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H08 | `main/render.c` render_mine | Segments are drawn more than once if char is signed | D1X bugfix | left as is, see REVIEW.md |
 | C0690 | `main/robot.c` calc_gun_point | Gun position walk trusts submodel numbers from the pig: overrun or endless loop | DXX-Rebirth | open |
 | C0692 | `main/scores.c` scores_read | High score file without string terminators is printed past the end of Scores | DXX-Rebirth | open |
-| C0695 | `main/songs.c` songs_init | descent.sng with more than 27 entries writes past Songs[] | Chocolate Descent, DXX-Rebirth | open |
+| C0695 | `main/songs.c` songs_init | descent.sng with more than 27 entries writes past Songs[] | Chocolate Descent, DXX-Rebirth | fixed |
 | H16 | `main/songs.c` songs_init | Unlimited string reads when parsing the song list | D1X bugfix | fixed |
 | H17 | `main/songs.c` songs_play_level_song | Level music assumes the song list always holds 22 level songs | D1X bugfix | fixed |
 | C0707 | `main/state.c` state_get_save_file | Savegame description without terminator overruns the stack when that slot is saved over | DXX-Rebirth | open |
@@ -4716,30 +4716,6 @@ Proposed repair:
 		Scores.stats[i].name[CALLSIGN_LEN] = 0;
 ```
 
-### C0695. descent.sng with more than 27 entries writes past Songs[]
-
-`main/songs.c` songs_init, line 75 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 91a5d2f57](https://github.com/InsanityBringer/ChocolateDescent/commit/91a5d2f571528e23b649799642c68a778a4c492d), [DXX-Rebirth 8ca0637f9](https://github.com/dxx-rebirth/dxx-rebirth/commit/8ca0637f99290e45e5f679035461614ee6142939), [DXX-Rebirth f0edc5447](https://github.com/dxx-rebirth/dxx-rebirth/commit/f0edc54479049bbf5d9b916b3731c7752ab74d7c), [DXX-Rebirth c355e207f](https://github.com/dxx-rebirth/dxx-rebirth/commit/c355e207fe3c3c633516c5dc5f30ac27f6914e7f), [DXX-Rebirth 74531d1f7](https://github.com/dxx-rebirth/dxx-rebirth/commit/74531d1f750d0bd7d982091fc21286f239e35618)
-
-Every non-empty line of descent.sng is stored in Songs[MAX_SONGS=27] (48 bytes each); the only bound is Assert, an empty function. The stock 1.5 file has exactly 27 lines plus a lone 0x1A without newline, which cfgets drops at end of file, so it fills the table exactly. A replacement descent.sng in the game directory (cfopen tries the plain file before the hog) with a 28th line, a line over 79 characters (cfgets splits it into two entries), or a 0x1A followed by a newline writes 48 bytes per extra entry into the statics after Songs. songs_play_level_song stays inside the table because n_level_songs is capped at 22.
-
-Ours:
-```c
-	while (cfgets(inputline, 80, fp )) {
-		char *p = strchr(inputline,'\n');
-		if (p) *p = '\0';
-		if ( strlen( inputline ) )	{
-			Assert( i < MAX_SONGS );
-			sscanf( inputline, "%15s %15s %15s", Songs[i].filename, Songs[i].melodic_bank_file, Songs[i].drum_bank_file );
-			i++;
-		}
-	}
-```
-
-Proposed repair:
-```c
-	while (i < MAX_SONGS && cfgets(inputline, 80, fp )) {
-```
-
 ### C0707. Savegame description without terminator overruns the stack when that slot is saved over
 
 `main/state.c` state_get_save_file, line 358 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 635ae0b59](https://github.com/dxx-rebirth/dxx-rebirth/commit/635ae0b5952e56c0f5671099271237d17d45adaf)
@@ -6316,6 +6292,14 @@ RL_framecount is an int, incremented once per render_start_frame (game frame and
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H09: "Object sorting with a compare function qsort cannot work with". MAP.md H09 "Object sorting uses an inconsistent compare function" (Main loop, HUD, original main/render.c:1514, D1X main/render.c:1590, confidence high, checked): The comparison puts shots and explosions in front of any object they overlap and otherwise sorts by distance, which can give contradictory results for three objects; Watcom's qsort tolerates that, others can read outside the list. D1X simply disabled the overlap rule, so in D1X a shot or explosion overlapping a robot can be drawn behind it, unlike in the original. For a port, keep the rule but use a sort that tolerates it, such as an insertion sort. The Mac release still has the original function. Our fix keeps the rule and replaces qsort with an insertion sort.
+
+### C0695. descent.sng with more than 27 entries writes past Songs[]
+
+`main/songs.c` songs_init, line 75 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 91a5d2f57](https://github.com/InsanityBringer/ChocolateDescent/commit/91a5d2f571528e23b649799642c68a778a4c492d), [DXX-Rebirth 8ca0637f9](https://github.com/dxx-rebirth/dxx-rebirth/commit/8ca0637f99290e45e5f679035461614ee6142939), [DXX-Rebirth f0edc5447](https://github.com/dxx-rebirth/dxx-rebirth/commit/f0edc54479049bbf5d9b916b3731c7752ab74d7c), [DXX-Rebirth c355e207f](https://github.com/dxx-rebirth/dxx-rebirth/commit/c355e207fe3c3c633516c5dc5f30ac27f6914e7f), [DXX-Rebirth 74531d1f7](https://github.com/dxx-rebirth/dxx-rebirth/commit/74531d1f750d0bd7d982091fc21286f239e35618)
+
+Fixed by the commit "Stop reading descent.sng past the song table".
+
+Every non-empty line of descent.sng is stored in Songs[MAX_SONGS=27] (48 bytes each); the only bound is Assert, an empty function. The stock 1.5 file has exactly 27 lines plus a lone 0x1A without newline, which cfgets drops at end of file, so it fills the table exactly. A replacement descent.sng in the game directory (cfopen tries the plain file before the hog) with a 28th line, a line over 79 characters (cfgets splits it into two entries), or a 0x1A followed by a newline writes 48 bytes per extra entry into the statics after Songs. songs_play_level_song stays inside the table because n_level_songs is capped at 22.
 
 ### H16. Unlimited string reads when parsing the song list
 

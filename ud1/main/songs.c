@@ -68,7 +68,7 @@ void songs_init()
 	}
 
 	i = 0;
-	while (cfgets(inputline, 80, fp )) {
+	while (i < MAX_SONGS && cfgets(inputline, 80, fp )) {
 		char *p = strchr(inputline,'\n');
 		if (p) *p = '\0';
 		if ( strlen( inputline ) )	{
