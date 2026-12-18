@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-310 fixed, 34 open, 74 open and waiting for a decision.
+311 fixed, 33 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -178,7 +178,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | fixed |
 | C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | fixed |
 | C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | fixed |
-| C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | open |
+| C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | fixed |
 | C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | fixed |
 | C0325 | `main/gamesave.c` load_game_data | POF name count from the level file overruns Save_pof_names | Chocolate Descent, DXX-Redux, DXX-Rebirth | fixed |
 | C0357 | `main/gamesave.c` load_game_data | Level pof name count and model numbers unchecked: global overrun and out-of-range name read | DXX-Rebirth | open |
@@ -1028,40 +1028,6 @@ Proposed repair:
 		Segments[segnum].sides[sidenum].tmap_num2 =
 			((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) % NumTextures) |
 			(Segments[segnum].sides[sidenum].tmap_num2 & 0xc000);
-```
-
-### C0360. Object model, texture override, vclip and wall clip numbers from the level used unchecked
-
-`main/gamesave.c` read_object, line 783 · crash or hang · damaged or hostile file · source: [DXX-Rebirth da7fd5733](https://github.com/dxx-rebirth/dxx-rebirth/commit/da7fd57332bc8ca4ee3979af6c101a06f224982a), [DXX-Rebirth b7dac2941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b7dac2941c1e0325c1dce6c14a4dd03f5d18e359)
-
-read_object stores model_num, tmap_override and vclip_num straight from the file, and load_game_data copies the wall clip_num (signed byte). Robots, players other than the console and the control center get their model overwritten in verify_object, but any other RT_POLYOBJ whose pof name is not found keeps the raw model_num (Polygon_models[85] index in draw and size code). tmap_override of every polygon object, robots included, is used as Textures[tmap_override] in draw_polygon_object for any value except -1. vclip_num of powerups, hostages and fireballs indexes Vclip[70] when drawn and animated. clip_num != -1 indexes WallAnims[30] already at the end of load_game_data and in door code. A broken or hostile level reads outside these arrays and can crash.
-
-Ours:
-```c
-obj->rtype.pobj_info.model_num		= read_int(f);
-...
-tmo = read_int(f);
-obj->rtype.pobj_info.tmap_override	= tmo;
-...
-obj->rtype.vclip_info.vclip_num	= read_int(f);
-...
-if (WallAnims[Walls[sidep->wall_num].clip_num].flags & WCF_TMAP1) {
-```
-
-Proposed repair:
-```c
-/* read_object */
-if (tmo < -1 || tmo >= NumTextures)
-	tmo = -1;
-...
-if (obj->rtype.vclip_info.vclip_num < 0 || obj->rtype.vclip_info.vclip_num >= Num_vclips)
-	obj->rtype.vclip_info.vclip_num = 0;
-/* verify_object, after the pof name lookup */
-if (obj->rtype.pobj_info.model_num < 0 || obj->rtype.pobj_info.model_num >= N_polygon_models)
-	obj->rtype.pobj_info.model_num = 0;
-/* load_game_data, after reading each wall */
-if (Walls[i].clip_num >= Num_wall_anims || Walls[i].clip_num < -1)
-	Walls[i].clip_num = -1;
 ```
 
 ### C0357. Level pof name count and model numbers unchecked: global overrun and out-of-range name read
@@ -2213,6 +2179,14 @@ contains_type, contains_id and contains_count are signed bytes taken raw from th
 Fixed by the commit "Reset robot gun numbers outside the gun arrays".
 
 CURRENT_GUN is flags[0] (signed char) and comes raw from the file; init_ai_object does not reset it. In ai_do_actual_firing_stuff the shot itself is guarded by CURRENT_GUN < n_guns, but ailp->goal_state[aip->CURRENT_GUN] = AIS_RECO is written outside that guard and ailp->achieved_state[aip->CURRENT_GUN] is read in the homing branch; goal_state/achieved_state have MAX_SUBMODELS (10) entries, so a value 10..127 writes a byte into the following Ai_local_info entries. A negative value passes the guard and calc_gun_point (which only bashes gun_num >= n_guns) reads r->gun_points[negative] and gun_submodels[negative]. The value becomes valid after the first increment, so the damage is limited to the first shots of that robot. Savegames restore Objects with fread and are not checked either.
+
+### C0360. Object model, texture override, vclip and wall clip numbers from the level used unchecked
+
+`main/gamesave.c` read_object, line 783 · crash or hang · damaged or hostile file · source: [DXX-Rebirth da7fd5733](https://github.com/dxx-rebirth/dxx-rebirth/commit/da7fd57332bc8ca4ee3979af6c101a06f224982a), [DXX-Rebirth b7dac2941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b7dac2941c1e0325c1dce6c14a4dd03f5d18e359)
+
+Fixed by the commit "Check model, texture and clip numbers of levels".
+
+read_object stores model_num, tmap_override and vclip_num straight from the file, and load_game_data copies the wall clip_num (signed byte). Robots, players other than the console and the control center get their model overwritten in verify_object, but any other RT_POLYOBJ whose pof name is not found keeps the raw model_num (Polygon_models[85] index in draw and size code). tmap_override of every polygon object, robots included, is used as Textures[tmap_override] in draw_polygon_object for any value except -1. vclip_num of powerups, hostages and fireballs indexes Vclip[70] when drawn and animated. clip_num != -1 indexes WallAnims[30] already at the end of load_game_data and in door code. A broken or hostile level reads outside these arrays and can crash.
 
 ### C0329. Long or unterminated level name in the level file overruns Current_level_name
 

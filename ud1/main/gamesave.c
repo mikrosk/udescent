@@ -306,6 +306,7 @@ static char rcsid[] = "$Id: gamesave.c 2.2 1995/04/23 14:53:12 john Exp $";
 #include "cflib.h"
 #include "cfile.h"
 #include "bm.h"
+#include "textures.h"
 #include "menu.h"
 #include "switch.h"
 #include "fuelcen.h"
@@ -489,6 +490,9 @@ void verify_object( object * obj )	{
 					obj->rtype.pobj_info.model_num = i;
 					break;
 				}
+
+			if (obj->rtype.pobj_info.model_num < 0 || obj->rtype.pobj_info.model_num >= N_polygon_models)
+				obj->rtype.pobj_info.model_num = 0;
 		}
 	}
 
@@ -572,6 +576,15 @@ void verify_object( object * obj )	{
 		//obj->vclip_info.vclip_num = Hostage_vclip_num[Hostages[obj->id].type];
 		//obj->vclip_info.frametime = Vclip[obj->vclip_info.vclip_num].frame_time;
 		//obj->vclip_info.framenum = 0;
+	}
+
+	if ( obj->render_type == RT_WEAPON_VCLIP || obj->render_type == RT_HOSTAGE || obj->render_type == RT_FIREBALL )	{
+		vclip_info *vci = &obj->rtype.vclip_info;
+
+		if ( vci->vclip_num < 0 || vci->vclip_num >= VCLIP_MAXNUM )
+			vci->vclip_num = 0;
+		if ( vci->framenum < 0 || vci->framenum >= Vclip[vci->vclip_num].num_frames )
+			vci->framenum = 0;
 	}
 
 }
@@ -806,6 +819,9 @@ void read_object(object *obj,CFILE *f,int version)
 
 			tmo = read_int(f);
 
+			if (tmo < -1 || tmo >= NumTextures)
+				tmo = -1;
+
 			obj->rtype.pobj_info.tmap_override	= tmo;
 
 			obj->rtype.pobj_info.alt_textures	= 0;
@@ -1026,6 +1042,12 @@ int load_game_data(CFILE *LoadFile)
 					Walls[i].clip_num	= w.clip_num;
 					Walls[i].keys		= w.keys;
 				}
+
+				// Make sure valid animation...
+				if (Walls[i].clip_num < -1)
+					Walls[i].clip_num = -1;
+				else if (Walls[i].clip_num >= Num_wall_anims)
+					Walls[i].clip_num = Num_wall_anims ? Walls[i].clip_num % Num_wall_anims : -1;
 
 			}
 		}
