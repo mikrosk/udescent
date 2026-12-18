@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-70 fixed, 267 open, 81 open and waiting for a decision.
+72 fixed, 265 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -253,8 +253,8 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0477 | `main/menu.c` set_custom_detail_vars | Out-of-range detail values in descent.cfg index the detail tables out of bounds |  | open |
 | C0474 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp writes past a stack buffer | Chocolate Descent | fixed |
 | C0605 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp cheat writes past a stack buffer | DXX-Rebirth | fixed |
-| C0478 | `main/mission.c` mfgets | DOS line ends of mission files stay in mission name and hog file name | DXX-Rebirth, Chocolate Descent | open |
-| C0499 | `main/mission.c` mfgets | Mission file line starting with a NUL byte reads one byte before the buffer |  | open |
+| C0478 | `main/mission.c` mfgets | DOS line ends of mission files stay in mission name and hog file name | DXX-Rebirth, Chocolate Descent | fixed |
+| C0499 | `main/mission.c` mfgets | Mission file line starting with a NUL byte reads one byte before the buffer |  | fixed |
 | C0481 | `main/mission.c` get_value | Mission file line without '=' crashes the mission list | Chocolate Descent, DXX-Rebirth | open |
 | C0479 | `main/mission.c` build_mission_list | Failed in-game restore switches the running custom mission to the built-in one | DXX-Rebirth | open |
 | C0497 | `main/mission.c` load_mission | hog line without '=' or with a long name overruns stack and AltHogFilename | DXX-Rebirth | open |
@@ -4107,58 +4107,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
 ```
 
-### C0478. DOS line ends of mission files stay in mission name and hog file name
-
-`main/mission.c` mfgets, line 139 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth 8d8008441](https://github.com/dxx-rebirth/dxx-rebirth/commit/8d8008441e6b2e21c1cd7a5f94b28f37360c7d09), [Chocolate Descent ca954189f](https://github.com/InsanityBringer/ChocolateDescent/commit/ca954189f7e880fc346381e250c8ee2896fea285)
-
-Third-party .MSN files are DOS text with CRLF; fopen(...,"rt") on Linux does not translate and mfgets strips only '\n', so every line keeps a trailing '\r'. build_mission_list then trims the name with a loop that moves t back over white space but never writes a terminator, so the '\r' and trailing blanks stay in Mission_list[].mission_name (the font draws it as a space; it also takes part in the qsort compare). briefing, ending and level names go through add_term and are cut correctly, but the hog= value is passed on untrimmed, so the override file name ends in '\r' and cannot be opened: the mission's levels are then not found. The claimed read before the buffer in the trim loop does not happen: p always follows the '=' in buf, and the loop stops at that '=' at the latest.
-
-Ours:
-```c
-r = fgets(s,n,f);
-if (r && s[strlen(s)-1] == '\n')
-	s[strlen(s)-1] = 0;
-
-build_mission_list:
-t = p + strlen(p)-1;
-while (isspace(*t)) t--;
-strncpy(Mission_list[count].mission_name,p,MISSION_NAME_LEN);
-```
-
-Proposed repair:
-```c
-mfgets:
-r = fgets(s,n,f);
-if (r) {
-	int l = strlen(s);
-	while (l > 0 && (s[l-1] == '\n' || s[l-1] == '\r'))
-		s[--l] = 0;
-}
-build_mission_list:
-while (t > p && isspace(*t)) t--;
-t[1] = 0;
-```
-
-### C0499. Mission file line starting with a NUL byte reads one byte before the buffer
-
-`main/mission.c` mfgets, line 139 · minor · damaged or hostile file
-
-fgets copies a NUL byte like any other, so for a line beginning with 0 strlen(s) is 0 and s[strlen(s)-1] is s[-1]: the byte before the static buf of get_parm_value or before the stack buf of load_mission. If that byte happens to be '\n' it is overwritten with 0. Needs a damaged or binary .MSN; the effect is a one-byte read and possibly a one-byte write outside the buffer.
-
-Ours:
-```c
-r = fgets(s,n,f);
-if (r && s[strlen(s)-1] == '\n')
-	s[strlen(s)-1] = 0;
-```
-
-Proposed repair:
-```c
-r = fgets(s,n,f);
-if (r && s[0] && s[strlen(s)-1] == '\n')
-	s[strlen(s)-1] = 0;
-```
-
 ### C0481. Mission file line without '=' crashes the mission list
 
 `main/mission.c` get_value, line 166 · crash or hang · third-party levels or missions · source: [Chocolate Descent ab4a675a2](https://github.com/InsanityBringer/ChocolateDescent/commit/ab4a675a2911735cda2fdb4dc12a18cd86830c0b), [DXX-Rebirth e19d43f92](https://github.com/dxx-rebirth/dxx-rebirth/commit/e19d43f92f01353d653037d1fd6de027239a3891), [DXX-Rebirth 731576aa0](https://github.com/dxx-rebirth/dxx-rebirth/commit/731576aa0c08255fc1777a2ac5ab7c0e04c49582)
@@ -7398,6 +7346,22 @@ newmenu accepts a key while value < text_len and then stores text[value++]=ascii
 Fixed by the commit "Make room for the terminator of level inputs", together with another entry.
 
 newmenu_do accepts characters while value < text_len and then writes the terminator at text[value], so an input field needs text_len+1 bytes. do_new_game_menu (shown when player_highest_level > 1) gives num_text[10] with text_len 10, and the level warp cheat in ReadControls (game.c:2526, compiled because game.c defines FINAL_CHEATS) gives text[10] with text_len 10. Typing 10 characters writes the 0 terminator one byte past the array on the stack. The other fields (score_text[21]/10, state.c DESC_LENGTH-1, team names CALLSIGN_LEN+1, modem base[10]/9) are sized correctly; MENU_LOAD_LEVEL (menu.c:322) and game.c:2825 are compiled out by RELEASE/FINAL_CHEATS. Same finding as verified vg-17 C0474/C0475 and vg-10 C0311.
+
+### C0478. DOS line ends of mission files stay in mission name and hog file name
+
+`main/mission.c` mfgets, line 139 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth 8d8008441](https://github.com/dxx-rebirth/dxx-rebirth/commit/8d8008441e6b2e21c1cd7a5f94b28f37360c7d09), [Chocolate Descent ca954189f](https://github.com/InsanityBringer/ChocolateDescent/commit/ca954189f7e880fc346381e250c8ee2896fea285)
+
+Fixed by the commit "Strip DOS line ends from mission files".
+
+Third-party .MSN files are DOS text with CRLF; fopen(...,"rt") on Linux does not translate and mfgets strips only '\n', so every line keeps a trailing '\r'. build_mission_list then trims the name with a loop that moves t back over white space but never writes a terminator, so the '\r' and trailing blanks stay in Mission_list[].mission_name (the font draws it as a space; it also takes part in the qsort compare). briefing, ending and level names go through add_term and are cut correctly, but the hog= value is passed on untrimmed, so the override file name ends in '\r' and cannot be opened: the mission's levels are then not found. The claimed read before the buffer in the trim loop does not happen: p always follows the '=' in buf, and the loop stops at that '=' at the latest.
+
+### C0499. Mission file line starting with a NUL byte reads one byte before the buffer
+
+`main/mission.c` mfgets, line 139 · minor · damaged or hostile file
+
+Fixed by the commit "Strip DOS line ends from mission files", together with another entry.
+
+fgets copies a NUL byte like any other, so for a line beginning with 0 strlen(s) is 0 and s[strlen(s)-1] is s[-1]: the byte before the static buf of get_parm_value or before the stack buf of load_mission. If that byte happens to be '\n' it is overwritten with 0. Needs a damaged or binary .MSN; the effect is a one-byte read and possibly a one-byte write outside the buffer.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 
