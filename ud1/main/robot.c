@@ -173,6 +173,7 @@ void calc_gun_point(vms_vector *gun_point,object *obj,int gun_num)
 	vms_vector pnt;
 	vms_matrix m;
 	int mn;				//submodel number
+	int depth;
 
 	Assert(obj->render_type==RT_POLYOBJ || obj->render_type==RT_MORPH);
 	Assert(obj->id < N_robot_types);
@@ -193,7 +194,8 @@ void calc_gun_point(vms_vector *gun_point,object *obj,int gun_num)
 	mn = r->gun_submodels[gun_num];
 
 	//instance up the tree for this gun
-	while (mn != 0) {
+	depth = 0;
+	while (mn != 0 && mn < MAX_SUBMODELS && depth++ < MAX_SUBMODELS) {
 		vms_vector tpnt;
 
 		vm_angles_2_matrix(&m,&obj->rtype.pobj_info.anim_angles[mn]);

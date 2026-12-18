@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-281 fixed, 63 open, 74 open and waiting for a decision.
+282 fixed, 62 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -362,7 +362,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0688 | `main/render.c` rotate_list | After 32767 rendered frames the vertex rotation cache never hits again | DXX-Rebirth | fixed |
 | H09 | `main/render.c` build_object_lists | Object sorting uses an inconsistent compare function | D1X bugfix | fixed |
 | H08 | `main/render.c` render_mine | Segments are drawn more than once if char is signed | D1X bugfix | left as is, see REVIEW.md |
-| C0690 | `main/robot.c` calc_gun_point | Gun position walk trusts submodel numbers from the pig: overrun or endless loop | DXX-Rebirth | open |
+| C0690 | `main/robot.c` calc_gun_point | Gun position walk trusts submodel numbers from the pig: overrun or endless loop | DXX-Rebirth | fixed |
 | C0692 | `main/scores.c` scores_read | High score file without string terminators is printed past the end of Scores | DXX-Rebirth | open |
 | C0695 | `main/songs.c` songs_init | descent.sng with more than 27 entries writes past Songs[] | Chocolate Descent, DXX-Rebirth | fixed |
 | H16 | `main/songs.c` songs_init | Unlimited string reads when parsing the song list | D1X bugfix | fixed |
@@ -1981,36 +1981,6 @@ if (vc->frame_time > 0) {
 if (vci->framenum >= vc->num_frames)
 	vci->framenum=0;
 /* and in verify_object for OBJ_POWERUP: vclip_num = Powerup_info[obj->id].vclip_num */
-```
-
-### C0690. Gun position walk trusts submodel numbers from the pig: overrun or endless loop
-
-`main/robot.c` calc_gun_point, line 196 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0faa33d3d](https://github.com/dxx-rebirth/dxx-rebirth/commit/0faa33d3df9a5abe31260ea7936abfe3b56c7d9d)
-
-mn starts as Robot_info[].gun_submodels[gun] and follows Polygon_models[].submodel_parents[], both read raw from descent.pig without range checks. A value >= MAX_SUBMODELS (10) indexes anim_angles[] and submodel_offsets[] out of bounds, and a parent chain that never reaches 0 loops forever. robot_set_angles (line 287) walks the same chain. Stock 1.5 data is consistent; only a damaged or hostile descent.pig triggers it. Their fix is in bm_read_player_ship, which we do not have; the same pattern is ours.
-
-Ours:
-```c
-	mn = r->gun_submodels[gun_num];
-
-	//instance up the tree for this gun
-	while (mn != 0) {
-		vms_vector tpnt;
-
-		vm_angles_2_matrix(&m,&obj->rtype.pobj_info.anim_angles[mn]);
-...
-		vm_vec_add(&pnt,&tpnt,&pm->submodel_offsets[mn]);
-
-		mn = pm->submodel_parents[mn];
-	}
-```
-
-Proposed repair:
-```c
-	int depth=0;
-	...
-	while (mn != 0 && mn < MAX_SUBMODELS && depth++ < MAX_SUBMODELS) {
-(or validate gun_submodels and submodel_parents once after bm_read_all)
 ```
 
 ### C0692. High score file without string terminators is printed past the end of Scores
@@ -3916,6 +3886,14 @@ RL_framecount is an int, incremented once per render_start_frame (game frame and
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H09: "Object sorting with a compare function qsort cannot work with". MAP.md H09 "Object sorting uses an inconsistent compare function" (Main loop, HUD, original main/render.c:1514, D1X main/render.c:1590, confidence high, checked): The comparison puts shots and explosions in front of any object they overlap and otherwise sorts by distance, which can give contradictory results for three objects; Watcom's qsort tolerates that, others can read outside the list. D1X simply disabled the overlap rule, so in D1X a shot or explosion overlapping a robot can be drawn behind it, unlike in the original. For a port, keep the rule but use a sort that tolerates it, such as an insertion sort. The Mac release still has the original function. Our fix keeps the rule and replaces qsort with an insertion sort.
+
+### C0690. Gun position walk trusts submodel numbers from the pig: overrun or endless loop
+
+`main/robot.c` calc_gun_point, line 196 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0faa33d3d](https://github.com/dxx-rebirth/dxx-rebirth/commit/0faa33d3df9a5abe31260ea7936abfe3b56c7d9d)
+
+Fixed by the commit "Bound the submodel walk in calc_gun_point".
+
+mn starts as Robot_info[].gun_submodels[gun] and follows Polygon_models[].submodel_parents[], both read raw from descent.pig without range checks. A value >= MAX_SUBMODELS (10) indexes anim_angles[] and submodel_offsets[] out of bounds, and a parent chain that never reaches 0 loops forever. robot_set_angles (line 287) walks the same chain. Stock 1.5 data is consistent; only a damaged or hostile descent.pig triggers it. Their fix is in bm_read_player_ship, which we do not have; the same pattern is ours.
 
 ### C0695. descent.sng with more than 27 entries writes past Songs[]
 
