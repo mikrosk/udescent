@@ -240,7 +240,7 @@ void HUD_render_message_frame()
 				gr_get_string_size(message, &w, &h, &aw );
 				clear_background_messages();
 				gr_set_fontcolor( HUD_color, -1);
-				gr_printf((grd_curcanv->cv_bitmap.bm_w-w)/2, ycrd, message );
+				gr_string((grd_curcanv->cv_bitmap.bm_w-w)/2, ycrd, message );
 
 				strcpy(Displayed_background_message, message);
 				gr_set_current_canvas(canv_save);
@@ -258,7 +258,7 @@ void HUD_render_message_frame()
 					Int3(); // Get Rob!!
 				gr_get_string_size(&HUD_messages[n][0], &w, &h, &aw );
 				gr_set_fontcolor( HUD_color, -1);
-				gr_printf((grd_curcanv->cv_bitmap.bm_w-w)/2,y, &HUD_messages[n][0] );
+				gr_string((grd_curcanv->cv_bitmap.bm_w-w)/2,y, &HUD_messages[n][0] );
 				y += h+1;
 			}
 		}

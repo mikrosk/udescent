@@ -1007,7 +1007,7 @@ multi_message_feedback(void)
 
 		Assert(strlen(feedback_result) < 200);
 
-		HUD_init_message(feedback_result);
+		HUD_init_message("%s", feedback_result);
 	}
 }
 
