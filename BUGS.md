@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-177 fixed, 160 open, 81 open and waiting for a decision.
+178 fixed, 159 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -230,7 +230,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0423 | `main/kconfig.c` controls_read_all | Cruise control speed ramps per frame: much faster at high frame rate | DXX-Rebirth | fixed |
 | H04 | `main/kmatrix.c` kmatrix_view | Score table between levels can close at once because of an unset variable | D1X bugfix | fixed |
 | G02 | `main/laser.c` Laser_create_new | Multiplayer: overcharged fusion does up to double damage for D1X players | D1X bugfix | open, see REVIEW.md |
-| C0442 | `main/laser.c` Laser_create_new | Game hangs when a smart blob reuses the dead boss's object slot | Chocolate Descent, DXX-Rebirth | open |
+| C0442 | `main/laser.c` Laser_create_new | Game hangs when a smart blob reuses the dead boss's object slot | Chocolate Descent, DXX-Rebirth | fixed |
 | C0449 | `main/laser.c` Laser_create_new | Robot homing missiles target object 0 and search for its type | DXX-Rebirth | open |
 | C0451 | `main/laser.c` Laser_create_new | Weapon flash_vclip above 69 in descent.pig indexes past Vclip | DXX-Rebirth | open |
 | B01 | `main/laser.c` Laser_create_new | Shots could start on the far side of a closed door | D1X bugfix | open, see REVIEW.md |
@@ -2273,32 +2273,6 @@ if ((kc_mouse[i].type == BT_MOUSE_BUTTON && kc_mouse[i].value >= 3) ||
 if ((kc_joystick[i].type == BT_JOY_AXIS && kc_joystick[i].value >= 4) ||
     (kc_joystick[i].type == BT_JOY_BUTTON && kc_joystick[i].value >= 28))
 	kc_joystick[i].value = 255;
-```
-
-### C0442. Game hangs when a smart blob reuses the dead boss's object slot
-
-`main/laser.c` Laser_create_new, line 316 · crash or hang · normal play, 1.5 data · source: [Chocolate Descent 07db37980](https://github.com/InsanityBringer/ChocolateDescent/commit/07db37980092ca81941b1307c54ed874e4f1704f), [Chocolate Descent 5ee4e2059](https://github.com/InsanityBringer/ChocolateDescent/commit/5ee4e2059c0da202c110720cda9817d048362554), [DXX-Rebirth ec015d881](https://github.com/dxx-rebirth/dxx-rebirth/commit/ec015d8814ba492a0b4d5b06996a4827a88c7bac)
-
-Smart children are created with the smart missile as parent, and the loop follows parent_num while the object there is a weapon, without checking the stored signature. Only the level 7 boss (robot 17) fires SMART_ID in stock data, and it keeps its AI during its 6 s death roll; a smart missile (life 3 s) fired in the last 3 s can still fly when the boss explodes and its slot is freed. Free slots are reused last-in first-out (obj_free/obj_allocate). When the missile explodes, object_create_badass_explosion first allocates the fireball, then create_smart_children allocates up to 6 children; if one of them gets the boss's old slot, the first pass stores parent_num = its own objnum, and Objects[objnum] is the new weapon itself, so the loop never ends. Chocolate Descent hit exactly this on level 7.
-
-Ours:
-```c
-while (Objects[highest_parent].type == OBJ_WEAPON) {
-	highest_parent							= Objects[highest_parent].ctype.laser_info.parent_num;
-	obj->ctype.laser_info.parent_num			= highest_parent;
-	obj->ctype.laser_info.parent_type		= Objects[highest_parent].type;
-	obj->ctype.laser_info.parent_signature = Objects[highest_parent].signature;
-}
-```
-
-Proposed repair:
-```c
-/* a weapon's laser_info already names the original creator */
-if (Objects[parent].type == OBJ_WEAPON) {
-	obj->ctype.laser_info.parent_num			= Objects[parent].ctype.laser_info.parent_num;
-	obj->ctype.laser_info.parent_type		= Objects[parent].ctype.laser_info.parent_type;
-	obj->ctype.laser_info.parent_signature = Objects[parent].ctype.laser_info.parent_signature;
-}
 ```
 
 ### C0449. Robot homing missiles target object 0 and search for its type
@@ -5365,6 +5339,14 @@ key_down_time of a held key is about the frame's length, so fixdiv(key_down_time
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H04: "Unset variable can close the score table at once". MAP.md H04 "Score table between levels can close at once because of an unset variable" (Network, original main/kmatrix.c:275 (unset), 319 (test), D1X main/kmatrix.c:308, confidence high): kmatrix_view passes the address of 'key' to the polling function, which writes it only when everyone is ready, and then tests key < -1. With a negative leftover value on the stack the score table closes after the first pass. Whether it happened with the Watcom build depends on stack contents and was not tested. The fix initialises key to 0.
+
+### C0442. Game hangs when a smart blob reuses the dead boss's object slot
+
+`main/laser.c` Laser_create_new, line 316 · crash or hang · normal play, 1.5 data · source: [Chocolate Descent 07db37980](https://github.com/InsanityBringer/ChocolateDescent/commit/07db37980092ca81941b1307c54ed874e4f1704f), [Chocolate Descent 5ee4e2059](https://github.com/InsanityBringer/ChocolateDescent/commit/5ee4e2059c0da202c110720cda9817d048362554), [DXX-Rebirth ec015d881](https://github.com/dxx-rebirth/dxx-rebirth/commit/ec015d8814ba492a0b4d5b06996a4827a88c7bac)
+
+Fixed by the commit "Stop the weapon parent search at a reused slot".
+
+Smart children are created with the smart missile as parent, and the loop follows parent_num while the object there is a weapon, without checking the stored signature. Only the level 7 boss (robot 17) fires SMART_ID in stock data, and it keeps its AI during its 6 s death roll; a smart missile (life 3 s) fired in the last 3 s can still fly when the boss explodes and its slot is freed. Free slots are reused last-in first-out (obj_free/obj_allocate). When the missile explodes, object_create_badass_explosion first allocates the fireball, then create_smart_children allocates up to 6 children; if one of them gets the boss's old slot, the first pass stores parent_num = its own objnum, and Objects[objnum] is the new weapon itself, so the loop never ends. Chocolate Descent hit exactly this on level 7.
 
 ### C0461. Stale robot muzzle flash lights up the next level after a load
 
