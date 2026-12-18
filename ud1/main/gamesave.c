@@ -319,6 +319,7 @@ static char rcsid[] = "$Id: gamesave.c 2.2 1995/04/23 14:53:12 john Exp $";
 #include "text.h"
 #include "gamefont.h"
 #include "gamesave.h"
+#include "laser.h"
 
 char Gamesave_current_filename[128];
 
@@ -1123,6 +1124,9 @@ int load_game_data(CFILE *LoadFile)
 	}
 
 	clear_transient_objects(1);		//1 means clear proximity bombs
+
+	for (i=0; i<MUZZLE_QUEUE_MAX; i++)
+		Muzzle_data[i].create_time = 0;
 
 	// Make sure non-transparent doors are set correctly.
 	for (i=0; i< Num_segments; i++)
