@@ -614,6 +614,8 @@ void init_ai_object(int objnum, int behavior, int hide_segment)
 	ai_static	*aip = &objp->ctype.ai_info;
 	ai_local		*ailp = &Ai_local_info[objnum];
 
+	memset(ailp, 0, sizeof(ai_local));
+
 	if (behavior == 0) {
 		// mprintf((0, "Behavior of 0 for object #%i, bashing to AIB_NORMAL.\n", objnum));
 		behavior = AIB_NORMAL;
