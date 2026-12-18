@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-287 fixed, 57 open, 74 open and waiting for a decision.
+288 fixed, 56 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -318,7 +318,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0597 | `main/newdemo.c` newdemo_record_start_demo | Demo recorded mid-level shows already opened or blasted walls as intact | DXX-Rebirth | fixed |
 | B19 | `main/newdemo.c` newdemo_record_start_frame | Recording a demo until the disk is nearly full throws the player out | D1X bugfix | open, see REVIEW.md |
 | C0583 | `main/newdemo.c` newdemo_read_demo_start | Multiplayer demo with bad player count or player number writes outside Players[] | DXX-Rebirth | fixed |
-| C0596 | `main/newdemo.c` newdemo_read_demo_start | Weapon numbers from a demo index ammo arrays and weapon tables unchecked | DXX-Rebirth | open |
+| C0596 | `main/newdemo.c` newdemo_read_demo_start | Weapon numbers from a demo index ammo arrays and weapon tables unchecked | DXX-Rebirth | fixed |
 | C0580 | `main/newdemo.c` newdemo_pop_ctrlcen_triggers | Reactor trigger on a side without wall or child corrupts memory in demo playback | DXX-Rebirth | fixed |
 | C0624 | `main/newdemo.c` newdemo_read_frame_information | Damaged demo with two viewer records in a frame makes a segment list loop forever | DXX-Redux | open |
 | C0586 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD message text overflows a 60 byte stack buffer and is used as printf format | DXX-Rebirth | open |
@@ -1460,34 +1460,6 @@ if ((unsigned)obj->rtype.pobj_info.model_num >= N_polygon_models ||
 	nd_bad_read = -1;
 	return;
 }
-```
-
-### C0596. Weapon numbers from a demo index ammo arrays and weapon tables unchecked
-
-`main/newdemo.c` newdemo_read_demo_start, line 2045 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-Primary_weapon and Secondary_weapon are signed bytes read straight from the demo header (also in newdemo_goto_end line 2951 and in the PLAYER_WEAPON event, including old_weapon). The PRIMARY_AMMO/SECONDARY_AMMO events then write Players[Player_num].primary_ammo[Primary_weapon] / secondary_ammo[Secondary_weapon] with an index of -128..127, up to 254 bytes outside the 5-entry ushort arrays, into other fields or other Players[] entries. The gauges read primary_ammo[Primary_weapon] and the weapon name tables with the same index, which can read an invalid string pointer. Stock demos record valid numbers.
-
-Ours:
-```c
-	nd_read_byte((byte *)&Primary_weapon);
-	nd_read_byte((byte *)&Secondary_weapon);
-...
-				Players[Player_num].primary_ammo[Primary_weapon] = new_ammo;
-...
-				Players[Player_num].secondary_ammo[Secondary_weapon] = new_ammo;
-```
-
-Proposed repair:
-```c
-// after both reads in newdemo_read_demo_start and newdemo_goto_end:
-	if ((Primary_weapon < 0) || (Primary_weapon >= MAX_PRIMARY_WEAPONS))
-		Primary_weapon = 0;
-	if ((Secondary_weapon < 0) || (Secondary_weapon >= MAX_SECONDARY_WEAPONS))
-		Secondary_weapon = 0;
-// in ND_EVENT_PLAYER_WEAPON after the three reads:
-			if ((weapon_num < 0) || (old_weapon < 0) || (weapon_num >= MAX_PRIMARY_WEAPONS) || (old_weapon >= MAX_PRIMARY_WEAPONS))
-				break;		// both maxima are 5
 ```
 
 ### C0624. Damaged demo with two viewer records in a frame makes a segment list loop forever
@@ -3623,6 +3595,14 @@ Playback reloads the level from the level file (LoadLevel in the NEW_LEVEL event
 Fixed by the commit "Refuse demo player counts and numbers out of range".
 
 Multiplayer demos play back without the network layer: GM_MULTI comes from the demo header. The count byte goes into the low byte of int N_players (0..255, upper bytes 0 since N_players never exceeds 8). Values 9..127 make the loop write callsign, connected and scores into Players[8..126], past the 8 entries. 255 never ends the loop because the counter is a signed byte that wraps from 127 to -128, so it writes Players[-128..127] until it crashes. The same unchecked count is in newdemo_goto_end (line 2964). In newdemo_read_frame_information the MULTI_CLOAK/DECLOAK/DEATH/KILL/CONNECT/RECONNECT/DISCONNECT/SCORE events use the signed pnum byte (-128..127) as the Players[] index and as the shift in 1 << pnum, and MULTI_CONNECT increments N_players without a limit.
+
+### C0596. Weapon numbers from a demo index ammo arrays and weapon tables unchecked
+
+`main/newdemo.c` newdemo_read_demo_start, line 2045 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Refuse demo weapon numbers out of range".
+
+Primary_weapon and Secondary_weapon are signed bytes read straight from the demo header (also in newdemo_goto_end line 2951 and in the PLAYER_WEAPON event, including old_weapon). The PRIMARY_AMMO/SECONDARY_AMMO events then write Players[Player_num].primary_ammo[Primary_weapon] / secondary_ammo[Secondary_weapon] with an index of -128..127, up to 254 bytes outside the 5-entry ushort arrays, into other fields or other Players[] entries. The gauges read primary_ammo[Primary_weapon] and the weapon name tables with the same index, which can read an invalid string pointer. Stock demos record valid numbers.
 
 ### C0580. Reactor trigger on a side without wall or child corrupts memory in demo playback
 
