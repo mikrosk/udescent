@@ -780,8 +780,11 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 	if ( GameBitmapOffset[i] == 0 ) return;		// A read-from-disk bitmap!!!
 
 	org_i = i;
-	if ( piggy_low_memory )
+	if ( piggy_low_memory )	{
 		i = GameBitmapXlat[i];		// Xlat for low-memory settings!
+		if ( i >= Num_bitmap_files )
+			i = org_i;
+	}
 	bmp = &GameBitmaps[i];
 	
 	if ( bmp->bm_flags & BM_FLAG_PAGED_OUT )	{
