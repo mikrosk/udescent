@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (57)
+## From the comparison with D1X and our own notes: bug or not, repair or not (56)
 
 ### T01. Clipping divides without an overflow check; faults only with out-of-range coordinates
 
@@ -518,28 +518,6 @@ clip_value	macro	ofs
 	idiv	ecx
 	add	eax,[esi].ofs	;+start
 	mov	[ebp].ofs,eax
-```
-
-### T04. A clipped polygon gets one vertex twice
-
-`3d/clipper.asm` clip_plane, line 284
-
-BUGS.md section 1, found while testing the assembly fixes, open and harmless in the game as far as known: 3d/clipper.asm:284: a clipped polygon gets one vertex twice. The documents give no cause or repair.
-
-Ours:
-```asm
-prev_off:
-	mov	ebx,[esi]	;get next
-	test	[ebx].p3_codes,cl	;next off?
-	jnz	next_off	;..yes
-
-	push	eax	;save current point
-
-;must clip cur (off screen) to next (on screen)
-	pushm	edx,esi,edi	;save codes,list pointers
-
-	mov	esi,ebx	;esi=on screen
-	mov	edi,eax	;edi=off screen
 ```
 
 ### T05. Reads 8 bytes past the texture coordinates of a materialising robot's polygon

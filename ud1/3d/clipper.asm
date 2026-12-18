@@ -308,6 +308,9 @@ next_off:
 ;see if must free discarded point
 	test	[eax].p3_flags,PF_TEMP_POINT
 	jz	not_temp
+	mov	ebx,nv_cnt	;first point? the last point looks at it
+	cmp	ebx,nverts	;as its next, so it is freed after the loop
+	je	not_temp
 	xchg	esi,eax
 	call	free_temp_point
 	mov	esi,eax
@@ -323,6 +326,16 @@ cur_not_off:	mov	[edi],eax	;store cur in dest buffer
 do_next_point:	dec	nv_cnt
 	jnz	point_loop
 
+;free the first point now if it was discarded
+	mov	eax,[esi]	;first point, copied to the end
+	test	[eax].p3_codes,cl	;off?
+	jz	first_kept
+	test	[eax].p3_flags,PF_TEMP_POINT
+	jz	first_kept
+	xchg	esi,eax
+	call	free_temp_point
+	mov	esi,eax
+first_kept:
 	ret
 
 
