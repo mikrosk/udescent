@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-240 fixed, 100 open, 78 open and waiting for a decision.
+241 fixed, 100 open, 77 open and waiting for a decision.
 
 ## Index
 
@@ -11,7 +11,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 |---|---|---|---|---|
 | C0048 | `2d/font.c` gr_internal_string0 | Text ending in '&' runs past its terminator and draws leftover bytes | DXX-Rebirth | fixed |
 | C0045 | `2d/font.c` gr_init_font | Damaged font file corrupts memory: header size and offsets used unchecked | DXX-Rebirth | open |
-| A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | open, see REVIEW.md |
+| A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | fixed |
 | C0063 | `2d/pcx.c` pcx_read_bitmap | Picture buffer leaks when a truncated PCX fails to load | DXX-Rebirth | open, see REVIEW.md |
 | C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | fixed |
 | C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | fixed |
@@ -2994,6 +2994,14 @@ and limit model polygons to 20 vertices when the models are loaded (see the mode
 Fixed by the commit "Stop text drawing at a trailing '&'".
 
 All four string routines (gr_internal_string0, gr_internal_string0m, gr_internal_string_clipped, gr_internal_string_clipped_m) skip '&' and then use the next byte without testing it. If '&' is the last character, text_ptr lands on the NUL, get_char_width reads one byte past it, the NUL is drawn as a space, text_ptr++ steps past the terminator and while(*text_ptr) draws whatever follows until the next zero. The savegame description box (state.c, NM_TYPE_INPUT_MENU, no allowed-character filter, Shift-7 gives '&') writes only one NUL after the typed text, so typing a shorter description ending in '&' over an old one draws the rest of the old text (desc[i] is 36 bytes, read 20 from the file, the rest is stack). gr_string sized the string with gr_get_string_size, which stops at the NUL, so it picks the unclipped routine and the extra characters can run past the right edge into the next screen rows. '&' followed by '\n' also swallows the line break.
+
+### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
+
+`2d/linear.asm` gr_update_buffer_, line 512
+
+Fixed by the commit "Store each changed dword at its own position".
+
+BUGS.md A11 (2d/linear.asm gr_update_buffer): writes 4 bytes too far. Nothing calls it. It is the one bug of section 1 ("Bugs in the PC assembly") that was not fixed. Our tree (reading of the code, not tested): after repe cmpsd, esi points one dword past the mismatching one, and the destination address is computed from esi, so the dword lands 4 bytes after its place; gr_update_buffer is only declared in 2d/gr.h, no code calls it.
 
 ### C0060. Oversized or badly encoded PCX writes past the screen or bitmap buffer
 

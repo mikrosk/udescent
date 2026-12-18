@@ -503,6 +503,7 @@ gr_update_buffer_:
 
 		mov     ebp, esi
 		shr     ecx, 2
+		jecxz   Done11           ; less than one dword
 
 FindNextMismatch:
 		repe    cmpsd
@@ -512,7 +513,7 @@ FindNextMismatch:
 		mov     edx, ebx
 		add     edx, esi
 		sub     edx, ebp
-		mov     [edx], eax       ; EDX = dest + size - bytes to end
+		mov     [edx-4], eax     ; EDX = dest + size - bytes to end
 
 		cmp     ecx, 0
 		jne     FindNextMismatch
