@@ -462,6 +462,9 @@ void draw_object_blob(object *obj,bitmap_index bmi)
 	grs_bitmap * bm = &GameBitmaps[bmi.index];
 	PIGGY_PAGE_IN( bmi );
 
+	if (bm->bm_w == 0 || bm->bm_h == 0)		//an empty bitmap has nothing to draw
+		return;
+
 	if (bm->bm_w > bm->bm_h)
 
 		g3_draw_bitmap(&obj->pos,obj->size,fixmuldiv(obj->size,bm->bm_h,bm->bm_w),bm);

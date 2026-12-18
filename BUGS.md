@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-247 fixed, 97 open, 74 open and waiting for a decision.
+248 fixed, 96 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -335,7 +335,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | S02 | `main/newmenu.c` draw_item | Slider text: sprintf from and into the same buffer, 4 times |  | fixed |
 | C0608 | `main/newmenu.c` nm_messagebox | Message box text formatted into a 300 byte stack buffer without a bound | DXX-Rebirth | listed as MAP.md D11 |
 | W08 | `main/nocomlib.c` HMSendString | HMSendString returns nothing, modem.c uses the result |  | fixed |
-| C0820 | `main/object.c` draw_object_blob | A 0x0 bitmap in the pig makes drawing an object blob divide by zero |  | open |
+| C0820 | `main/object.c` draw_object_blob | A 0x0 bitmap in the pig makes drawing an object blob divide by zero |  | fixed |
 | C0613 | `main/object.c` draw_polygon_object | Texture override number from a level, demo or savegame indexes Textures[] unchecked | DXX-Rebirth | open |
 | C0616 | `main/object.c` draw_polygon_object | alt_textures from a savegame indexes multi_player_textures out of bounds | DXX-Rebirth | open, see REVIEW.md |
 | C0615 | `main/object.c` draw_polygon_object | Weapon object id from a demo or savegame indexes Weapon_info and a model unchecked | DXX-Rebirth | open |
@@ -2219,12 +2219,6 @@ static int nd_starting = 0;
 		return;
 	longjmp(LeaveGame,0);
 ```
-
-### C0820. A 0x0 bitmap in the pig makes drawing an object blob divide by zero
-
-`main/object.c` draw_object_blob · crash or hang · damaged or hostile file
-
-draw_object_blob scales the blob by the bitmap's proportions with fixmuldiv(size, bm_w or bm_h, the other one). A bitmap of 0x0 in a damaged pig gives fixmuldiv(size,0,0), a division by zero. Found while repairing the scaler; not reproduced in game.
 
 ### C0613. Texture override number from a level, demo or savegame indexes Textures[] unchecked
 
@@ -4472,6 +4466,14 @@ BUGS.md section 2 (faults of the original that DOS hid), row without a D1X numbe
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/nocomlib.c:112: HMSendString returns nothing, modem.c uses the result. The fix returns 1 (no modem).
+
+### C0820. A 0x0 bitmap in the pig makes drawing an object blob divide by zero
+
+`main/object.c` draw_object_blob · crash or hang · damaged or hostile file
+
+Fixed by the commit "Skip object blobs whose bitmap has no pixels".
+
+draw_object_blob scales the blob by the bitmap's proportions with fixmuldiv(size, bm_w or bm_h, the other one). A bitmap of 0x0 in a damaged pig gives fixmuldiv(size,0,0), a division by zero. Found while repairing the scaler; not reproduced in game.
 
 ### C0610. Small explosions on the dying boss make no sound
 
