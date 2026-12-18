@@ -1315,6 +1315,9 @@ void create_smart_children(object *objp)
 
 				if (curobjp->type == OBJ_PLAYER) 
 				{
+					//	Don't aim at cloaked players.
+					if (Players[curobjp->id].flags & PLAYER_FLAGS_CLOAKED)
+						continue;
 					if ((parent_type == OBJ_PLAYER) && (Game_mode & GM_MULTI_COOP))
 						continue;
 					#ifdef NETWORK
