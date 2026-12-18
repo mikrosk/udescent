@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-282 fixed, 62 open, 74 open and waiting for a decision.
+283 fixed, 61 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -363,7 +363,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H09 | `main/render.c` build_object_lists | Object sorting uses an inconsistent compare function | D1X bugfix | fixed |
 | H08 | `main/render.c` render_mine | Segments are drawn more than once if char is signed | D1X bugfix | left as is, see REVIEW.md |
 | C0690 | `main/robot.c` calc_gun_point | Gun position walk trusts submodel numbers from the pig: overrun or endless loop | DXX-Rebirth | fixed |
-| C0692 | `main/scores.c` scores_read | High score file without string terminators is printed past the end of Scores | DXX-Rebirth | open |
+| C0692 | `main/scores.c` scores_read | High score file without string terminators is printed past the end of Scores | DXX-Rebirth | fixed |
 | C0695 | `main/songs.c` songs_init | descent.sng with more than 27 entries writes past Songs[] | Chocolate Descent, DXX-Rebirth | fixed |
 | H16 | `main/songs.c` songs_init | Unlimited string reads when parsing the song list | D1X bugfix | fixed |
 | H17 | `main/songs.c` songs_play_level_song | Level music assumes the song list always holds 22 level songs | D1X bugfix | fixed |
@@ -1981,29 +1981,6 @@ if (vc->frame_time > 0) {
 if (vci->framenum >= vc->num_frames)
 	vci->framenum=0;
 /* and in verify_object for OBJ_POWERUP: vclip_num = Powerup_info[obj->id].vclip_num */
-```
-
-### C0692. High score file without string terminators is printed past the end of Scores
-
-`main/scores.c` scores_read, line 354 · minor · damaged or hostile file · source: [DXX-Rebirth 1624e0a12](https://github.com/dxx-rebirth/dxx-rebirth/commit/1624e0a12e13ed3267c3709e4e129da8908ba324)
-
-scores_read accepts DESCENT.HI after the size (294) and 'DHS'/version check and never terminates cool_saying[50] or the names[9]. scores_view prints them with gr_printf("%c%s%c  - %s") into a 1000 byte stack buffer and scores_draw_item prints each name with %s. A file with no zero byte reads through the whole Scores struct and on into the statics after it; garbage text on screen, and a stack overflow in gr_printf only if more than about 230 non-zero bytes follow Scores (both %s run to the same end) in memory (not settled). The diff_level part of the claim is wrong: diff_level is a signed byte, so MENU_DIFFICULTY_TEXT reads Text_string[184..439], always inside the 621 entries; a bad value only shows a wrong text.
-
-Ours:
-```c
-	fread( &Scores, sizeof(all_scores),1, fp );
-	fclose(fp);
-...
-	gr_printf( 0x8000, 31, "%c%s%c  - %s", 34, Scores.cool_saying, 34, Scores.stats[0].name );
-```
-
-Proposed repair:
-```c
-	fread( &Scores, sizeof(all_scores),1, fp );
-	fclose(fp);
-	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
-	for (i=0; i<MAX_HIGH_SCORES; i++)
-		Scores.stats[i].name[CALLSIGN_LEN] = 0;
 ```
 
 ### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
@@ -3894,6 +3871,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H09: "Object sorting
 Fixed by the commit "Bound the submodel walk in calc_gun_point".
 
 mn starts as Robot_info[].gun_submodels[gun] and follows Polygon_models[].submodel_parents[], both read raw from descent.pig without range checks. A value >= MAX_SUBMODELS (10) indexes anim_angles[] and submodel_offsets[] out of bounds, and a parent chain that never reaches 0 loops forever. robot_set_angles (line 287) walks the same chain. Stock 1.5 data is consistent; only a damaged or hostile descent.pig triggers it. Their fix is in bm_read_player_ship, which we do not have; the same pattern is ours.
+
+### C0692. High score file without string terminators is printed past the end of Scores
+
+`main/scores.c` scores_read, line 354 · minor · damaged or hostile file · source: [DXX-Rebirth 1624e0a12](https://github.com/dxx-rebirth/dxx-rebirth/commit/1624e0a12e13ed3267c3709e4e129da8908ba324)
+
+Fixed by the commit "Terminate the strings read from DESCENT.HI".
+
+scores_read accepts DESCENT.HI after the size (294) and 'DHS'/version check and never terminates cool_saying[50] or the names[9]. scores_view prints them with gr_printf("%c%s%c  - %s") into a 1000 byte stack buffer and scores_draw_item prints each name with %s. A file with no zero byte reads through the whole Scores struct and on into the statics after it; garbage text on screen, and a stack overflow in gr_printf only if more than about 230 non-zero bytes follow Scores (both %s run to the same end) in memory (not settled). The diff_level part of the claim is wrong: diff_level is a signed byte, so MENU_DIFFICULTY_TEXT reads Text_string[184..439], always inside the 621 entries; a bad value only shows a wrong text.
 
 ### C0695. descent.sng with more than 27 entries writes past Songs[]
 
