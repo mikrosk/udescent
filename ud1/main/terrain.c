@@ -507,6 +507,7 @@ void build_light_table()
 
 	//MALLOC(light_array,ubyte,grid_w*grid_h); //Won't comile -KRB
 	light_array = (ubyte *)malloc(grid_w*grid_h+(sizeof(ubyte))); //my hack -KRB
+	memset(light_array, 0, grid_w*grid_h);
 	for (i=1;i<grid_w;i++)
 		for (j=1;j<grid_h;j++) {
 			l = get_avg_light(i,j);

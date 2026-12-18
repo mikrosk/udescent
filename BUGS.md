@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-106 fixed, 229 open, 83 open and waiting for a decision.
+107 fixed, 228 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -385,7 +385,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0736 | `main/terrain.c` load_terrain | Non-square terrain height map wider than tall corrupts the heap | DXX-Rebirth | fixed |
 | H10 | `main/terrain.c` get_pnt | Exit sequence terrain lighting reads past the end of the height map | D1X bugfix | fixed |
 | C0735 | `main/terrain.c` get_avg_light | Terrain vertex light averages two wrong triangles |  | fixed |
-| C0733 | `main/terrain.c` build_light_table | Exit sequence terrain edges drawn with random brightness | DXX-Rebirth | open |
+| C0733 | `main/terrain.c` build_light_table | Exit sequence terrain edges drawn with random brightness | DXX-Rebirth | fixed |
 | H15 | `main/text.c` load_text | Text file buffer has no terminator and can be overrun by one byte | D1X bugfix | fixed |
 | S03 | `main/text.c` load_text | Overlapping strcpy when expanding escape sequences |  | fixed |
 | W16 | `main/titles.c` show_bitmap_frame | bitmap_canv unset for an unknown Animating_bitmap_type |  | fixed |
@@ -5658,25 +5658,6 @@ delete the whole  if (Triggers[trigger_num].flags & TRIGGER_ONE_SHOT) { ... }  b
 (TRIGGER_ON is written only here and never read)
 ```
 
-### C0733. Exit sequence terrain edges drawn with random brightness
-
-`main/terrain.c` build_light_table, line 505 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth fc92651eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/fc92651eb28c2548399205513e5cf7c7bc80ac22)
-
-light_array is malloc'ed and both loops start at 1, so LIGHT(0,j) and LIGHT(i,0) are never written. render_terrain starts at low_i = low_j = 0 and draw_cell reads LIGHTVAL(i,j), LIGHTVAL(i,j+1) and LIGHTVAL(i+1,j) for cells with i==0 or j==0, so one row and one column of the terrain get whatever the heap block held. build_light_table runs for every level that loads endlevel data (all 30 stock levels use lev01ter.bbm, 16x16), and the block is freed and reallocated each time. H10 (reads past the height map) is a different fault in the same file.
-
-Ours:
-```c
-light_array = (ubyte *)malloc(grid_w*grid_h+(sizeof(ubyte))); //my hack -KRB
-for (i=1;i<grid_w;i++)
-	for (j=1;j<grid_h;j++) {
-```
-
-Proposed repair:
-```c
-light_array = (ubyte *)malloc(grid_w*grid_h+(sizeof(ubyte))); //my hack -KRB
-memset(light_array, 0, grid_w*grid_h);
-```
-
 ### C0742. Briefing parser loops skip to newline without an end test and run off the text
 
 `main/titles.c` get_message_num, line 631 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 6dc900f51](https://github.com/dxx-rebirth/dxx-rebirth/commit/6dc900f51d90cb33e95f99d0b880091b5ad4ec0f), [DXX-Rebirth 1335af4b5](https://github.com/dxx-rebirth/dxx-rebirth/commit/1335af4b5127688e1d8654a1e42f066ce452d8b3)
@@ -6849,6 +6830,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H10: "Reads past the
 Fixed by the commit "Average the light of the six terrain faces".
 
 The six neighbours p[0..5] go round the vertex in order, so face f should be (pp, p[f], p[(f+1)%6]). With %5, face 4 uses (p[4], p[0]) instead of (p[4], p[5]) and face 5 uses (p[5], p[1]) instead of (p[5], p[0]). Both substitutes still wind the same way (angles of 90 and 135 degrees), so the shading stays plausible but the average is not the one intended. The DOS game has the same values, so repairing it changes the look of the exit sequence compared with the original.
+
+### C0733. Exit sequence terrain edges drawn with random brightness
+
+`main/terrain.c` build_light_table, line 505 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth fc92651eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/fc92651eb28c2548399205513e5cf7c7bc80ac22)
+
+Fixed by the commit "Clear the terrain light table before filling it".
+
+light_array is malloc'ed and both loops start at 1, so LIGHT(0,j) and LIGHT(i,0) are never written. render_terrain starts at low_i = low_j = 0 and draw_cell reads LIGHTVAL(i,j), LIGHTVAL(i,j+1) and LIGHTVAL(i+1,j) for cells with i==0 or j==0, so one row and one column of the terrain get whatever the heap block held. build_light_table runs for every level that loads endlevel data (all 30 stock levels use lev01ter.bbm, 16x16), and the block is freed and reallocated each time. H10 (reads past the height map) is a different fault in the same file.
 
 ### H15. Text file buffer has no terminator and can be overrun by one byte
 
