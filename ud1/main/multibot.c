@@ -828,6 +828,9 @@ multi_explode_robot_sub(int botnum, int killer)
 			return 0;
 	} else
 		explode_object(robot, STANDARD_EXPL_DELAY);
+
+	Players[Player_num].num_kills_level++;
+	Players[Player_num].num_kills_total++;
 	return 1;
 }
 

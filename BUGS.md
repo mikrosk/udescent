@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-198 fixed, 137 open, 83 open and waiting for a decision.
+199 fixed, 136 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -291,7 +291,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0553 | `main/multibot.c` multi_do_robot_position | Robot position packet with bad segment number corrupts segment links | DXX-Rebirth | fixed |
 | C0552 | `main/multibot.c` multi_do_robot_fire | Robot fire packet with negative gun number reads gun tables out of bounds | DXX-Rebirth | fixed |
 | C0554 | `main/multibot.c` multi_explode_robot_sub | Robots nobody controls drop none of their contained powerups when killed | DXX-Rebirth | fixed |
-| C0551 | `main/multibot.c` multi_do_robot_explode | Multiplayer robot games: master's matcens stop for the level after about 15 robots | DXX-Rebirth, DXX-Redux | open |
+| C0551 | `main/multibot.c` multi_do_robot_explode | Multiplayer robot games: master's matcens stop for the level after about 15 robots | DXX-Rebirth, DXX-Redux | fixed |
 | C0548 | `main/multibot.c` multi_do_create_robot | Create-robot packet: robot type and object number unchecked, Robot_info out of bounds | DXX-Rebirth | open |
 | C0547 | `main/multibot.c` multi_do_boss_actions | Boss teleport index check off by one: boss can teleport to a stale segment | DXX-Rebirth | open |
 | C0546 | `main/multibot.c` multi_do_boss_actions | Boss gate/teleport packet: robot type and player number used unchecked, out of bounds | DXX-Rebirth | open |
@@ -2483,32 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0551. Multiplayer robot games: master's matcens stop for the level after about 15 robots
-
-`main/multibot.c` multi_do_robot_explode, line 849 · wrong game behaviour · multiplayer (not reachable now) · source: [DXX-Rebirth eec2fb39d](https://github.com/dxx-rebirth/dxx-rebirth/commit/eec2fb39d655335ac9a59ee3fc3eb9d867e29e13), [DXX-Redux 9360de25c](https://github.com/dxx-redux/dxx-redux/commit/9360de25cf65a5f5dc0565ffe1a76fb8c71ff0b1)
-
-robotmaker_proc (run only on the master in GM_MULTI_ROBOTS) stops when num_robots_level - num_kills_level >= Gamesave_num_org_robots + Num_extry_robots (15). num_robots_level grows for every matcen robot (create_morph_robot, also for remote ones) and every gated robot (create_gated_robot). num_kills_level is incremented only in collide.c apply_damage_to_robot after the GM_MULTI branch has already returned, and multi_do_robot_explode does not count either, so in multiplayer no kill is ever counted, own kills included. After about 15 robots made by matcens or the boss, the master's matcens stay silent for the rest of the level. Redux 9360de2 fixes both places.
-
-Ours:
-```c
-rval = multi_explode_robot_sub(botnum, killer);
-
-if (rval && (killer == Players[Player_num].objnum))
-	add_points_to_score(Robot_info[Objects[botnum].id].score_value);
-```
-
-Proposed repair:
-```c
-/* multibot.c multi_do_robot_explode */
-if (!rval)
-	return;
-Players[Player_num].num_kills_level++;
-Players[Player_num].num_kills_total++;
-if (killer == Players[Player_num].objnum)
-	add_points_to_score(Robot_info[Objects[botnum].id].score_value);
-/* collide.c apply_damage_to_robot: move the two num_kills_* increments above the GM_MULTI branch */
 ```
 
 ### C0548. Create-robot packet: robot type and object number unchecked, Robot_info out of bounds
@@ -5049,6 +5023,14 @@ gun_num = (byte)buf[loc] gives -128..127 (byte is signed char). Only -1 is handl
 Fixed by the commit "Drop robot contents when no player controls it".
 
 Except for coop keys, powerups are dropped only on the machine whose Player_num equals REMOTE_OWNER. A robot with REMOTE_OWNER == -1 (not yet claimed, or released after a hit or timeout) that is killed explodes on every machine via multi_explode_robot_sub, but none of them drops: the level-placed contents (contains_count > 0) are lost. Rebirth ea3cea4ce adds the drop on the master and says the D2 source has this Parallax fix.
+
+### C0551. Multiplayer robot games: master's matcens stop for the level after about 15 robots
+
+`main/multibot.c` multi_do_robot_explode, line 849 · wrong game behaviour · multiplayer (not reachable now) · source: [DXX-Rebirth eec2fb39d](https://github.com/dxx-rebirth/dxx-rebirth/commit/eec2fb39d655335ac9a59ee3fc3eb9d867e29e13), [DXX-Redux 9360de25c](https://github.com/dxx-redux/dxx-redux/commit/9360de25cf65a5f5dc0565ffe1a76fb8c71ff0b1)
+
+Fixed by the commit "Count robot kills in multiplayer games".
+
+robotmaker_proc (run only on the master in GM_MULTI_ROBOTS) stops when num_robots_level - num_kills_level >= Gamesave_num_org_robots + Num_extry_robots (15). num_robots_level grows for every matcen robot (create_morph_robot, also for remote ones) and every gated robot (create_gated_robot). num_kills_level is incremented only in collide.c apply_damage_to_robot after the GM_MULTI branch has already returned, and multi_do_robot_explode does not count either, so in multiplayer no kill is ever counted, own kills included. After about 15 robots made by matcens or the boss, the master's matcens stay silent for the rest of the level. Redux 9360de2 fixes both places.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 
