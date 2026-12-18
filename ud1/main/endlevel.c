@@ -1373,7 +1373,10 @@ void do_endlevel_flythrough(int n)
 		vm_vec_scale(&flydata->step,flydata->speed);
 
 		compute_segment_center(&curcenter,pseg);
-		compute_segment_center(&nextcenter,&Segments[pseg->children[exit_side]]);
+		if (pseg->children[exit_side] < 0)		//leaving the mine: head for the exit side
+			nextcenter = dest_point;
+		else
+			compute_segment_center(&nextcenter,&Segments[pseg->children[exit_side]]);
 		vm_vec_sub(&flydata->headvec,&nextcenter,&curcenter);
 
 		#ifdef COMPACT_SEGS	
