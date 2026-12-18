@@ -1573,9 +1573,11 @@ void StartLevel(int random)
 	ConsoleObject->control_type	= CT_FLYING;
 	ConsoleObject->movement_type	= MT_PHYSICS;
 
-	disable_matcens();
+	if (!(Game_mode & GM_MULTI)) {
+		disable_matcens();
 
-	clear_transient_objects(0);		//0 means leave proximity bombs
+		clear_transient_objects(0);		//0 means leave proximity bombs
+	}
 
 	// create_player_appearance_effect(ConsoleObject);
 	Do_appearance_effect = 1;
