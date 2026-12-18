@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-72 fixed, 263 open, 83 open and waiting for a decision.
+73 fixed, 262 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -258,7 +258,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0481 | `main/mission.c` get_value | Mission file line without '=' crashes the mission list | Chocolate Descent, DXX-Rebirth | fixed |
 | C0479 | `main/mission.c` build_mission_list | Failed in-game restore switches the running custom mission to the built-in one | DXX-Rebirth | fixed |
 | C0497 | `main/mission.c` load_mission | hog line without '=' or with a long name overruns stack and AltHogFilename | DXX-Rebirth | fixed |
-| C0485 | `main/mission.c` load_mission | Mission with more than 30 levels or 5 secret levels overwrites global arrays | Chocolate Descent, DXX-Rebirth | open |
+| C0485 | `main/mission.c` load_mission | Mission with more than 30 levels or 5 secret levels overwrites global arrays | Chocolate Descent, DXX-Rebirth | fixed |
 | C0496 | `main/mission.c` load_mission | Two num_levels or num_secrets blocks push the level count past the name arrays | DXX-Rebirth | open |
 | H06 | `main/modem.c` com_send_ptr | Serial link framing depends on 'char' being unsigned | D1X bugfix | left as is, see REVIEW.md |
 | C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | open |
@@ -4136,39 +4136,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
 ```
 
-### C0485. Mission with more than 30 levels or 5 secret levels overwrites global arrays
-
-`main/mission.c` load_mission, line 376 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 905262f74](https://github.com/InsanityBringer/ChocolateDescent/commit/905262f74c0cf6ced651b1e77fcdddb301127697), [DXX-Rebirth f6702eee8](https://github.com/dxx-rebirth/dxx-rebirth/commit/f6702eee8e0741f59b75a330460c6b63cb2cf054), [DXX-Rebirth 5402e8c54](https://github.com/dxx-rebirth/dxx-rebirth/commit/5402e8c546e2785c6d321796cb46e49967db07d5), [DXX-Rebirth 1c4c33513](https://github.com/dxx-rebirth/dxx-rebirth/commit/1c4c33513b1a3bef461bcfb4350bcfe600e56ab9), [DXX-Rebirth a230d2422](https://github.com/dxx-rebirth/dxx-rebirth/commit/a230d24226a2ea40826eda56104accf5961dadd4), [DXX-Rebirth e6ff0390c](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6ff0390c98fca0c3406a26017b2152cd35168e3)
-
-num_levels and num_secrets are taken with atoi and used only as loop bounds; the loops stop at end of file, a name longer than 12 characters or (secrets) a bad level number, never at the array size. A .MSN with num_levels=40 and 40 short names writes Level_names[30..39] (13 bytes each) past the 30-entry array into the following globals; with 6 or more valid secret lines Secret_level_names[5..] and the int Secret_level_table[5..] (gameseq.c) are written before the range check of the level number. Last_level/Last_secret_level then exceed the arrays as well, so later reads go out of bounds too.
-
-Ours:
-```c
-n_levels = atoi(v);
-
-for (i=0;i<n_levels && mfgets(buf,80,mfile);i++) {
-	add_term(buf);
-	if (strlen(buf) <= 12) {
-		strcpy(Level_names[i],buf);
-		Last_level++;
-...
-for (i=0;i<n_secret_levels && mfgets(buf,80,mfile);i++) {
-...
-		strcpy(Secret_level_names[i],buf);
-		Secret_level_table[i] = atoi(t);
-```
-
-Proposed repair:
-```c
-n_levels = atoi(v);
-if (n_levels > MAX_LEVELS_PER_MISSION)
-	n_levels = MAX_LEVELS_PER_MISSION;
-...
-n_secret_levels = atoi(v);
-if (n_secret_levels > MAX_SECRET_LEVELS_PER_MISSION)
-	n_secret_levels = MAX_SECRET_LEVELS_PER_MISSION;
-```
-
 ### C0496. Two num_levels or num_secrets blocks push the level count past the name arrays
 
 `main/mission.c` load_mission, line 381 · crash or hang · third-party levels or missions · source: [DXX-Rebirth e6ff0390c](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6ff0390c98fca0c3406a26017b2152cd35168e3)
@@ -7308,6 +7275,14 @@ load_mission_by_name always calls build_mission_list, which ends with load_missi
 Fixed by the commit "Parse the hog line of mission files safely".
 
 istok matches any line that starts with 'hog' (case-insensitive prefix). Without '=' the scan runs past the terminator of the 80-byte stack buf, through leftovers of earlier lines and further up the stack until some byte is '='. Whatever string starts there is passed to cfile_use_alternate_hogfile, which does strcpy into char AltHogFilename[64]: a long run before the next zero byte, or simply a legal 'hog=' value longer than 63 characters (the line may hold up to 79), overflows that global. The value is also not cut at trailing blanks or '\r', so such a name fails to open.
+
+### C0485. Mission with more than 30 levels or 5 secret levels overwrites global arrays
+
+`main/mission.c` load_mission, line 376 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 905262f74](https://github.com/InsanityBringer/ChocolateDescent/commit/905262f74c0cf6ced651b1e77fcdddb301127697), [DXX-Rebirth f6702eee8](https://github.com/dxx-rebirth/dxx-rebirth/commit/f6702eee8e0741f59b75a330460c6b63cb2cf054), [DXX-Rebirth 5402e8c54](https://github.com/dxx-rebirth/dxx-rebirth/commit/5402e8c546e2785c6d321796cb46e49967db07d5), [DXX-Rebirth 1c4c33513](https://github.com/dxx-rebirth/dxx-rebirth/commit/1c4c33513b1a3bef461bcfb4350bcfe600e56ab9), [DXX-Rebirth a230d2422](https://github.com/dxx-rebirth/dxx-rebirth/commit/a230d24226a2ea40826eda56104accf5961dadd4), [DXX-Rebirth e6ff0390c](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6ff0390c98fca0c3406a26017b2152cd35168e3)
+
+Fixed by the commit "Limit mission level counts to the name arrays".
+
+num_levels and num_secrets are taken with atoi and used only as loop bounds; the loops stop at end of file, a name longer than 12 characters or (secrets) a bad level number, never at the array size. A .MSN with num_levels=40 and 40 short names writes Level_names[30..39] (13 bytes each) past the 30-entry array into the following globals; with 6 or more valid secret lines Secret_level_names[5..] and the int Secret_level_table[5..] (gameseq.c) are written before the range check of the level number. Last_level/Last_secret_level then exceed the arrays as well, so later reads go out of bounds too.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 
