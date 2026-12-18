@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-279 fixed, 65 open, 74 open and waiting for a decision.
+280 fixed, 64 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -94,7 +94,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0155 | `main/automap.c` add_segment_edges | Automap reads sides[-1] and a wild Walls[] entry for a door not linked back | DXX-Rebirth | fixed |
 | B06 | `main/bm.c` bm_init | No stars in the sky of the mine exit sequence | D1X bugfix | fixed |
 | C0163 | `main/bm.c` bm_read_all | Robot table indices from the pig are used unchecked | DXX-Rebirth | open, see REVIEW.md |
-| C0161 | `main/bm.c` bm_read_all | Damaged pig with too many polygon models overflows Polygon_models[85] | Chocolate Descent | open |
+| C0161 | `main/bm.c` bm_read_all | Damaged pig with too many polygon models overflows Polygon_models[85] | Chocolate Descent | fixed |
 | C0162 | `main/bm.c` bm_read_all | Reactor gun count from the pig not limited to the 4 gun arrays | DXX-Rebirth | open |
 | H01 | `main/bmread.c` bm_init_use_tbl | Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models) | D1X bugfix | fixed |
 | H02 | `main/bmread.c` | Average texture colour read pixels as signed characters | D1X bugfix | left as is, see REVIEW.md |
@@ -996,32 +996,6 @@ if (ailp->player_awareness_type) {
 	else
 		new_goal_state = AIS_REST;
 (better: clamp the three fields once after loading in state_restore_all_sub)
-```
-
-### C0161. Damaged pig with too many polygon models overflows Polygon_models[85]
-
-`main/bm.c` bm_read_all, line 151 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 5692b3b04](https://github.com/InsanityBringer/ChocolateDescent/commit/5692b3b048ed811d19692eac4de3b7d264515a9f)
-
-N_polygon_models is read from descent.pig and used as the element count of the cfread into Polygon_models[MAX_POLYGON_MODELS] (85) and as loop bound for the model data. A value above 85 writes past the array. model_data_size also comes from the file; a failed malloc is only checked by an Assert that is compiled out, so cfread writes through NULL. The other counts and indices read here are not checked either.
-
-Ours:
-```c
-cfread( &N_polygon_models, sizeof(int), 1, fp );
-cfread( Polygon_models, sizeof(polymodel), N_polygon_models, fp );
-
-for (i=0; i<N_polygon_models; i++ )	{
-	Polygon_models[i].model_data = malloc(Polygon_models[i].model_data_size);
-	Assert( Polygon_models[i].model_data != NULL );
-```
-
-Proposed repair:
-```c
-cfread( &N_polygon_models, sizeof(int), 1, fp );
-if (N_polygon_models < 0 || N_polygon_models > MAX_POLYGON_MODELS)
-	Error("Too many polymodels in piggy file!");
-...
-if (Polygon_models[i].model_data == NULL)
-	Error("Not enough memory for polygon models");
 ```
 
 ### C0162. Reactor gun count from the pig not limited to the 4 gun arrays
@@ -2531,6 +2505,14 @@ BUGS.md section 3 lists it under "From the comparison with D1X" (open unless mar
 Checked in the original v1.5 executable: generate_starfield has one caller, init_endlevel, and init_endlevel has none, so the shipped game shows no stars either; the star table stays zero and every star is rejected as behind the viewer. Repaired the way DXX-Rebirth does it: the table is filled when the exit sequence starts. The random numbers drawn at that moment change the random explosions of the exit tunnel.
 
 The other ports: Still open in our code: the only call of init_endlevel is commented out and nothing else calls generate_starfield. Ports differ in the fix: Choco calls init_endlevel() at the end of bm_read_all, Rebirth calls generate_starfield() in start_endlevel_sequence. init_endlevel also registers free_endlevel_data with atexit, which is then never registered (only a memory release at exit). (Chocolate Descent, current code, DXX-Rebirth, current code)
+
+### C0161. Damaged pig with too many polygon models overflows Polygon_models[85]
+
+`main/bm.c` bm_read_all, line 151 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 5692b3b04](https://github.com/InsanityBringer/ChocolateDescent/commit/5692b3b048ed811d19692eac4de3b7d264515a9f)
+
+Fixed by the commit "Refuse polygon model counts the arrays cannot hold".
+
+N_polygon_models is read from descent.pig and used as the element count of the cfread into Polygon_models[MAX_POLYGON_MODELS] (85) and as loop bound for the model data. A value above 85 writes past the array. model_data_size also comes from the file; a failed malloc is only checked by an Assert that is compiled out, so cfread writes through NULL. The other counts and indices read here are not checked either.
 
 ### H01. Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models)
 

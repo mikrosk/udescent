@@ -148,11 +148,14 @@ void bm_read_all(CFILE * fp)
 	cfread( Powerup_info, sizeof(powerup_type_info), MAX_POWERUP_TYPES, fp );
 	
 	cfread( &N_polygon_models, sizeof(int), 1, fp );
+	if (N_polygon_models < 0 || N_polygon_models > MAX_POLYGON_MODELS)
+		Error("Too many polygon models in piggy file: %d\n", N_polygon_models);
 	cfread( Polygon_models, sizeof(polymodel), N_polygon_models, fp );
 
 	for (i=0; i<N_polygon_models; i++ )	{
 		Polygon_models[i].model_data = malloc(Polygon_models[i].model_data_size);
-		Assert( Polygon_models[i].model_data != NULL );
+		if (Polygon_models[i].model_data == NULL)
+			Error("Not enough memory for polygon model %d\n", i);
 		cfread( Polygon_models[i].model_data, sizeof(ubyte), Polygon_models[i].model_data_size, fp );
 	}
 
