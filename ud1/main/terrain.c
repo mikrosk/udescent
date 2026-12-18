@@ -478,7 +478,7 @@ fix get_avg_light(int i,int j)
 	get_pnt(&p[5],i-1,j+1);
 
 	for (f=0,sum=0;f<6;f++)
-		sum += get_face_light(&pp,&p[f],&p[(f+1)%5]);
+		sum += get_face_light(&pp,&p[f],&p[(f+1)%6]);
 
 	return sum/6;
 }
