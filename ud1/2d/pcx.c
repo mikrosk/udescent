@@ -183,6 +183,9 @@ int pcx_read_bitmap( char * filename, grs_bitmap * bmp,int bitmap_type ,ubyte * 
 				}
 				for (i=0; i<768; i++ )
 					palette[i] >>= 2;
+			} else {
+				cfclose( PCXfile );
+				return PCX_ERROR_NO_PALETTE;
 			}
 		} else {
 			cfclose( PCXfile );	

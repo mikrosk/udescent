@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-193 fixed, 144 open, 81 open and waiting for a decision.
+194 fixed, 143 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -14,7 +14,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | fixed |
 | C0063 | `2d/pcx.c` pcx_read_bitmap | Picture buffer leaks when a truncated PCX fails to load | DXX-Rebirth | open, see REVIEW.md |
 | C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | fixed |
-| C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | open |
+| C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | fixed |
 | C0065 | `2d/rle.c` rle_expand_texture | After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break | DXX-Rebirth | open |
 | C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | open |
 | C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | fixed |
@@ -466,33 +466,6 @@ if ((nchars <= 0) || ((font->ft_flags & FT_PROPORTIONAL) &&
      ((int)font->ft_data < 0) || ((int)font->ft_data >= datasize))))
 	Error( "Font file %s is damaged", fontname );
 /* and in the loop: if (ptr > (ubyte *)font + datasize) Error(...); */
-```
-
-### C0064. PCX without 256 colour palette returns success with the palette unset
-
-`2d/pcx.c` pcx_read_bitmap, line 170 · wrong drawing · third-party levels or missions · source: [DXX-Rebirth 311487471](https://github.com/dxx-rebirth/dxx-rebirth/commit/3114874713fb8f9fa8ca1ae966a7a5825950437a)
-
-After the image data the function reads one byte; if it is not 12 it skips the palette and still returns PCX_ERROR_NONE. state.c (savegame thumbnail, both save paths) passes a local ubyte pcx_palette[768] and then calls gr_remap_bitmap_good with it, so the thumbnail is remapped from uninitialised stack bytes; titles.c keeps the previous New_pal. A briefing picture without the extended palette in a custom mission hog triggers it; the result is wrong colours only.
-
-Ours:
-```c
-if (cfread( &data, 1, 1, PCXfile )==1)	{
-	if ( data == 12 )	{
-		if (cfread(palette,768, 1, PCXfile)!=1)	{
-...
-	}
-} else {
-	cfclose( PCXfile );	
-	return PCX_ERROR_NO_PALETTE;
-```
-
-Proposed repair:
-```c
-if ( (cfread( &data, 1, 1, PCXfile )!=1) || (data != 12) )	{
-	cfclose( PCXfile );
-	return PCX_ERROR_NO_PALETTE;
-}
-if (cfread(palette,768, 1, PCXfile)!=1)	{ ... }
 ```
 
 ### C0065. After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break
@@ -4121,6 +4094,14 @@ BUGS.md A11 (2d/linear.asm gr_update_buffer): writes 4 bytes too far. Nothing ca
 Fixed by the commit "Keep PCX decoding inside the target bitmap".
 
 The image size comes from the header and is never compared with a bitmap the caller passes with bm_data set: load_briefing_screen (titles.c), inferno.c title/exit screens, gameseq.c and kmatrix.c STARS.PCX decode straight into the current 320x200 canvas, so a briefing picture of e.g. 640x480 writes rows far past the canvas. cfopen searches the mission's alternate hog before descent.hog, so a custom mission hog that carries its own brief*.pcx or stars.pcx in another size reaches it. RLE runs are not clipped at the row end either (count up to 63), so a run that crosses the end of the last row writes up to 62 bytes past a buffer that was malloc'd as exactly xsize*ysize.
+
+### C0064. PCX without 256 colour palette returns success with the palette unset
+
+`2d/pcx.c` pcx_read_bitmap, line 170 · wrong drawing · third-party levels or missions · source: [DXX-Rebirth 311487471](https://github.com/dxx-rebirth/dxx-rebirth/commit/3114874713fb8f9fa8ca1ae966a7a5825950437a)
+
+Fixed by the commit "Fail PCX loads whose palette marker is missing".
+
+After the image data the function reads one byte; if it is not 12 it skips the palette and still returns PCX_ERROR_NONE. state.c (savegame thumbnail, both save paths) passes a local ubyte pcx_palette[768] and then calls gr_remap_bitmap_good with it, so the thumbnail is remapped from uninitialised stack bytes; titles.c keeps the previous New_pal. A briefing picture without the extended palette in a custom mission hog triggers it; the result is wrong colours only.
 
 ### C0793. Scaled-up sprite showing only two texel columns at the screen edge is not drawn
 
