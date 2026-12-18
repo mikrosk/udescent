@@ -314,7 +314,17 @@ int Laser_create_new( vms_vector * direction, vms_vector * position, int segnum,
 		int	highest_parent = parent;
 
 		while (Objects[highest_parent].type == OBJ_WEAPON) {
-			highest_parent							= Objects[highest_parent].ctype.laser_info.parent_num;
+			int	next_parent = Objects[highest_parent].ctype.laser_info.parent_num;
+
+			//	The creator's slot was reused by another weapon (possibly this new one): take the stored creator.
+			if ((Objects[next_parent].type == OBJ_WEAPON) && (Objects[next_parent].signature != Objects[highest_parent].ctype.laser_info.parent_signature)) {
+				obj->ctype.laser_info.parent_num			= next_parent;
+				obj->ctype.laser_info.parent_type		= Objects[highest_parent].ctype.laser_info.parent_type;
+				obj->ctype.laser_info.parent_signature = Objects[highest_parent].ctype.laser_info.parent_signature;
+				break;
+			}
+
+			highest_parent							= next_parent;
 			obj->ctype.laser_info.parent_num			= highest_parent;
 			obj->ctype.laser_info.parent_type		= Objects[highest_parent].type;
 			obj->ctype.laser_info.parent_signature = Objects[highest_parent].signature;
