@@ -1003,7 +1003,7 @@ void kill_stuck_objects(int wallnum)
 
 	for (i=0; i<MAX_STUCK_OBJECTS; i++)
 		if (Stuck_objects[i].wallnum == wallnum) {
-			if (Objects[Stuck_objects[i].objnum].type == OBJ_WEAPON) {
+			if ((Objects[Stuck_objects[i].objnum].type == OBJ_WEAPON) && (Objects[Stuck_objects[i].objnum].signature == Stuck_objects[i].signature)) {
 				Objects[Stuck_objects[i].objnum].lifeleft = F1_0/4;
 				mprintf((0, "Removing object %i from wall %i\n", Stuck_objects[i].objnum, wallnum));
 			} else

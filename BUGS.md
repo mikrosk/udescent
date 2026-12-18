@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-103 fixed, 234 open, 81 open and waiting for a decision.
+104 fixed, 233 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -406,7 +406,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0772 | `main/wall.c` wall_illusion_off | Trigger switching a one-sided illusion wall writes Walls[-1].flags | DXX-Rebirth | fixed |
 | C0780 | `main/wall.c` wall_toggle | Trigger or demo with a bad segment/side number toggles memory outside the level | DXX-Rebirth | open |
 | C0762 | `main/wall.c` remove_obsolete_stuck_objects | Flare stuck in door wall 0 stays hanging in the doorway after it opens | DXX-Rebirth | fixed |
-| C0767 | `main/wall.c` kill_stuck_objects | Opening door can cut short an unrelated shot that reused a dead flare's slot | DXX-Rebirth | open |
+| C0767 | `main/wall.c` kill_stuck_objects | Opening door can cut short an unrelated shot that reused a dead flare's slot | DXX-Rebirth | fixed |
 | B08 | `main/weapon.c` player_has_weapon | Fusion cannon without energy stayed selected instead of switching weapon | D1X bugfix | open, see REVIEW.md |
 | B03 | `main/weapon.c` select_weapon | Fusion cannon kept its charge when switching to another weapon | D1X bugfix | open, see REVIEW.md |
 | C0791 | `main/weapon.c` select_weapon | Other players hear the primary selection sound when someone changes missiles | DXX-Rebirth | open |
@@ -5914,26 +5914,6 @@ if (seg < Segments || seg-Segments > Highest_segment_index || side < 0 || side >
 }
 ```
 
-### C0767. Opening door can cut short an unrelated shot that reused a dead flare's slot
-
-`main/wall.c` kill_stuck_objects, line 982 · minor · normal play, 1.5 data · source: [DXX-Rebirth 57334255a](https://github.com/dxx-rebirth/dxx-rebirth/commit/57334255acf6decd5d4ea84c8ee509327f13fd04)
-
-kill_stuck_objects() compares only the wall number, not the stored signature. An entry stays in the table after its flare died until remove_obsolete_stuck_objects() reaches it (one slot per frame, up to 32 frames), and entries from the previous level or before a savegame load stay until their object slot is reused. obj_allocate() reuses freed slots last-in first-out, so the next object created often takes the flare's slot. If that is a weapon and the door with that wall number opens in that window, the weapon gets lifeleft = F1_0/4 and vanishes after a quarter second. Rare in practice.
-
-Ours:
-```c
-if (Stuck_objects[i].wallnum == wallnum) {
-	if (Objects[Stuck_objects[i].objnum].type == OBJ_WEAPON) {
-		Objects[Stuck_objects[i].objnum].lifeleft = F1_0/4;
-```
-
-Proposed repair:
-```c
-if (Stuck_objects[i].wallnum == wallnum) {
-	if ((Objects[Stuck_objects[i].objnum].type == OBJ_WEAPON) &&
-	    (Objects[Stuck_objects[i].objnum].signature == Stuck_objects[i].signature)) {
-```
-
 ### C0791. Other players hear the primary selection sound when someone changes missiles
 
 `main/weapon.c` select_weapon, line 339 · wrong sound · multiplayer (not reachable now) · source: [DXX-Rebirth 64b78e006](https://github.com/dxx-rebirth/dxx-rebirth/commit/64b78e00619e52ba2259db8abc5f23abcf3ac842)
@@ -7046,6 +7026,14 @@ wall_illusion_off()/wall_illusion_on() (called from switch.c triggers) check onl
 Fixed by the commit "Empty the stuck object list when a level is loaded".
 
 Stuck_objects[] is never initialised or cleared (no other file touches it), so all entries start with wallnum 0. remove_obsolete_stuck_objects() works around that by treating wallnum 0 as obsolete, which also drops real entries for wall 0; Num_stuck_objects goes to -32 at start (harmless, kill_stuck_objects() recounts). Wall 0 is a door in 20 of the 30 stock levels (checked). A flare stuck in that door is removed from the table within 32 frames, so kill_stuck_objects(0) does not find it when the door opens and the flare floats in the open doorway until it burns out. Entries from the previous level or from before a savegame load also stay (their slot keeps its old signature because reset_objects() does not clear it), see the kill_stuck_objects entry.
+
+### C0767. Opening door can cut short an unrelated shot that reused a dead flare's slot
+
+`main/wall.c` kill_stuck_objects, line 982 · minor · normal play, 1.5 data · source: [DXX-Rebirth 57334255a](https://github.com/dxx-rebirth/dxx-rebirth/commit/57334255acf6decd5d4ea84c8ee509327f13fd04)
+
+Fixed by the commit "Check the signature of stuck objects at doors".
+
+kill_stuck_objects() compares only the wall number, not the stored signature. An entry stays in the table after its flare died until remove_obsolete_stuck_objects() reaches it (one slot per frame, up to 32 frames), and entries from the previous level or before a savegame load stay until their object slot is reused. obj_allocate() reuses freed slots last-in first-out, so the next object created often takes the flare's slot. If that is a weapon and the door with that wall number opens in that window, the weapon gets lifeleft = F1_0/4 and vanishes after a quarter second. Rare in practice.
 
 ### W07. Memory statistic reads before the allocated block, so it is garbage
 
