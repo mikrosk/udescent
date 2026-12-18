@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-171 fixed, 164 open, 83 open and waiting for a decision.
+172 fixed, 163 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -71,7 +71,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | open |
 | C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | open |
 | C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | fixed |
-| C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | open |
+| C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | fixed |
 | C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | open |
 | C0130 | `main/ai.c` init_boss_segments | Boss area over 99 segments writes past the boss teleport/gate segment lists | DXX-Rebirth | open |
 | C0128 | `main/ai.c` teleport_boss | Boss made by a robot maker or dropped by a robot teleports into a stale segment | DXX-Rebirth | open |
@@ -1148,22 +1148,6 @@ scaled_delta_angle = fixmul(deltaangp->p * DELTA_ANG_SCALE, FrameTime);
 scaled_delta_angle = fixmul(deltaangp->b * DELTA_ANG_SCALE, FrameTime);
 ...
 scaled_delta_angle = fixmul(deltaangp->h * DELTA_ANG_SCALE, FrameTime);
-```
-
-### C0135. Robots keep full shot evasion while the player is cloaked
-
-`main/ai.c` move_around_player, line 1508 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth 070444157](https://github.com/dxx-rebirth/dxx-rebirth/commit/070444157ef8b38a5c5e1b1db4475c512b718a4f)
-
-The test meant to stop the fast evasion when the player is cloaked uses ConsoleObject->flags, the object's ubyte flags, with PLAYER_FLAGS_CLOAKED (2048, player.h). The result is always 0, so the condition is always true and a robot that evades a shot scales its evasion by evade speed and shield ratio even when it cannot see the cloaked player. The player's cloak state is in Players[Player_num].flags.
-
-Ours:
-```c
-if ((dot > robptr->field_of_view[Difficulty_level]) && !(ConsoleObject->flags & PLAYER_FLAGS_CLOAKED)) {
-```
-
-Proposed repair:
-```c
-if ((dot > robptr->field_of_view[Difficulty_level]) && !(Players[Player_num].flags & PLAYER_FLAGS_CLOAKED)) {
 ```
 
 ### C0101. Exit path cheat reads Walls[-1] for every solid side the path search tests
@@ -4758,6 +4742,14 @@ Ai_local_info[] is never cleared (only written by init_ai_object field by field 
 Fixed by the commit "Time robot evasion turns by game time, not frames".
 
 move_around_player picks one of four evasion directions from FrameCount; dir_change and the shift scale the frame period with FrameTime only down to 1/32 s (count capped at 3), so above 32 fps the direction changes every 128 frames: 4 s at 32 fps, 0.85 s at 150 fps. move_away_from_player has no scaling at all: (FrameCount + 3*objnum) >> 5 changes every 32 frames, 1 s at 32 fps, 0.2 s at 150 fps. The velocity added per frame is scaled by FrameTime, so at high frame rates the sideways pushes alternate more often and robots circle and dodge less.
+
+### C0135. Robots keep full shot evasion while the player is cloaked
+
+`main/ai.c` move_around_player, line 1508 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth 070444157](https://github.com/dxx-rebirth/dxx-rebirth/commit/070444157ef8b38a5c5e1b1db4475c512b718a4f)
+
+Fixed by the commit "Test the player's cloak in robot shot evasion".
+
+The test meant to stop the fast evasion when the player is cloaked uses ConsoleObject->flags, the object's ubyte flags, with PLAYER_FLAGS_CLOAKED (2048, player.h). The result is always 0, so the condition is always true and a robot that evades a shot scales its evasion by evade speed and shield ratio even when it cannot see the cloaked player. The player's cloak state is in Players[Player_num].flags.
 
 ### C0140. Awareness events of the old level wake robots in the next level
 
