@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-167 fixed, 168 open, 83 open and waiting for a decision.
+168 fixed, 167 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -225,7 +225,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G18 | `main/kconfig.c` controls_read_all | Joystick is read 20 times a second on Linux instead of 10 | D1X bugfix | open, see REVIEW.md |
 | C0425 | `main/kconfig.c` controls_read_all | After 9.1 h uptime joystick input is applied although keyboard or mouse is selected | DXX-Rebirth | open |
 | C0418 | `main/kconfig.c` controls_read_all | Mouse turning gets slower the higher the frame rate | DXX-Rebirth | fixed |
-| C0424 | `main/kconfig.c` controls_read_all | Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps | DXX-Rebirth | open |
+| C0424 | `main/kconfig.c` controls_read_all | Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps | DXX-Rebirth | fixed |
 | C0421 | `main/kconfig.c` controls_read_all | Damaged pilot file control bindings index mouse and axis arrays out of range | DXX-Rebirth | open |
 | C0423 | `main/kconfig.c` controls_read_all | Cruise control speed ramps per frame: much faster at high frame rate | DXX-Rebirth | fixed |
 | H04 | `main/kmatrix.c` kmatrix_view | Score table between levels can close at once because of an unset variable | D1X bugfix | fixed |
@@ -2414,29 +2414,6 @@ Proposed repair:
 ```c
 if ( (Config_control_type>0) && (Config_control_type<5) &&
      (LastReadTime + JOYSTICK_READ_TIME > ctime) && (Config_control_type!=CONTROL_THRUSTMASTER_FCS) ) {
-```
-
-### C0424. Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps
-
-`main/kconfig.c` controls_read_all, line 1508 · minor · high frame rate · source: [DXX-Rebirth 731fb5204](https://github.com/dxx-rebirth/dxx-rebirth/commit/731fb5204ee0ae7a502d9a00cb349c00e60fda49)
-
-pitch_time and heading_time are kept across frames; a held key adds about FrameTime/16 (pitch) or FrameTime/8 (heading) per frame until the clamp at FrameTime/2 or FrameTime. Full rate is reached after 8 frames: about 0.27 s at 30 fps, 0.05 s at 150 fps, over 0.5 s at m68k frame rates. The ramp itself is Parallax's design; only its length in frames instead of seconds makes the feel fps dependent.
-
-Ours:
-```c
-k0 = speed_factor*key_down_time( kc_keyboard[0].value )/2;
-if ( kc_keyboard[0].value < 255 ) kp += k0/PH_SCALE;
-Controls.pitch_time += kp;
-...
-if ( kc_keyboard[4].value < 255 ) kh -= k4/PH_SCALE;
-Controls.heading_time += kh;
-```
-
-Proposed repair:
-```c
-/* guess, untested: step scaled so the ramp lasts 8/30 s at any fps */
-if ( kc_keyboard[0].value < 255 ) kp += fixmul(k0, FrameTime*30/PH_SCALE);
-/* same for k1..k3 and k4..k7 */
 ```
 
 ### C0421. Damaged pilot file control bindings index mouse and axis arrays out of range
@@ -5459,6 +5436,14 @@ FindArg returns the index of '-socket'; when it is the last argument Args[t+1] i
 Fixed by the commit "Make mouse turning independent of the frame rate".
 
 dx/dy are the mouse counts since the last frame, so their sum over a second depends only on the hand movement. Each frame's count is multiplied by FrameTime, so the turn per second for the same movement is proportional to FrameTime: at 150 fps a fifth of the turn at 30 fps; on a slow m68k much more. Keyboard and joystick give a rate independent of fps.
+
+### C0424. Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps
+
+`main/kconfig.c` controls_read_all, line 1508 · minor · high frame rate · source: [DXX-Rebirth 731fb5204](https://github.com/dxx-rebirth/dxx-rebirth/commit/731fb5204ee0ae7a502d9a00cb349c00e60fda49)
+
+Fixed by the commit "Make the keyboard turn ramp last the same time".
+
+pitch_time and heading_time are kept across frames; a held key adds about FrameTime/16 (pitch) or FrameTime/8 (heading) per frame until the clamp at FrameTime/2 or FrameTime. Full rate is reached after 8 frames: about 0.27 s at 30 fps, 0.05 s at 150 fps, over 0.5 s at m68k frame rates. The ramp itself is Parallax's design; only its length in frames instead of seconds makes the feel fps dependent.
 
 ### C0423. Cruise control speed ramps per frame: much faster at high frame rate
 
