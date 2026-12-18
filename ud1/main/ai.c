@@ -2193,8 +2193,11 @@ int create_gated_robot( int segnum, int object_id)
 //	Return true if robot successfully created, else return false
 int gate_in_robot(int type, int segnum)
 {
-	if (segnum < 0)
+	if (segnum < 0) {
+		if (Num_boss_gate_segs == 0)
+			return 0;
 		segnum = Boss_gate_segs[(rand() * Num_boss_gate_segs) >> 15];
+	}
 
 	Assert((segnum >= 0) && (segnum <= Highest_segment_index));
 
@@ -2346,6 +2349,10 @@ void teleport_boss(object *objp)
 	vms_vector	boss_dir;
 	int			rand_seg;
 	Assert(Num_boss_teleport_segs > 0);
+
+	//	The list is empty if the level had no boss when it started.
+	if (Num_boss_teleport_segs == 0)
+		return;
 
 	//	Pick a random segment from the list of boss-teleportable-to segments.
 	rand_seg = (rand() * Num_boss_teleport_segs) >> 15;	

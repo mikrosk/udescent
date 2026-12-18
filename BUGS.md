@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-175 fixed, 162 open, 81 open and waiting for a decision.
+176 fixed, 161 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -74,7 +74,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | fixed |
 | C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | open |
 | C0130 | `main/ai.c` init_boss_segments | Boss area over 99 segments writes past the boss teleport/gate segment lists | DXX-Rebirth | fixed |
-| C0128 | `main/ai.c` teleport_boss | Boss made by a robot maker or dropped by a robot teleports into a stale segment | DXX-Rebirth | open |
+| C0128 | `main/ai.c` teleport_boss | Boss made by a robot maker or dropped by a robot teleports into a stale segment | DXX-Rebirth | fixed |
 | C0126 | `main/ai.c` ai_do_actual_firing_stuff | Robot gun number from the level file unchecked: writes outside Ai_local_info goal states | DXX-Rebirth | open |
 | C0097 | `main/ai.c` ai_do_actual_firing_stuff | Homing-missile robot out of sight fires from world origin instead of its gun | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
 | C0109 | `main/ai.c` do_ai_frame | Robots wandering near the dead player never path through segment 1 | DXX-Rebirth | open |
@@ -1174,34 +1174,6 @@ if (objp == ConsoleObject) {
 	if ((wall_num != -1) && (Walls[wall_num].type == WALL_DOOR))
 		return 1;
 }
-```
-
-### C0128. Boss made by a robot maker or dropped by a robot teleports into a stale segment
-
-`main/ai.c` teleport_boss, line 2346 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth 19e4c07bb](https://github.com/dxx-rebirth/dxx-rebirth/commit/19e4c07bb066c8217d3fe51862086317617bf3c3)
-
-The teleport and gate lists are built only in init_ai_objects, from a boss present at level start. In a level whose boss comes later (matcen robot_flags with a boss type, or a robot containing a boss), init_boss_segments set Num_boss_teleport_segs = Num_boss_gate_segs = 0 but left the arrays as they were. teleport_boss then picks rand_seg = (rand()*0)>>15 = 0 and moves the boss to Boss_teleport_segs[0], the boss segment of the last boss level played (716 after level 7) or 0; gate_in_robot does the same with Boss_gate_segs[0]. A segment number above Highest_segment_index puts the boss into stale segment data. Stock levels 7 and 27 place their boss in the level file.
-
-Ours:
-```c
-rand_seg = (rand() * Num_boss_teleport_segs) >> 15;
-rand_segnum = Boss_teleport_segs[rand_seg];
-...
-if (segnum < 0)
-	segnum = Boss_gate_segs[(rand() * Num_boss_gate_segs) >> 15];
-```
-
-Proposed repair:
-```c
-In teleport_boss before the random choice:
-	if (Num_boss_teleport_segs == 0)
-		return;
-In gate_in_robot:
-	if (segnum < 0) {
-		if (Num_boss_gate_segs == 0)
-			return 0;
-		segnum = Boss_gate_segs[(rand() * Num_boss_gate_segs) >> 15];
-	}
 ```
 
 ### C0126. Robot gun number from the level file unchecked: writes outside Ai_local_info goal states
@@ -4749,6 +4721,14 @@ The test meant to stop the fast evasion when the player is cloaked uses ConsoleO
 Fixed by the commit "Stop the boss segment search when the list is full".
 
 When *num_segs reaches MAX_BOSS_TELEPORT_SEGS (100) the code sets tail = head but keeps running the side loop, so further children are appended to segptr[100..]. For the gate list (size_check 0) every queued child is appended, so up to 5 more entries; for the teleport list a child that does not fit is queued without being appended, tail != head again and the search goes on, appending fitting segments without limit. The extra writes land after Boss_teleport_segs/Boss_gate_segs and *num_segs > 100 makes teleport_boss and gate_in_robot read past the arrays. Stock data does not reach it: level07 boss area 78 entries, level27 34 (counted with a script over descent.hog); a custom level with a boss in a larger connected area does.
+
+### C0128. Boss made by a robot maker or dropped by a robot teleports into a stale segment
+
+`main/ai.c` teleport_boss, line 2346 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth 19e4c07bb](https://github.com/dxx-rebirth/dxx-rebirth/commit/19e4c07bb066c8217d3fe51862086317617bf3c3)
+
+Fixed by the commit "Keep a late boss out of an empty segment list".
+
+The teleport and gate lists are built only in init_ai_objects, from a boss present at level start. In a level whose boss comes later (matcen robot_flags with a boss type, or a robot containing a boss), init_boss_segments set Num_boss_teleport_segs = Num_boss_gate_segs = 0 but left the arrays as they were. teleport_boss then picks rand_seg = (rand()*0)>>15 = 0 and moves the boss to Boss_teleport_segs[0], the boss segment of the last boss level played (716 after level 7) or 0; gate_in_robot does the same with Boss_gate_segs[0]. A segment number above Highest_segment_index puts the boss into stale segment data. Stock levels 7 and 27 place their boss in the level file.
 
 ### C0140. Awareness events of the old level wake robots in the next level
 
