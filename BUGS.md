@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-110 fixed, 227 open, 81 open and waiting for a decision.
+113 fixed, 224 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -89,7 +89,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | open |
 | C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | open |
 | C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | open |
-| C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | open |
+| C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | fixed |
 | H11 | `main/automap.c` do_automap | Automap view turns too slowly at very high frame rates | D1X bugfix | fixed |
 | C0155 | `main/automap.c` add_segment_edges | Automap reads sides[-1] and a wild Walls[] entry for a door not linked back | DXX-Rebirth | open |
 | B06 | `main/bm.c` bm_init | No stars in the sky of the mine exit sequence | D1X bugfix | open, see REVIEW.md |
@@ -111,7 +111,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0210 | `main/config.c` ReadConfigFile | descent.cfg line without value or made only of '=' crashes the game at start | DXX-Rebirth | open |
 | C0212 | `main/config.c` ReadConfigFile | Out of range detail values in descent.cfg index the detail tables out of bounds | DXX-Rebirth | open |
 | C0213 | `main/config.c` ReadConfigFile | CRLF descent.cfg from the DOS game: last pilot and mission are not preselected | DXX-Rebirth | fixed |
-| C0214 | `main/config.c` ReadConfigFile | Option -volume, -text, -piggy or -socket given last on the command line crashes | DXX-Rebirth | open |
+| C0214 | `main/config.c` ReadConfigFile | Option -volume, -text, -piggy or -socket given last on the command line crashes | DXX-Rebirth | fixed |
 | G17 | `main/controls.c` read_flying_controls | Player can turn the view while dead; weapon and thrust input is ignored | D1X bugfix | open, see REVIEW.md |
 | C0216 | `main/controls.c` read_flying_controls | Idle ship wiggle grows with the frame rate and shrinks on slow machines | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
 | C0221 | `main/credits.c` credits_show | Missing stars.pcx: credits return with three fonts leaked and the credits palette active | DXX-Rebirth | open |
@@ -219,7 +219,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | P03 | `main/iglasses.c` initHistory | Pointer to history[-1] in the i-glasses head tracking filter |  | fixed |
 | W06 | `main/iglasses.c` iglasses_init_tracking | Reads Iport->status while Iport is null |  | fixed |
 | W05 | `main/inferno.c` check_dos_version | DOS version text printed with "%d.d" instead of "%d.%d" |  | fixed |
-| C0417 | `main/inferno.c` main | '-socket' as last command line argument crashes at start-up | DXX-Rebirth | open |
+| C0417 | `main/inferno.c` main | '-socket' as last command line argument crashes at start-up | DXX-Rebirth | fixed |
 | H19 | `main/kconfig.c` kconfig_sub | Score table and controls screens draw a background one pixel too large | D1X bugfix | left as is, see REVIEW.md |
 | C0426 | `main/kconfig.c` kc_drawitem | Controls screen reads past label tables for bad pilot file bindings, may crash | DXX-Rebirth | open |
 | G18 | `main/kconfig.c` controls_read_all | Joystick is read 20 times a second on Linux instead of 10 | D1X bugfix | open, see REVIEW.md |
@@ -1650,29 +1650,6 @@ if ((objp->type == OBJ_ROBOT) && ((objp->control_type == CT_AI) || (objp->contro
 (and the same test in ai_reset_all_paths)
 ```
 
-### C0153. More than 100 command line arguments overwrite globals after Args[]
-
-`main/args.c` InitArgs, line 87 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code, DXX-Redux, current code
-
-Args[] holds 100 pointers and InitArgs stores one strdup() per argv entry with no limit. Starting the game with 100 or more arguments (argc > 100) writes pointers past Args into whatever globals the linker puts after it. Trigger is the command line, not a file; 'badfile' stands for hostile input here.
-
-Ours:
-```c
-char * Args[100];
-...
-for (i=0; i<argc; i++ )	{
-	Args[Num_args++] = strdup( argv[i] );
-}
-```
-
-Proposed repair:
-```c
-#define MAX_ARGS 100
-char * Args[MAX_ARGS];
-...
-for (i=0; i<argc && Num_args<MAX_ARGS; i++ )	{
-```
-
 ### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
 
 `main/automap.c` add_segment_edges, line 1041 · crash or hang · damaged or hostile file · source: [DXX-Rebirth e7fd31e3a](https://github.com/dxx-rebirth/dxx-rebirth/commit/e7fd31e3a6dd5c2d5af4353698376c1fa0bd6a20)
@@ -1856,26 +1833,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 ...
 if (count == 7 && oc>=0 && oc<NDL && od>=0 && od<NDL && wd>=0 && wd<NDL
     && wrd>=0 && wrd<NDL && da>=0 && da<NDL && sc>=0 && sc<NDL) {
-```
-
-### C0214. Option -volume, -text, -piggy or -socket given last on the command line crashes
-
-`main/config.c` ReadConfigFile, line 218 · crash or hang · damaged or hostile file · source: [DXX-Rebirth f1f4bb9db](https://github.com/dxx-rebirth/dxx-rebirth/commit/f1f4bb9db6ed65d028ff089e116af940fad6963d)
-
-Args[] is a zero-initialised global of 100 pointers filled with argc entries, so Args[Num_args] is NULL. When the option is the last argument, Args[i+1] is NULL: atoi(NULL) in ReadConfigFile and inferno.c (-socket), cfopen(NULL) in load_text (text.c:115, -text) and piggy_init (piggy.c:612, -piggy) fault. Trigger is a mistyped command line, not data. Separately, InitArgs writes past Args[100] with more than 100 arguments.
-
-Ours:
-```c
-i = FindArg( "-volume" );
-if ( i > 0 )	{
-	i = atoi( Args[i+1] );
-```
-
-Proposed repair:
-```c
-if ( i > 0 && i+1 < Num_args )	{
-	i = atoi( Args[i+1] );
-(text.c, piggy.c, inferno.c: add the same i+1 < Num_args test)
 ```
 
 ### C0221. Missing stars.pcx: credits return with three fonts leaked and the credits palette active
@@ -3289,24 +3246,6 @@ if ( temp==hud_first )	{
 	hud_first = (hud_first+1) % HUD_MAX_NUM;
 	HUD_nmessages--;
 }
-```
-
-### C0417. '-socket' as last command line argument crashes at start-up
-
-`main/inferno.c` main, line 914 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-FindArg returns the index of '-socket'; when it is the last argument Args[t+1] is Args[Num_args], a NULL entry of the static char *Args[100], and atoi(NULL) segfaults in glibc. Reached unless -nonetwork is given. Trigger is a malformed command line, not a file. Same pattern: config.c '-volume' (atoi), piggy.c '-piggy' and text.c '-text' (NULL file name passed on).
-
-Ours:
-```c
-if ((t=FindArg("-socket")))
-	socket = atoi( Args[t+1] );
-```
-
-Proposed repair:
-```c
-if ((t=FindArg("-socket")) && t+1 < Num_args)
-	socket = atoi( Args[t+1] );
 ```
 
 ### C0426. Controls screen reads past label tables for bad pilot file bindings, may crash
@@ -6250,6 +6189,14 @@ Fixed by the commit "Drop pending awareness events at level start".
 
 Awareness events are queued during object_move_all (robots firing, weapon hits) and processed by do_ai_frame_all later in the same frame. When the level ends during the move (GameLoop returns when Endlevel_sequence starts, and an exit trigger ends the level in the move as well) or the game is left or restored, the queued events stay. Nothing clears Num_awareness_events at level start, so the first do_ai_frame_all of the next level runs pae_aux on the old segment numbers and alerts robots around those segment numbers in the new level (or walks stale segment data above Highest_segment_index).
 
+### C0153. More than 100 command line arguments overwrite globals after Args[]
+
+`main/args.c` InitArgs, line 87 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code, DXX-Redux, current code
+
+Fixed by the commit "Ignore value options given without a value", together with another entry.
+
+Args[] holds 100 pointers and InitArgs stores one strdup() per argv entry with no limit. Starting the game with 100 or more arguments (argc > 100) writes pointers past Args into whatever globals the linker puts after it. Trigger is the command line, not a file; 'badfile' stands for hostile input here.
+
 ### H11. Automap view turns too slowly at very high frame rates
 
 `main/automap.c` do_automap, line 711 · source: D1X bugfix
@@ -6273,6 +6220,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H01: "Null pointers 
 Fixed by the commit "Cut CR from the last pilot and mission names".
 
 The DOS game wrote descent.cfg in text mode, so its lines end in CR LF. On Linux fopen "rt" keeps the CR and only '\n' is cut, so config_last_player becomes "NAME\r" (if the name is shorter than 8 characters) and config_last_mission gets a trailing CR. The pilot list then does not find the last pilot and stricmp in the mission menus does not match the last mission; the first entry is preselected instead. Numeric values are unaffected (strtol and sscanf stop at CR). Trigger: a descent.cfg shared with or copied from the DOS version.
+
+### C0214. Option -volume, -text, -piggy or -socket given last on the command line crashes
+
+`main/config.c` ReadConfigFile, line 218 · crash or hang · damaged or hostile file · source: [DXX-Rebirth f1f4bb9db](https://github.com/dxx-rebirth/dxx-rebirth/commit/f1f4bb9db6ed65d028ff089e116af940fad6963d)
+
+Fixed by the commit "Ignore value options given without a value".
+
+Args[] is a zero-initialised global of 100 pointers filled with argc entries, so Args[Num_args] is NULL. When the option is the last argument, Args[i+1] is NULL: atoi(NULL) in ReadConfigFile and inferno.c (-socket), cfopen(NULL) in load_text (text.c:115, -text) and piggy_init (piggy.c:612, -piggy) fault. Trigger is a mistyped command line, not data. Separately, InitArgs writes past Args[100] with more than 100 arguments.
 
 ### W15. entry_side unset on the first segment of the exit flythrough
 
@@ -6553,6 +6508,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Remove the DOS start-up checks".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/inferno.c:895: the DOS version text is printed with "%d.d" instead of "%d.%d". The function is gone.
+
+### C0417. '-socket' as last command line argument crashes at start-up
+
+`main/inferno.c` main, line 914 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Ignore value options given without a value", together with another entry.
+
+FindArg returns the index of '-socket'; when it is the last argument Args[t+1] is Args[Num_args], a NULL entry of the static char *Args[100], and atoi(NULL) segfaults in glibc. Reached unless -nonetwork is given. Trigger is a malformed command line, not a file. Same pattern: config.c '-volume' (atoi), piggy.c '-piggy' and text.c '-text' (NULL file name passed on).
 
 ### H04. Score table between levels can close at once because of an unset variable
 

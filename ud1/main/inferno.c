@@ -909,7 +909,7 @@ int main(int argc,char **argv)
 		int socket=0, showaddress=0;
 		int ipx_error;
 		if (Inferno_verbose) printf( "\n%s ", TXT_INITIALIZING_NETWORK);
-		if ((t=FindArg("-socket")))
+		if ((t=FindArg("-socket")) && t+1 < Num_args)
 			socket = atoi( Args[t+1] );
 		if ( FindArg("-showaddress") ) showaddress=1;
 		if ((ipx_error=ipx_init(IPX_DEFAULT_SOCKET+socket,showaddress))==0)	{
