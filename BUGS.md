@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-120 fixed, 215 open, 83 open and waiting for a decision.
+121 fixed, 214 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -149,7 +149,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0281 | `main/fvi.c` check_point_to_face | Wall collision misses or invents hits on faces larger than about 180 units | DXX-Rebirth | fixed |
 | C0291 | `main/fvi.c` special_check_line_to_face | Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge | DXX-Rebirth | fixed |
 | C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | fixed |
-| C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | open |
+| C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | fixed |
 | B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | fixed |
 | C0819 | `main/game.c` ReadControls | Typing a cheat code reads one entry past cheat_enable_keys |  | fixed |
 | C0306 | `main/game.c` init_game | Wall explosion of the previous level continues in the loaded level, writes before Segments | DXX-Rebirth | fixed |
@@ -1985,27 +1985,6 @@ Proposed repair:
 ```c
 if ((ubyte)Objects[i].matcen_creator == (my_station_num | 0x80))
 	count++;
-```
-
-### C0288. Triggers skipped when the player crosses two segments and hits something in one frame
-
-`main/fvi.c` fvi_sub, line 1202 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth a7bd19a7c](https://github.com/dxx-rebirth/dxx-rebirth/commit/a7bd19a7cafac3c31a4463c2f4945f2ad707526e)
-
-The copy loop tests i, which still holds the old n_segs_visited (at least 1), instead of ii. A sub-call that returns a hit always has *n_segs == 1: it starts with 1 and can only grow through this same loop, which by induction needs i < 1. So the loop never copies, and the claimed garbage copy cannot happen. Effect: for any hit found through recursion the seglist is just [startseg]; find_vector_intersection then appends hit_seg. If the player moves S0->S1->S2 in one frame and hits a wall or object in S2, phys_seglist is [S0,S2]; object.c finds no connecting side between S2 and S0 and the triggers on the S0/S1 and S1/S2 sides are never checked. Needs thin segments, low fps or a strong push. The n_segs == 0 read claimed in C0288 does not happen: the top level always has n_segs >= 1.
-
-Ours:
-```c
-if (flags&FQ_GET_SEGLIST) {
-	int ii;
-	for (ii=0;i<temp_n_segs && *n_segs<MAX_FVI_SEGS-1;)
-		seglist[(*n_segs)++] = temp_seglist[ii++];
-}
-```
-
-Proposed repair:
-```c
-for (ii=0;ii<temp_n_segs && *n_segs<MAX_FVI_SEGS-1;)
-	seglist[(*n_segs)++] = temp_seglist[ii++];
 ```
 
 ### C0297. Demo rear view switched off at once after the viewer once held the rear-view key
@@ -6185,6 +6164,14 @@ special_check_line_to_face is active (NEW_FVI_STUFF is defined, disable_new_fvi_
 Fixed by the commit "Do not report a sphere hit for a move that stops short".
 
 int_dist is the distance along the move to where the line enters the sphere; w_dist >= 0 is guaranteed above. int_dist < 0 means p0 is inside the sphere, but int_dist > mag_d means the move ends before reaching the sphere (allowed because w_dist may be up to mag_d+sphere_rad). Both cases return a hit at p0 with distance 1, which also wins over every other hit in fvi_sub. A laser whose frame step ends just short of a robot explodes at its start point, and the hit counts even if the robot moves away in the next frame; the player bumps robots and powerups early. Longer frame steps (low fps) make the gap larger.
+
+### C0288. Triggers skipped when the player crosses two segments and hits something in one frame
+
+`main/fvi.c` fvi_sub, line 1202 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth a7bd19a7c](https://github.com/dxx-rebirth/dxx-rebirth/commit/a7bd19a7cafac3c31a4463c2f4945f2ad707526e)
+
+Fixed by the commit "Keep the segment path of a hit found in a neighbour".
+
+The copy loop tests i, which still holds the old n_segs_visited (at least 1), instead of ii. A sub-call that returns a hit always has *n_segs == 1: it starts with 1 and can only grow through this same loop, which by induction needs i < 1. So the loop never copies, and the claimed garbage copy cannot happen. Effect: for any hit found through recursion the seglist is just [startseg]; find_vector_intersection then appends hit_seg. If the player moves S0->S1->S2 in one frame and hits a wall or object in S2, phys_seglist is [S0,S2]; object.c finds no connecting side between S2 and S0 and the triggers on the S0/S1 and S1/S2 sides are never checked. Needs thin segments, low fps or a strong push. The n_segs == 0 read claimed in C0288 does not happen: the top level always has n_segs >= 1.
 
 ### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
 
