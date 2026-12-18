@@ -182,7 +182,7 @@ int load_polygon_model(char *filename,int n_textures,int first_texture,robot_inf
 int load_polygon_model(char *filename,int n_textures,grs_bitmap ***textures);
 #endif
 
-//returns true if drawing the model stays inside its data
+//returns true if drawing the model stays inside its data and tables
 int polygon_model_ok(polymodel *pm);
 
 //draw a polygon model

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-338 fixed, 6 open, 74 open and waiting for a decision.
+339 fixed, 5 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -30,7 +30,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0007 | `3d/interp.asm` next/call_next | Unknown opcode in a damaged model jumps through data past opcode_table | DXX-Rebirth | fixed |
 | C0009 | `3d/interp.asm` op_defpoints | Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32 | Chocolate Descent | fixed |
 | C0005 | `3d/interp.asm` op_flatpoly | Model polygon with more than 25 vertices overruns point_list; 0 vertices loops 2^32 times | DXX-Rebirth, Chocolate Descent | fixed |
-| C0800 | `3d/interp.asm` op_flatpoly | Model polygon vertex number of 1000 or more reads and writes past robot_points | DXX-Rebirth | open |
+| C0800 | `3d/interp.asm` op_flatpoly | Model polygon vertex number of 1000 or more reads and writes past robot_points | DXX-Rebirth | fixed |
 | C0804 | `3d/interp.asm` op_tmappoly | Model texture number past the model's texture count draws a stale, NULL or wild bitmap | DXX-Rebirth | open |
 | C0013 | `3d/interp.asm` op_tmappoly | Glow index other than 0 in a model reads light from past engine_glow_value | DXX-Rebirth | fixed |
 | A10 | `3d/interp.asm` op_rodbm | Rod drawing: light value is whatever is left in ecx |  | fixed |
@@ -435,29 +435,6 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 
 ## Open
 
-### C0800. Model polygon vertex number of 1000 or more reads and writes past robot_points
-
-`3d/interp.asm` op_flatpoly, line 270 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
-
-op_flatpoly, op_tmappoly, morph_flatpoly and morph_tmappoly turn each 16-bit vertex number of the model straight into Interp_point_list + n*size(g3s_point); Interp_point_list is robot_points[MAX_POLYGON_VECS=1000] (polyobj.c, morph.c). A damaged or modified pig with a vertex number >= 1000 points up to 65535 entries past the array. g3_draw_tmap then writes p3_u/p3_v/p3_l and p3_flags into that 'point' (t_codes_loop), and g3_draw_poly/g3_draw_tmap project unprojected points in place, so memory behind robot_points is overwritten, besides drawing garbage. The validator on branch port-fixes (polygon_model_ok, C0004) checks record lengths and offsets but not vertex numbers. Stock models use at most 407 points (BUGS.md C0009).
-
-Ours:
-```asm
-copy_loop:	xor	eax,eax
-	mov	ax,w [esi+ebx*2]	;get point number
-	imulc	eax,size(g3s_point)
-	add	eax,Interp_point_list
-	mov	[edi+ebx*4],eax
-```
-
-Proposed repair:
-```asm
-In the model validator (polyobj.c model_list_ok on port-fixes), for OP_FLATPOLY and OP_TMAPPOLY:
-	for (i=0;i<n;i++)
-		if (model_word(data,ofs+30+i*2) >= MAX_POLYGON_VECS)
-			return 0;
-```
-
 ### C0804. Model texture number past the model's texture count draws a stale, NULL or wild bitmap
 
 `3d/interp.asm` op_tmappoly, line 320 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -714,6 +691,14 @@ op_defpoints/op_defp_start (and morph_defpoints/morph_defp_start) rotate n point
 Fixed by the commit "Skip model polygons with a bad vertex count".
 
 op_flatpoly and op_tmappoly copy nv point pointers into point_list[25]; the bound check exists only without NDEBUG. nv > 25 writes past point_list into the following data. nv = 0 makes copy_loop (inc/cmp/jne) and l_loop (dec/jnz) run 2^32 times over memory, a crash. Stock models have at most 7 (flat) and 10 (textured) vertices per polygon (scan of DESCENT.PIG), so only a damaged or modified pig triggers it.
+
+### C0800. Model polygon vertex number of 1000 or more reads and writes past robot_points
+
+`3d/interp.asm` op_flatpoly, line 270 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Refuse polygon models with vertex numbers past 999".
+
+op_flatpoly, op_tmappoly, morph_flatpoly and morph_tmappoly turn each 16-bit vertex number of the model straight into Interp_point_list + n*size(g3s_point); Interp_point_list is robot_points[MAX_POLYGON_VECS=1000] (polyobj.c, morph.c). A damaged or modified pig with a vertex number >= 1000 points up to 65535 entries past the array. g3_draw_tmap then writes p3_u/p3_v/p3_l and p3_flags into that 'point' (t_codes_loop), and g3_draw_poly/g3_draw_tmap project unprojected points in place, so memory behind robot_points is overwritten, besides drawing garbage. The validator on branch port-fixes (polygon_model_ok, C0004) checks record lengths and offsets but not vertex numbers. Stock models use at most 407 points (BUGS.md C0009).
 
 ### C0013. Glow index other than 0 in a model reads light from past engine_glow_value
 

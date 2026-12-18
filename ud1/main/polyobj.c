@@ -636,7 +636,7 @@ void draw_polygon_model(vms_vector *pos,vms_matrix *orient,vms_angvec *anim_angl
 //to its end, lies inside the size bytes of data
 static int model_list_ok(ubyte *data,int size,int ofs,int *budget)
 {
-	int op,n,len;
+	int op,n,len,i;
 
 	for (;;) {
 		if (ofs < 0 || ofs > size-2 || --*budget < 0)
@@ -657,6 +657,11 @@ static int model_list_ok(ubyte *data,int size,int ofs,int *budget)
 		}
 		if (len > size-ofs)
 			return 0;
+		//vertex numbers index the point list, robot_points
+		if (op == OP_FLATPOLY || op == OP_TMAPPOLY)
+			for (i=0;i<n;i++)
+				if (model_word(data,ofs+30+i*2) >= MAX_POLYGON_VECS)
+					return 0;
 		//an offset of 0 makes the interpreter call the same record forever
 		if (op == OP_SORTNORM)
 			if (!model_word(data,ofs+28) || !model_word(data,ofs+30) ||
@@ -672,7 +677,7 @@ static int model_list_ok(ubyte *data,int size,int ofs,int *budget)
 }
 
 //returns true if drawing the model or any of its submodels keeps the
-//interpreter inside the model data
+//interpreter inside the model data and the tables it indexes
 int polygon_model_ok(polymodel *pm)
 {
 	int i,budget=MODEL_RECORD_BUDGET;
