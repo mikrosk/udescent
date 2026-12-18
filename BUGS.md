@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-213 fixed, 122 open, 83 open and waiting for a decision.
+214 fixed, 121 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -281,7 +281,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0523 | `main/multi.c` multi_do_remobj | Remove-object packet with owner -1 indexes Objects[] with any number | DXX-Rebirth | fixed |
 | C0516 | `main/multi.c` multi_do_cloak | Player number byte of many messages used unchecked as Players[] index | DXX-Rebirth | fixed |
 | C0511 | `main/multi.c` multi_do_controlcen_fire | Reactor-fire packet: gun number and parent object used unchecked | DXX-Rebirth | fixed |
-| C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | open |
+| C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | fixed |
 | C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | open |
 | C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | open |
 | C0541 | `main/multi.c` multi_send_destroy_controlcen | Reactor kill by player 0 shows the generic message instead of his name | DXX-Redux | open |
@@ -2179,28 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0513. Create-powerup packet: powerup type used unchecked as table index
-
-`main/multi.c` multi_do_create_powerup, line 1693 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 228959c15](https://github.com/dxx-rebirth/dxx-rebirth/commit/228959c150553165552e00a85d967ad25a24ba81)
-
-powerup_type is a char (unsigned with -funsigned-char, 0..255) taken from the packet and passed to call_object_create_egg, which creates the object with Powerup_info[id].size and later uses Powerup_info[id].vclip_num as a Vclip index; Powerup_info has MAX_POWERUP_TYPES = 29 entries. pnum is not checked either (see C0516). Needs a damaged or hostile packet.
-
-Ours:
-```c
-pnum = buf[count++];
-powerup_type = buf[count++];
-...
-my_objnum = call_object_create_egg(&Objects[Players[(ubyte)pnum].objnum], 1, OBJ_POWERUP, powerup_type);
-```
-
-Proposed repair:
-```c
-if (((ubyte)powerup_type >= N_powerup_types) || ((ubyte)pnum >= N_players))
-	return;
-
-Net_create_loc = 0;
 ```
 
 ### C0517. Hostage door packet accepts wall number equal to Num_walls
@@ -4683,6 +4661,14 @@ network_read_pdata_packet validates only the frame's sender (pd->playernum), not
 Fixed by the commit "Check the gun and object of reactor fire messages".
 
 gun_num (0..255) indexes Gun_pos[MAX_CONTROLCEN_GUNS] and objnum (any short) becomes the parent of the new weapon in Laser_create_new_easy, which reads Objects[parent]. Neither is checked. Needs a damaged or hostile packet.
+
+### C0513. Create-powerup packet: powerup type used unchecked as table index
+
+`main/multi.c` multi_do_create_powerup, line 1693 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 228959c15](https://github.com/dxx-rebirth/dxx-rebirth/commit/228959c150553165552e00a85d967ad25a24ba81)
+
+Fixed by the commit "Refuse created powerups of unknown types".
+
+powerup_type is a char (unsigned with -funsigned-char, 0..255) taken from the packet and passed to call_object_create_egg, which creates the object with Powerup_info[id].size and later uses Powerup_info[id].vclip_num as a Vclip index; Powerup_info has MAX_POWERUP_TYPES = 29 entries. pnum is not checked either (see C0516). Needs a damaged or hostile packet.
 
 ### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
 
