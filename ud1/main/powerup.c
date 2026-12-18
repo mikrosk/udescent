@@ -348,7 +348,8 @@ int do_powerup(object *obj)
 
 	switch (obj->id) {
 		case POW_EXTRA_LIFE:
-			Players[Player_num].lives++;
+			if (Players[Player_num].lives < 255)
+				Players[Player_num].lives++;
 			powerup_basic(15, 15, 15, 0, TXT_EXTRA_LIFE);
 			used=1;
 			break;
