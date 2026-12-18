@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-233 fixed, 104 open, 81 open and waiting for a decision.
+234 fixed, 103 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -174,7 +174,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0315 | `main/gamemine.c` load_mine_data_compiled_new | Level with more than 900 segments or 3600 vertices overwrites memory | DXX-Redux, Chocolate Descent | open |
 | C0319 | `main/gamemine.c` load_mine_data_compiled_new | Bad child or vertex numbers in a level file read outside Segments[] and Vertices[] | DXX-Rebirth | open |
 | C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | open |
-| C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | open |
+| C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | fixed |
 | C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | open |
 | C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | open |
 | C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | open |
@@ -1422,24 +1422,6 @@ Proposed repair:
 		Segments[segnum].sides[sidenum].tmap_num2 =
 			((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) % NumTextures) |
 			(Segments[segnum].sides[sidenum].tmap_num2 & 0xc000);
-```
-
-### C0362. Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops
-
-`main/gamesave.c` read_object, line 634 · minor · normal play, 1.5 data · source: [DXX-Rebirth 01eb585c7](https://github.com/dxx-rebirth/dxx-rebirth/commit/01eb585c7a900551f9fc70a7d6420857ea496fe3)
-
-read_object never writes matcen_creator and reset_objects/init_objects do not clear Objects[], so a robot loaded into slot i keeps the value of the object that used slot i before. A robot gated in by a boss has matcen_creator BOSS_GATE_MATCEN_NUM (-1): if it is still alive when a boss level ends (or the game is aborted), and the next level loads a robot into the same slot, that robot is treated as boss-gated: a weapon drop that is turned into energy is dropped as nothing (fireball.c:675), and on a boss level it counts against the gate limit (ai.c:2117). The matcen counter in fuelcen.c:625 is not affected: matcen_creator is a signed char, so (matcen_creator^0x80) is negative for matcen robots and never equals a station number (that limit never works, in the original too). Unsettled: whether a stock boss level's gated robots really occupy slots that the next stock level fills with robots (depends on the object counts of the levels, not checked).
-
-Ours:
-```c
-read_object(&Objects[i],LoadFile,game_top_fileinfo.fileinfo_version);
-if ( (del_obj->matcen_creator == BOSS_GATE_MATCEN_NUM) && (del_obj->contains_id == POW_ENERGY) && (del_obj->contains_type == OBJ_POWERUP) ) {
-```
-
-Proposed repair:
-```c
-/* read_object, after obj->attached_obj = -1; */
-obj->matcen_creator = 0;
 ```
 
 ### C0369. Invalid object type from the level is kept; collision table read out of range
@@ -3777,6 +3759,14 @@ Demo playback loads the recorded clock (newdemo.c: nd_read_fix(&GameTime)), and 
 Fixed by the commit "Allow the exit path cheat on the first secret level".
 
 StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the cheat once per level. Secret level 1 has Current_level_num == -1, so the test treats the cheat as already used and returns 0; the 'flash' cheat silently does nothing there. SHOW_EXIT_PATH and FINAL_CHEATS are defined in game.c.
+
+### C0362. Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops
+
+`main/gamesave.c` read_object, line 634 · minor · normal play, 1.5 data · source: [DXX-Rebirth 01eb585c7](https://github.com/dxx-rebirth/dxx-rebirth/commit/01eb585c7a900551f9fc70a7d6420857ea496fe3)
+
+Fixed by the commit "Clear the matcen creator of objects read from levels".
+
+read_object never writes matcen_creator and reset_objects/init_objects do not clear Objects[], so a robot loaded into slot i keeps the value of the object that used slot i before. A robot gated in by a boss has matcen_creator BOSS_GATE_MATCEN_NUM (-1): if it is still alive when a boss level ends (or the game is aborted), and the next level loads a robot into the same slot, that robot is treated as boss-gated: a weapon drop that is turned into energy is dropped as nothing (fireball.c:675), and on a boss level it counts against the gate limit (ai.c:2117). The matcen counter in fuelcen.c:625 is not affected: matcen_creator is a signed char, so (matcen_creator^0x80) is negative for matcen robots and never equals a station number (that limit never works, in the original too). Unsettled: whether a stock boss level's gated robots really occupy slots that the next stock level fills with robots (depends on the object counts of the levels, not checked).
 
 ### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
 
