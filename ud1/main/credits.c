@@ -228,6 +228,10 @@ void credits_show()
 	backdrop.bm_data=NULL;
 	pcx_error = pcx_read_bitmap("stars.pcx",&backdrop,grd_curcanv->cv_bitmap.bm_type,backdrop_palette);
 	if (pcx_error != PCX_ERROR_NONE)		{
+		gr_close_font(header_font);
+		gr_close_font(title_font);
+		gr_close_font(names_font);
+		gr_use_palette_table( "palette.256" );
 		cfclose(file);
 		return;
 	}
