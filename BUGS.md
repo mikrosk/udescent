@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-125 fixed, 210 open, 83 open and waiting for a decision.
+126 fixed, 209 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -170,7 +170,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0299 | `main/game.c` GameLoop | After a demo the fusion cannon charges silently and never overcharges for a long time | DXX-Rebirth | fixed |
 | G16 | `main/game.c` GameLoop | Other players hear a fusion cannon being overcharged | D1X bugfix | open, see REVIEW.md |
 | C0301 | `main/game.c` GameLoop | Fusion charging shakes the ship harder at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
-| C0307 | `main/game.c` mark_player_path_to_segment | Exit path cheat does nothing on the first secret level | DXX-Rebirth | open |
+| C0307 | `main/game.c` mark_player_path_to_segment | Exit path cheat does nothing on the first secret level | DXX-Rebirth | fixed |
 | C0315 | `main/gamemine.c` load_mine_data_compiled_new | Level with more than 900 segments or 3600 vertices overwrites memory | DXX-Redux, Chocolate Descent | open |
 | C0319 | `main/gamemine.c` load_mine_data_compiled_new | Bad child or vertex numbers in a level file read outside Segments[] and Vertices[] | DXX-Rebirth | open |
 | C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | open |
@@ -2001,27 +2001,6 @@ Ours:
 Proposed repair:
 ```c
 Descent 2 sets the clock back 10 minutes before the limit.
-```
-
-### C0307. Exit path cheat does nothing on the first secret level
-
-`main/game.c` mark_player_path_to_segment, line 3391 · minor · normal play, 1.5 data · source: [DXX-Rebirth 0c34a4841](https://github.com/dxx-rebirth/dxx-rebirth/commit/0c34a48418b7d43b57208e32b74c2ae8cf5e3e2c)
-
-StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the cheat once per level. Secret level 1 has Current_level_num == -1, so the test treats the cheat as already used and returns 0; the 'flash' cheat silently does nothing there. SHOW_EXIT_PATH and FINAL_CHEATS are defined in game.c.
-
-Ours:
-```c
-if (Last_level_path_created == Current_level_num) {
-	return 0;
-}
-Last_level_path_created = Current_level_num;
-```
-
-Proposed repair:
-```c
-gameseq.c StartNewLevelSub:
-	//	Say player can use FLASH cheat to mark path to exit.
-	Last_level_path_created = 0;	//no level has number 0, secret levels are negative
 ```
 
 ### C0315. Level with more than 900 segments or 3600 vertices overwrites memory
@@ -6162,6 +6141,14 @@ The turbo branch is the only cheat that does not reset its index on success, so 
 Fixed by the commit "Recover the fusion sound timer when GameTime goes back".
 
 Demo playback loads the recorded clock (newdemo.c: nd_read_fix(&GameTime)), and a new game does not reset GameTime. Fusion_next_sound_time is reset only when a savegame is restored (state.c). If the fusion cannon was charged at a later clock than the demo's, Fusion_next_sound_time stays ahead of GameTime in the next game: no warm-up sound, no awareness event and no overcharge self-damage until the clock catches up (the difference can be hours). This is a cause apart from the known 9.1 hour wrap in BUGS.md.
+
+### C0307. Exit path cheat does nothing on the first secret level
+
+`main/game.c` mark_player_path_to_segment, line 3391 · minor · normal play, 1.5 data · source: [DXX-Rebirth 0c34a4841](https://github.com/dxx-rebirth/dxx-rebirth/commit/0c34a48418b7d43b57208e32b74c2ae8cf5e3e2c)
+
+Fixed by the commit "Allow the exit path cheat on the first secret level".
+
+StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the cheat once per level. Secret level 1 has Current_level_num == -1, so the test treats the cheat as already used and returns 0; the 'flash' cheat silently does nothing there. SHOW_EXIT_PATH and FINAL_CHEATS are defined in game.c.
 
 ### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
 

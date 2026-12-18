@@ -1435,7 +1435,7 @@ void StartNewLevelSub(int level_num, int page_in_textures)
 	init_controlcen_for_level();
 
 	//	Say player can use FLASH cheat to mark path to exit.
-	Last_level_path_created = -1;
+	Last_level_path_created = 0;		//no level has number 0, secret levels are negative
 }
 
 //called when the player is starting a new level for normal game model
