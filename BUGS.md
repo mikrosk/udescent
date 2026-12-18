@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-253 fixed, 91 open, 74 open and waiting for a decision.
+255 fixed, 89 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -185,8 +185,8 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0324 | `main/gamesave.c` load_game_data | Level with too many objects, walls, doors, triggers or matcens overruns the global arrays | Chocolate Descent, DXX-Redux | fixed |
 | C0783 | `main/gamesave.c` load_game_data | Level with more than 175 walls overwrites memory behind Walls[] while loading | DXX-Rebirth, DXX-Redux | fixed |
 | C0346 | `main/gamesave.c` load_game_data | Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters | DXX-Rebirth | fixed |
-| C0354 | `main/gamesave.c` load_game_data | Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered | DXX-Rebirth | open |
-| C0335 | `main/gamesave.c` load_game_data | Reactor and wall trigger link counts and segment/side values are not checked | DXX-Rebirth | open |
+| C0354 | `main/gamesave.c` load_game_data | Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered | DXX-Rebirth | fixed |
+| C0335 | `main/gamesave.c` load_game_data | Reactor and wall trigger link counts and segment/side values are not checked | DXX-Rebirth | fixed |
 | C0355 | `main/gamesave.c` load_game_data | Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays | DXX-Rebirth | open |
 | P01 | `main/gamesave.c` load_game_data | Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly |  | fixed |
 | C0347 | `main/gamesave.c` load_game_data | Object with negative segment number in a level writes Segments[-1] | DXX-Rebirth | open |
@@ -1457,66 +1457,6 @@ cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
 /* verify_object */
 if ( obj->render_type == RT_POLYOBJ && obj->rtype.pobj_info.model_num >= 0
      && obj->rtype.pobj_info.model_num < N_save_pof_names ) {
-```
-
-### C0354. Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered
-
-`main/gamesave.c` load_game_data, line 1050 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 2659400a9](https://github.com/dxx-rebirth/dxx-rebirth/commit/2659400a9753591b560a07ae7e368aa14655c481)
-
-num_links, seg[] and side[] of every trigger are taken from the level file as they are. do_link, do_il_on, do_il_off and do_matcen in switch.c loop num_links times over the 10 entry seg[]/side[] arrays (num_links > 10 reads into the next trigger and past Triggers[100]) and pass &Segments[seg[i]] and side[i] to wall_toggle / wall_illusion_on/off / trigger_matcen without any check (Assert compiles to nothing). wall_toggle reads seg->sides[side].wall_num and then writes Walls[] state; wall_illusion_off/on also follow seg->children[side] and write Walls[].flags. A broken or hostile level therefore reads and writes outside Segments/Walls when the player flies through the trigger. triggers_howmany itself is not limited to MAX_TRIGGERS either.
-
-Ours:
-```c
-Triggers[i].num_links = read_short(LoadFile);
-for (j=0; j<MAX_WALLS_PER_LINK; j++ )	
-	Triggers[i].seg[j] = read_short(LoadFile);
-...
-for (i=0;i<Triggers[trigger_num].num_links;i++) {
-	wall_toggle(&Segments[Triggers[trigger_num].seg[i]], Triggers[trigger_num].side[i]);
-```
-
-Proposed repair:
-```c
-/* after the side[] loop */
-if (Triggers[i].num_links < 0 || Triggers[i].num_links > MAX_WALLS_PER_LINK)
-	Triggers[i].num_links = 0;
-for (j=0; j<Triggers[i].num_links; j++) {
-	if (Triggers[i].seg[j] < 0 || Triggers[i].seg[j] > Highest_segment_index) {
-		Triggers[i].num_links = j;
-		break;
-	}
-	if (Triggers[i].side[j] < 0 || Triggers[i].side[j] >= MAX_SIDES_PER_SEGMENT)
-		Triggers[i].side[j] = 0;
-}
-```
-
-### C0335. Reactor and wall trigger link counts and segment/side values are not checked
-
-`main/gamesave.c` load_game_data, line 1064 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth c464ddeae](https://github.com/dxx-rebirth/dxx-rebirth/commit/c464ddeae137e2e488b9268c40ae1a2dea564c13), [DXX-Rebirth 887cc34d1](https://github.com/dxx-rebirth/dxx-rebirth/commit/887cc34d1e959f1d300ba9f61eabebb41d597740)
-
-ControlCenterTriggers is read raw (control_sizeof 42 in stock files) and Triggers[i].num_links, seg[] and side[] with read_short, all unchecked. do_controlcen_destroyed_stuff (cntrlcen.c:216), newdemo.c:2083 and do_link/do_matcen/do_il_on/do_il_off (switch.c:203-250) loop to num_links over seg[10]/side[10], so num_links > 10 reads past the arrays into the next structure or global, and a seg outside 0..Highest_segment_index or side outside 0..5 makes wall_toggle use a pointer outside Segments and then index Walls with whatever it finds, and wall_open_door writes there. Stock maxima: 4 reactor links, 9 trigger links.
-
-Ours:
-```c
-ControlCenterTriggers.num_links = read_short( LoadFile );
-...
-Triggers[i].num_links = read_short(LoadFile);
-...
-for (i=0;i<ControlCenterTriggers.num_links;i++)
-	wall_toggle(&Segments[ControlCenterTriggers.seg[i]], ControlCenterTriggers.side[i]);
-```
-
-Proposed repair:
-```c
-/* after the reactor and trigger blocks; same for each Triggers[i] */
-if (ControlCenterTriggers.num_links > MAX_WALLS_PER_LINK)
-	ControlCenterTriggers.num_links = MAX_WALLS_PER_LINK;
-for (j=0; j<ControlCenterTriggers.num_links; j++)
-	if (ControlCenterTriggers.seg[j] < 0 || ControlCenterTriggers.seg[j] > Highest_segment_index ||
-	    ControlCenterTriggers.side[j] < 0 || ControlCenterTriggers.side[j] >= MAX_SIDES_PER_SEGMENT) {
-		ControlCenterTriggers.num_links = j;	//drop the rest
-		break;
-	}
 ```
 
 ### C0355. Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays
@@ -3588,6 +3528,22 @@ load_game_data reads game_fileinfo.walls_howmany records into Walls[MAX_WALLS=17
 Fixed by the commit "Reject level files with unexpected record sizes".
 
 For version >= 20 walls_sizeof, doors_sizeof and matcen_sizeof come from the file and are passed to cfread into one element; the Asserts that compare them with sizeof are compiled out. A larger size spills into the following elements, and for the last element of a full array (Walls[174], ActiveDoors[49], RobotCenters[19]) past the array; a huge size writes far beyond. Versions above 25 are accepted (only < 22 is rejected); Rebirth reads D1 version 26 matcens as 20 bytes and triggers in a different layout, which our code would read with the 16 byte v25 layout, giving wrong matcen fields. Whether D1 version 26 levels exist in practice is not settled.
+
+### C0354. Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered
+
+`main/gamesave.c` load_game_data, line 1050 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 2659400a9](https://github.com/dxx-rebirth/dxx-rebirth/commit/2659400a9753591b560a07ae7e368aa14655c481)
+
+Fixed by the commit "Check trigger and reactor links of a level", together with another entry.
+
+num_links, seg[] and side[] of every trigger are taken from the level file as they are. do_link, do_il_on, do_il_off and do_matcen in switch.c loop num_links times over the 10 entry seg[]/side[] arrays (num_links > 10 reads into the next trigger and past Triggers[100]) and pass &Segments[seg[i]] and side[i] to wall_toggle / wall_illusion_on/off / trigger_matcen without any check (Assert compiles to nothing). wall_toggle reads seg->sides[side].wall_num and then writes Walls[] state; wall_illusion_off/on also follow seg->children[side] and write Walls[].flags. A broken or hostile level therefore reads and writes outside Segments/Walls when the player flies through the trigger. triggers_howmany itself is not limited to MAX_TRIGGERS either.
+
+### C0335. Reactor and wall trigger link counts and segment/side values are not checked
+
+`main/gamesave.c` load_game_data, line 1064 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth c464ddeae](https://github.com/dxx-rebirth/dxx-rebirth/commit/c464ddeae137e2e488b9268c40ae1a2dea564c13), [DXX-Rebirth 887cc34d1](https://github.com/dxx-rebirth/dxx-rebirth/commit/887cc34d1e959f1d300ba9f61eabebb41d597740)
+
+Fixed by the commit "Check trigger and reactor links of a level".
+
+ControlCenterTriggers is read raw (control_sizeof 42 in stock files) and Triggers[i].num_links, seg[] and side[] with read_short, all unchecked. do_controlcen_destroyed_stuff (cntrlcen.c:216), newdemo.c:2083 and do_link/do_matcen/do_il_on/do_il_off (switch.c:203-250) loop to num_links over seg[10]/side[10], so num_links > 10 reads past the arrays into the next structure or global, and a seg outside 0..Highest_segment_index or side outside 0..5 makes wall_toggle use a pointer outside Segments and then index Walls with whatever it finds, and wall_open_door writes there. Stock maxima: 4 reactor links, 9 trigger links.
 
 ### P01. Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly
 
