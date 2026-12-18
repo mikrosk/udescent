@@ -1345,7 +1345,7 @@ void controls_read_all()
 	ctime = timer_get_fixed_seconds();
 
 	//---------  Read Joystick -----------
-	if ( LastReadTime + JOYSTICK_READ_TIME > ctime ) {
+	if ( (Config_control_type==CONTROL_JOYSTICK) && (LastReadTime + JOYSTICK_READ_TIME > ctime) ) {
 		if ((ctime < 0) && (LastReadTime > 0))
 			LastReadTime = ctime;
 		use_joystick=1;
