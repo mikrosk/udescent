@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-255 fixed, 89 open, 74 open and waiting for a decision.
+257 fixed, 87 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -189,8 +189,8 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0335 | `main/gamesave.c` load_game_data | Reactor and wall trigger link counts and segment/side values are not checked | DXX-Rebirth | fixed |
 | C0355 | `main/gamesave.c` load_game_data | Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays | DXX-Rebirth | open |
 | P01 | `main/gamesave.c` load_game_data | Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly |  | fixed |
-| C0347 | `main/gamesave.c` load_game_data | Object with negative segment number in a level writes Segments[-1] | DXX-Rebirth | open |
-| C0364 | `main/gamesave.c` load_game_data | Object with negative segment in a level is linked into Segments[negative] | DXX-Rebirth | open |
+| C0347 | `main/gamesave.c` load_game_data | Object with negative segment number in a level writes Segments[-1] | DXX-Rebirth | fixed |
+| C0364 | `main/gamesave.c` load_game_data | Object with negative segment in a level is linked into Segments[negative] | DXX-Rebirth | fixed |
 | C0351 | `main/gamesave.c` load_game_data | Muzzle flash fired before a level change lights spots of the new level | DXX-Rebirth | fixed |
 | C0359 | `main/gamesave.c` load_game_data | Wall explosion still running at level change continues on the new level, corrupts segments | DXX-Rebirth | fixed |
 | C0333 | `main/gamesave.c` load_game_data | Door wall without a back wall or child segment makes door code write out of bounds | DXX-Rebirth | open |
@@ -1489,51 +1489,6 @@ for (j=0; j<ControlCenterTriggers.num_links; j++)
 		ControlCenterTriggers.num_links = j;
 		break;
 	}
-```
-
-### C0347. Object with negative segment number in a level writes Segments[-1]
-
-`main/gamesave.c` load_game_data, line 1111 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 148c0f44c](https://github.com/dxx-rebirth/dxx-rebirth/commit/148c0f44c8579efe5babcde15b0e144e6b96eaad)
-
-read_object reads segnum with read_short; the bogus-object test only rejects values above Highest_segment_index. An object with segnum -1 (or any negative value) is passed to obj_link, whose range Assert is compiled out, and it writes Segments[segnum].objects before the array.
-
-Ours:
-```c
-if (objsegnum > Highest_segment_index)		//bogus object
-	Objects[i].type = OBJ_NONE;
-else {
-	Objects[i].segnum = -1;			//avoid Assert()
-	obj_link(i,objsegnum);
-}
-```
-
-Proposed repair:
-```c
-if (objsegnum < 0 || objsegnum > Highest_segment_index)		//bogus object
-	Objects[i].type = OBJ_NONE;
-```
-
-### C0364. Object with negative segment in a level is linked into Segments[negative]
-
-`main/gamesave.c` load_game_data, line 1111 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 703b15ec5](https://github.com/dxx-rebirth/dxx-rebirth/commit/703b15ec53f572c3ac1d020613993191641ba326)
-
-obj->segnum is a short read from the file; load_game_data only rejects values above Highest_segment_index. A negative value (other than via OBJ_NONE) goes to obj_link(i,objsegnum), which links the object into Segments[objsegnum].objects, writing before the Segments array, and every later use of the object's segment reads out of range.
-
-Ours:
-```c
-int objsegnum = Objects[i].segnum;
-
-if (objsegnum > Highest_segment_index)		//bogus object
-	Objects[i].type = OBJ_NONE;
-else {
-	Objects[i].segnum = -1;			//avoid Assert()
-	obj_link(i,objsegnum);
-```
-
-Proposed repair:
-```c
-if (objsegnum < 0 || objsegnum > Highest_segment_index)		//bogus object
-	Objects[i].type = OBJ_NONE;
 ```
 
 ### C0333. Door wall without a back wall or child segment makes door code write out of bounds
@@ -3552,6 +3507,22 @@ ControlCenterTriggers is read raw (control_sizeof 42 in stock files) and Trigger
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found while porting: main/gamesave.c:1451, 1453: stray ";" after two for loops: reactor triggers of level files whose record is not 42 bytes long are read wrongly and one value is written past the array. The fix removes the two semicolons.
+
+### C0347. Object with negative segment number in a level writes Segments[-1]
+
+`main/gamesave.c` load_game_data, line 1111 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 148c0f44c](https://github.com/dxx-rebirth/dxx-rebirth/commit/148c0f44c8579efe5babcde15b0e144e6b96eaad)
+
+Fixed by the commit "Drop level objects with a negative segment".
+
+read_object reads segnum with read_short; the bogus-object test only rejects values above Highest_segment_index. An object with segnum -1 (or any negative value) is passed to obj_link, whose range Assert is compiled out, and it writes Segments[segnum].objects before the array.
+
+### C0364. Object with negative segment in a level is linked into Segments[negative]
+
+`main/gamesave.c` load_game_data, line 1111 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 703b15ec5](https://github.com/dxx-rebirth/dxx-rebirth/commit/703b15ec53f572c3ac1d020613993191641ba326)
+
+Fixed by the commit "Drop level objects with a negative segment", together with another entry.
+
+obj->segnum is a short read from the file; load_game_data only rejects values above Highest_segment_index. A negative value (other than via OBJ_NONE) goes to obj_link(i,objsegnum), which links the object into Segments[objsegnum].objects, writing before the Segments array, and every later use of the object's segment reads out of range.
 
 ### C0351. Muzzle flash fired before a level change lights spots of the new level
 
