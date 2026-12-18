@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-154 fixed, 181 open, 83 open and waiting for a decision.
+155 fixed, 180 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -327,7 +327,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0591 | `main/newdemo.c` newdemo_read_frame_information | Homing warning in demo playback always beeps at the fastest rate | DXX-Redux | fixed |
 | C0595 | `main/newdemo.c` newdemo_read_frame_information | Demo stays in letterbox view after jumping to the start while dead | DXX-Rebirth | fixed |
 | C0576 | `main/newdemo.c` newdemo_goto_end | Go-to-end on a truncated demo uses unset locals and ignores read errors | DXX-Rebirth | open |
-| C0577 | `main/newdemo.c` newdemo_goto_end | After go-to-end in a network demo cloaked opponents are drawn uncloaked | DXX-Rebirth | open |
+| C0577 | `main/newdemo.c` newdemo_goto_end | After go-to-end in a network demo cloaked opponents are drawn uncloaked | DXX-Rebirth | fixed |
 | C0578 | `main/newdemo.c` newdemo_playback_one_frame | Demo playback style chosen from a wrapped fix multiply after 0.42 s | DXX-Rebirth | open |
 | C0599 | `main/newdemo.c` newdemo_start_recording | Starting demo recording in an unwritable directory crashes | DXX-Rebirth | fixed |
 | C0584 | `main/newdemo.c` newdemo_start_playback | Demo plays in rear view when the game was quit or the last demo ended in rear view | DXX-Rebirth | fixed |
@@ -3813,33 +3813,6 @@ if (nd_bad_read || byte_count <= 0) {
 }
 ```
 
-### C0577. After go-to-end in a network demo cloaked opponents are drawn uncloaked
-
-`main/newdemo.c` newdemo_goto_end, line 2932 · wrong drawing · demo file · source: [DXX-Rebirth d57c2981c](https://github.com/dxx-rebirth/dxx-rebirth/commit/d57c2981c251f640d5b87d4e08b6019fa63105f1)
-
-The registered newdemo_goto_end reads the cloak mask from the trailer into Newdemo_players_cloaked but does not set PLAYER_FLAGS_CLOAKED in Players[i].flags (the SHAREWARE variant above it does). newdemo_playback_one_frame only refreshes cloak_time from the mask, and object.c draws a player cloaked only when Players[obj->id].flags has PLAYER_FLAGS_CLOAKED, so an opponent whose MULTI_CLOAK event was skipped by the jump is drawn uncloaked until the next cloak event. Needs a demo recorded in a network game (e.g. with DOS 1.5).
-
-Ours:
-```c
-if (Newdemo_game_mode & GM_MULTI)
-	nd_read_byte(&Newdemo_players_cloaked);
-else
-	nd_read_byte(&bbyte);
-```
-
-Proposed repair:
-```c
-if (Newdemo_game_mode & GM_MULTI) {
-	nd_read_byte(&Newdemo_players_cloaked);
-	for (i = 0; i < MAX_PLAYERS; i++)
-		if (Newdemo_players_cloaked & (1 << i))
-			Players[i].flags |= PLAYER_FLAGS_CLOAKED;
-		else
-			Players[i].flags &= ~PLAYER_FLAGS_CLOAKED;
-} else
-	nd_read_byte(&bbyte);
-```
-
 ### C0578. Demo playback style chosen from a wrapped fix multiply after 0.42 s
 
 `main/newdemo.c` newdemo_playback_one_frame, line 3267 · minor · demo file · source: [DXX-Rebirth 5eaf164d7](https://github.com/dxx-rebirth/dxx-rebirth/commit/5eaf164d724276bc45ea553098194fa7c2693d8a)
@@ -5909,6 +5882,14 @@ newdemo_record_homing_distance stores the distance in whole units (distance>>16 
 Fixed by the commit "Keep the real cockpit when a demo enters letterbox".
 
 The LETTERBOX event saves Cockpit_mode in a static before switching to CM_LETTERBOX, without checking whether the cockpit is already letterbox. newdemo_goto_beginning (Ctrl+Left, or rewinding within the first 10 frames) does not restore the cockpit. If the user does that while the recorded player is dead, Cockpit_mode stays CM_LETTERBOX; at the next recorded death saved_letter_cockpit becomes CM_LETTERBOX, and the following RESTORE_COCKPIT selects letterbox again, so the rest of the demo plays without cockpit. The rewind branch of RESTORE_COCKPIT has the same unchecked save.
+
+### C0577. After go-to-end in a network demo cloaked opponents are drawn uncloaked
+
+`main/newdemo.c` newdemo_goto_end, line 2932 · wrong drawing · demo file · source: [DXX-Rebirth d57c2981c](https://github.com/dxx-rebirth/dxx-rebirth/commit/d57c2981c251f640d5b87d4e08b6019fa63105f1)
+
+Fixed by the commit "Restore opponent cloaking after a jump to demo end".
+
+The registered newdemo_goto_end reads the cloak mask from the trailer into Newdemo_players_cloaked but does not set PLAYER_FLAGS_CLOAKED in Players[i].flags (the SHAREWARE variant above it does). newdemo_playback_one_frame only refreshes cloak_time from the mask, and object.c draws a player cloaked only when Players[obj->id].flags has PLAYER_FLAGS_CLOAKED, so an opponent whose MULTI_CLOAK event was skipped by the jump is drawn uncloaked until the next cloak event. Needs a demo recorded in a network game (e.g. with DOS 1.5).
 
 ### C0599. Starting demo recording in an unwritable directory crashes
 
