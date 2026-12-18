@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-182 fixed, 153 open, 83 open and waiting for a decision.
+183 fixed, 152 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -72,7 +72,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | fixed |
 | C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | fixed |
 | C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | fixed |
-| C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | open |
+| C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | fixed |
 | C0130 | `main/ai.c` init_boss_segments | Boss area over 99 segments writes past the boss teleport/gate segment lists | DXX-Rebirth | fixed |
 | C0128 | `main/ai.c` teleport_boss | Boss made by a robot maker or dropped by a robot teleports into a stale segment | DXX-Rebirth | fixed |
 | C0126 | `main/ai.c` ai_do_actual_firing_stuff | Robot gun number from the level file unchecked: writes outside Ai_local_info goal states | DXX-Rebirth | open |
@@ -1123,32 +1123,6 @@ In state_restore_all after reading the objects:
 			if ((ubyte)aip->GOAL_STATE > AIS_ERR_) aip->GOAL_STATE = AIS_REST;
 			if ((ubyte)aip->CURRENT_STATE > AIS_ERR_) aip->CURRENT_STATE = AIS_REST;
 		}
-```
-
-### C0101. Exit path cheat reads Walls[-1] for every solid side the path search tests
-
-`main/ai.c` ai_door_is_openable, line 1980 · minor · normal play, 1.5 data · source: [DXX-Rebirth 1312369c9](https://github.com/dxx-rebirth/dxx-rebirth/commit/1312369c942a447737ce0413e87d49abd724e1b9)
-
-The exit path cheat (game.c, SHOW_EXIT_PATH and FINAL_CHEATS are defined) calls create_special_path -> mark_player_path_to_segment -> create_path_points with ConsoleObject. For every side without the fly flag create_path_points calls ai_door_is_openable, and the ConsoleObject branch indexes Walls with wall_num without testing -1, so each solid side reads Walls[-1].type, 8 bytes before Walls. In the current x86 binary that byte is WallAnims[29] offset 62 (nm: WallAnims ends where Num_walls/Walls begin), and the 1.5 pig has only 26 wall anims, so it is 0 and the test fails harmlessly. With another layout (m68k build, other compiler) a value of 1 (WALL_DOOR) would make the BFS take child -1 into visited[-1] and Segments[-1]. The robot branch below already checks wall_num != -1.
-
-Ours:
-```c
-if (objp == ConsoleObject) {
-	int	wall_num = segp->sides[sidenum].wall_num;
-
-	if (Walls[wall_num].type == WALL_DOOR)
-		return 1;
-}
-```
-
-Proposed repair:
-```c
-if (objp == ConsoleObject) {
-	int	wall_num = segp->sides[sidenum].wall_num;
-
-	if ((wall_num != -1) && (Walls[wall_num].type == WALL_DOOR))
-		return 1;
-}
 ```
 
 ### C0126. Robot gun number from the level file unchecked: writes outside Ai_local_info goal states
@@ -4500,6 +4474,14 @@ move_around_player picks one of four evasion directions from FrameCount; dir_cha
 Fixed by the commit "Test the player's cloak in robot shot evasion".
 
 The test meant to stop the fast evasion when the player is cloaked uses ConsoleObject->flags, the object's ubyte flags, with PLAYER_FLAGS_CLOAKED (2048, player.h). The result is always 0, so the condition is always true and a robot that evades a shot scales its evasion by evade speed and shield ratio even when it cannot see the cloaked player. The player's cloak state is in Players[Player_num].flags.
+
+### C0101. Exit path cheat reads Walls[-1] for every solid side the path search tests
+
+`main/ai.c` ai_door_is_openable, line 1980 · minor · normal play, 1.5 data · source: [DXX-Rebirth 1312369c9](https://github.com/dxx-rebirth/dxx-rebirth/commit/1312369c942a447737ce0413e87d49abd724e1b9)
+
+Fixed by the commit "Check for a wall before testing the player's door".
+
+The exit path cheat (game.c, SHOW_EXIT_PATH and FINAL_CHEATS are defined) calls create_special_path -> mark_player_path_to_segment -> create_path_points with ConsoleObject. For every side without the fly flag create_path_points calls ai_door_is_openable, and the ConsoleObject branch indexes Walls with wall_num without testing -1, so each solid side reads Walls[-1].type, 8 bytes before Walls. In the current x86 binary that byte is WallAnims[29] offset 62 (nm: WallAnims ends where Num_walls/Walls begin), and the 1.5 pig has only 26 wall anims, so it is 0 and the test fails harmlessly. With another layout (m68k build, other compiler) a value of 1 (WALL_DOOR) would make the BFS take child -1 into visited[-1] and Segments[-1]. The robot branch below already checks wall_num != -1.
 
 ### C0130. Boss area over 99 segments writes past the boss teleport/gate segment lists
 

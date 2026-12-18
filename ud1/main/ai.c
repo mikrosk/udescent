@@ -1981,7 +1981,7 @@ int ai_door_is_openable(object *objp, segment *segp, int sidenum)
 	if (objp == ConsoleObject) {
 		int	wall_num = segp->sides[sidenum].wall_num;
 
-		if (Walls[wall_num].type == WALL_DOOR)
+		if ((wall_num != -1) && (Walls[wall_num].type == WALL_DOOR))
 			return 1;
 	}
 
