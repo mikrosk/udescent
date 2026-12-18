@@ -642,6 +642,7 @@ void read_object(object *obj,CFILE *f,int version)
 
 	obj->segnum				= read_short(f);
 	obj->attached_obj		= -1;
+	obj->matcen_creator		= 0;
 
 	read_vector(&obj->pos,f);
 	read_matrix(&obj->orient,f);
