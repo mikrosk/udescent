@@ -354,6 +354,7 @@ void check_trigger(segment *seg, short side, short objnum)
 			csegp = &Segments[seg->children[side]];
 			cside = find_connect_side(seg, csegp);
 			Assert(cside != -1);
+			if ( cside == -1 ) return;
 		
 			wall_num = csegp->sides[cside].wall_num;
 			if ( wall_num == -1 ) return;

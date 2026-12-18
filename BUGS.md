@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-220 fixed, 117 open, 81 open and waiting for a decision.
+221 fixed, 116 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -380,7 +380,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | fixed |
 | C0732 | `main/switch.c` do_link | Trigger links with bad segment or side numbers index out of bounds | DXX-Rebirth | open |
 | C0730 | `main/switch.c` check_trigger_sub | Energy drain trigger makes player energy negative | DXX-Rebirth | fixed |
-| C0728 | `main/switch.c` check_trigger | One-shot trigger clears a bit in memory before Triggers[] in custom levels | DXX-Rebirth | open |
+| C0728 | `main/switch.c` check_trigger | One-shot trigger clears a bit in memory before Triggers[] in custom levels | DXX-Rebirth | fixed |
 | C0737 | `main/terrain.c` load_terrain | Terrain height map larger than 64 overflows save_row[] | DXX-Rebirth | fixed |
 | C0736 | `main/terrain.c` load_terrain | Non-square terrain height map wider than tall corrupts the heap | DXX-Rebirth | fixed |
 | H10 | `main/terrain.c` get_pnt | Exit sequence terrain lighting reads past the end of the height map | D1X bugfix | fixed |
@@ -3031,32 +3031,6 @@ for (j=0; j<Triggers[i].num_links; j++)
 		Triggers[i].num_links = j;
 ```
 
-### C0728. One-shot trigger clears a bit in memory before Triggers[] in custom levels
-
-`main/switch.c` check_trigger, line 360 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth a20551191](https://github.com/dxx-rebirth/dxx-rebirth/commit/a20551191afc87b4fc7e2afdeb97c254458f0984)
-
-For a trigger with TRIGGER_ONE_SHOT the code looks at the wall on the other side of the side. When that wall exists but has no trigger (the usual case for a door that carries a trigger on one side only), Walls[wall_num].trigger is -1 and Triggers[-1].flags &= ~TRIGGER_ON clears bit 4 of a short 53 bytes before Triggers, in whatever global the linker put there. A cside of -1 (one-way connection in a broken level) indexes sides[-1]. TRIGGER_ON is never read anywhere in our code, so the whole block has no effect beyond these writes. None of the 30 levels of the 1.5 hog has a one-shot trigger (checked by parsing the RDL files), so only levels by others reach it.
-
-Ours:
-```c
-if (Triggers[trigger_num].flags & TRIGGER_ONE_SHOT) {
-	Triggers[trigger_num].flags &= ~TRIGGER_ON;
-	csegp = &Segments[seg->children[side]];
-	cside = find_connect_side(seg, csegp);
-	Assert(cside != -1);
-	wall_num = csegp->sides[cside].wall_num;
-	if ( wall_num == -1 ) return;
-	ctrigger_num = Walls[wall_num].trigger;
-	Triggers[ctrigger_num].flags &= ~TRIGGER_ON;
-}
-```
-
-Proposed repair:
-```c
-delete the whole  if (Triggers[trigger_num].flags & TRIGGER_ONE_SHOT) { ... }  block
-(TRIGGER_ON is written only here and never read)
-```
-
 ### C0742. Briefing parser loops skip to newline without an end test and run off the text
 
 `main/titles.c` get_message_num, line 631 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 6dc900f51](https://github.com/dxx-rebirth/dxx-rebirth/commit/6dc900f51d90cb33e95f99d0b880091b5ad4ec0f), [DXX-Rebirth 1335af4b5](https://github.com/dxx-rebirth/dxx-rebirth/commit/1335af4b5127688e1d8654a1e42f066ce452d8b3)
@@ -4975,6 +4949,14 @@ The restore overwrites Cheats_enabled and Game_turbo_mode, and for version 7 sav
 Fixed by the commit "Stop energy drain triggers at zero energy".
 
 TRIGGER_ENERGY_DRAIN subtracts value from the energy with no lower limit, so repeated passes give negative energy. The HUD and status bar then print a negative number; the gauge drawing clamps its coordinates, so nothing is drawn out of bounds. Pickups and energy centres start from the negative value. No level of the 1.5 hog has an energy drain trigger (checked by parsing the RDL files).
+
+### C0728. One-shot trigger clears a bit in memory before Triggers[] in custom levels
+
+`main/switch.c` check_trigger, line 360 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth a20551191](https://github.com/dxx-rebirth/dxx-rebirth/commit/a20551191afc87b4fc7e2afdeb97c254458f0984)
+
+Fixed by the commit "Stop one-shot triggers at a one-way connection".
+
+For a trigger with TRIGGER_ONE_SHOT the code looks at the wall on the other side of the side. When that wall exists but has no trigger (the usual case for a door that carries a trigger on one side only), Walls[wall_num].trigger is -1 and Triggers[-1].flags &= ~TRIGGER_ON clears bit 4 of a short 53 bytes before Triggers, in whatever global the linker put there. A cside of -1 (one-way connection in a broken level) indexes sides[-1]. TRIGGER_ON is never read anywhere in our code, so the whole block has no effect beyond these writes. None of the 30 levels of the 1.5 hog has a one-shot trigger (checked by parsing the RDL files), so only levels by others reach it.
 
 ### C0737. Terrain height map larger than 64 overflows save_row[]
 
