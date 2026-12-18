@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-252 fixed, 92 open, 74 open and waiting for a decision.
+253 fixed, 91 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -184,7 +184,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0357 | `main/gamesave.c` load_game_data | Level pof name count and model numbers unchecked: global overrun and out-of-range name read | DXX-Rebirth | open |
 | C0324 | `main/gamesave.c` load_game_data | Level with too many objects, walls, doors, triggers or matcens overruns the global arrays | Chocolate Descent, DXX-Redux | fixed |
 | C0783 | `main/gamesave.c` load_game_data | Level with more than 175 walls overwrites memory behind Walls[] while loading | DXX-Rebirth, DXX-Redux | fixed |
-| C0346 | `main/gamesave.c` load_game_data | Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters | DXX-Rebirth | open |
+| C0346 | `main/gamesave.c` load_game_data | Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters | DXX-Rebirth | fixed |
 | C0354 | `main/gamesave.c` load_game_data | Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered | DXX-Rebirth | open |
 | C0335 | `main/gamesave.c` load_game_data | Reactor and wall trigger link counts and segment/side values are not checked | DXX-Rebirth | open |
 | C0355 | `main/gamesave.c` load_game_data | Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays | DXX-Rebirth | open |
@@ -1457,30 +1457,6 @@ cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
 /* verify_object */
 if ( obj->render_type == RT_POLYOBJ && obj->rtype.pobj_info.model_num >= 0
      && obj->rtype.pobj_info.model_num < N_save_pof_names ) {
-```
-
-### C0346. Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters
-
-`main/gamesave.c` load_game_data, line 950 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 0837b91f5](https://github.com/dxx-rebirth/dxx-rebirth/commit/0837b91f53dc5361682ff0bc2ac9ae378ec7080f)
-
-For version >= 20 walls_sizeof, doors_sizeof and matcen_sizeof come from the file and are passed to cfread into one element; the Asserts that compare them with sizeof are compiled out. A larger size spills into the following elements, and for the last element of a full array (Walls[174], ActiveDoors[49], RobotCenters[19]) past the array; a huge size writes far beyond. Versions above 25 are accepted (only < 22 is rejected); Rebirth reads D1 version 26 matcens as 20 bytes and triggers in a different layout, which our code would read with the 16 byte v25 layout, giving wrong matcen fields. Whether D1 version 26 levels exist in practice is not settled.
-
-Ours:
-```c
-Assert(sizeof(Walls[i]) == game_fileinfo.walls_sizeof);
-
-if (cfread(&Walls[i], game_fileinfo.walls_sizeof, 1,LoadFile)!=1)
-...
-Assert( sizeof(RobotCenters[i]) == game_fileinfo.matcen_sizeof );
-if (cfread(&RobotCenters[i], game_fileinfo.matcen_sizeof,1,LoadFile)!=1)
-```
-
-Proposed repair:
-```c
-/* replace the three Asserts */
-if (game_fileinfo.walls_sizeof != sizeof(wall))
-	Error("Bad wall record size %d in %s", game_fileinfo.walls_sizeof, Gamesave_current_filename);
-/* likewise doors_sizeof vs sizeof(active_door), matcen_sizeof vs sizeof(matcen_info) */
 ```
 
 ### C0354. Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered
@@ -3604,6 +3580,14 @@ object_howmany, walls_howmany, doors_howmany, triggers_howmany and matcen_howman
 Fixed by the commit "Reject levels that exceed the object or wall limits", together with another entry.
 
 load_game_data reads game_fileinfo.walls_howmany records into Walls[MAX_WALLS=175] with no bound (the sizeof check is an Assert, compiled out), then sets Num_walls to it; reset_walls then skips its loop. A custom level with more than 175 walls (Rebirth raised the limit to 255 for the BRDECON level) or a damaged count writes past Walls[] into the following globals. side.wall_num is a short, so the level format itself allows more. Same pattern for fuel centres: fuelcen_create/matcen_create append to Station[MAX_NUM_FUELCENS=50] guarded only by an Assert, so a level with more than 50 special segments overruns Station[]. Only state.c checks Num_walls (for savegames). Raising the limits alone (their fix) is not enough against damaged files; a bound check is needed.
+
+### C0346. Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters
+
+`main/gamesave.c` load_game_data, line 950 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 0837b91f5](https://github.com/dxx-rebirth/dxx-rebirth/commit/0837b91f53dc5361682ff0bc2ac9ae378ec7080f)
+
+Fixed by the commit "Reject level files with unexpected record sizes".
+
+For version >= 20 walls_sizeof, doors_sizeof and matcen_sizeof come from the file and are passed to cfread into one element; the Asserts that compare them with sizeof are compiled out. A larger size spills into the following elements, and for the last element of a full array (Walls[174], ActiveDoors[49], RobotCenters[19]) past the array; a huge size writes far beyond. Versions above 25 are accepted (only < 22 is rejected); Rebirth reads D1 version 26 matcens as 20 bytes and triggers in a different layout, which our code would read with the 16 byte v25 layout, giving wrong matcen fields. Whether D1 version 26 levels exist in practice is not settled.
 
 ### P01. Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly
 
