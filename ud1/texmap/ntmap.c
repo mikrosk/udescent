@@ -779,6 +779,8 @@ void ntmap_scanline_lighted_linear(grs_bitmap *srcb, int y, fix xleft, fix xrigh
 
 		switch (Lighting_enabled) {
 			case 0:
+				if ((fx_xleft < 0) && !Transparency_on)
+					fx_xleft = 0;
 				#ifdef NASM
 					c_tmap_scanline_lin_nolight();
 				#else

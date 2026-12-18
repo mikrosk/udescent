@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-184 fixed, 151 open, 83 open and waiting for a decision.
+185 fixed, 150 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -416,7 +416,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W07 | `mem/mem.c` mem_malloc | Memory statistic reads before the allocated block, so it is garbage |  | fixed |
 | C0021 | `texmap/ntmap.c` draw_tmap | Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays | Chocolate Descent | open |
 | A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | fixed |
-| C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | open |
+| C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | fixed |
 | C0031 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit transparent textures drawn linearly lose the rightmost pixel of each span | DXX-Rebirth, Chocolate Descent | open |
 | C0812 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256 | DXX-Rebirth | open |
 | C0813 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel | DXX-Rebirth, Chocolate Descent | open |
@@ -4024,33 +4024,6 @@ In draw_tmap, draw_tmap_flat and gr_upoly_tmap_ylr:
 and limit model polygons to 20 vertices when the models are loaded (see the model validation).
 ```
 
-### C0028. Unlit linear texture spans starting at x = -1 are one pixel too wide
-
-`texmap/tmap_lin.asm` asm_tmap_scanline_lin, line 135 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 612c439c7](https://github.com/InsanityBringer/ChocolateDescent/commit/612c439c7fde0556d799c069b3deae9eadd090d2)
-
-f2i floors, so a left edge just left of 0 (clip points rounded down, edge walk error) gives fx_xleft = -1. tmap_lin.asm clamps the start address to x = 0 but computes loop_count from the raw fx_xleft, and the opaque path draws loop_count+1 pixels: the span covers 0..xright+1. If xright is the right window edge, window_width+1 pixels are written, one byte past the row (into the next row, or past the canvas on the last row). tmap_ll.asm and tmap_per.asm use the clamped value. Reached by unlit opaque textures drawn linearly (segment deeper than Max_perspective_depth): stock DESCENT.PIG has the flare bitmaps (eclip 34, object texture 153) with BM_FLAG_NO_LIGHTING; the transparent unlit wall texture 328 takes the transparent path, where the count comes out right by accident. MAP.md P34 states the assembly corrects x = -1 itself; that holds for tmap_per/tmap_ll, not here.
-
-Ours:
-```asm
-	mov	eax,_fx_xleft
-	test	eax, eax
-	jns	eax_ok
-	sub	eax,eax
-eax_ok:
-	add	edi,eax
-...
-	mov	ebx,_fx_xleft
-	sub	eax,ebx
-	js	_none_to_do
-```
-
-Proposed repair:
-```asm
-In ntmap_scanline_lighted_linear, before the switch:
-	if (fx_xleft < 0)
-		fx_xleft = 0;
-```
-
 ### C0031. Unlit transparent textures drawn linearly lose the rightmost pixel of each span
 
 `texmap/tmap_lin.asm` asm_tmap_scanline_lin, line 240 · wrong drawing · normal play, 1.5 data · source: DXX-Rebirth, current code, Chocolate Descent, current code
@@ -5734,6 +5707,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A14 (texmap/tmap_lin.asm:173): the same limit as A13 (a span wider than 320 pixels: DOS draws only its first 320 pixels, on Linux the int 3 there kills the program), for textures drawn without light. The fix sets num_iters to 640.
+
+### C0028. Unlit linear texture spans starting at x = -1 are one pixel too wide
+
+`texmap/tmap_lin.asm` asm_tmap_scanline_lin, line 135 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 612c439c7](https://github.com/InsanityBringer/ChocolateDescent/commit/612c439c7fde0556d799c069b3deae9eadd090d2)
+
+Fixed by the commit "Start unlit linear spans at column 0, not -1".
+
+f2i floors, so a left edge just left of 0 (clip points rounded down, edge walk error) gives fx_xleft = -1. tmap_lin.asm clamps the start address to x = 0 but computes loop_count from the raw fx_xleft, and the opaque path draws loop_count+1 pixels: the span covers 0..xright+1. If xright is the right window edge, window_width+1 pixels are written, one byte past the row (into the next row, or past the canvas on the last row). tmap_ll.asm and tmap_per.asm use the clamped value. Reached by unlit opaque textures drawn linearly (segment deeper than Max_perspective_depth): stock DESCENT.PIG has the flare bitmaps (eclip 34, object texture 153) with BM_FLAG_NO_LIGHTING; the transparent unlit wall texture 328 takes the transparent path, where the count comes out right by accident. MAP.md P34 states the assembly corrects x = -1 itself; that holds for tmap_per/tmap_ll, not here.
 
 ### A13. Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320
 
