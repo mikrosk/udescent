@@ -730,7 +730,8 @@ void wall_illusion_off(segment *seg, int side)
 	}
 
 	Walls[seg->sides[side].wall_num].flags |= WALL_ILLUSION_OFF;
-	Walls[csegp->sides[cside].wall_num].flags |= WALL_ILLUSION_OFF;
+	if (csegp->sides[cside].wall_num != -1)
+		Walls[csegp->sides[cside].wall_num].flags |= WALL_ILLUSION_OFF;
 }
 
 //-----------------------------------------------------------------
@@ -751,7 +752,8 @@ void wall_illusion_on(segment *seg, int side)
 	}
 
 	Walls[seg->sides[side].wall_num].flags &= ~WALL_ILLUSION_OFF;
-	Walls[csegp->sides[cside].wall_num].flags &= ~WALL_ILLUSION_OFF;
+	if (csegp->sides[cside].wall_num != -1)
+		Walls[csegp->sides[cside].wall_num].flags &= ~WALL_ILLUSION_OFF;
 }
 
 //	-----------------------------------------------------------------------------
