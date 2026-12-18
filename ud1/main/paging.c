@@ -205,7 +205,7 @@ void paging_touch_weapon( int weapon_type )
 		PIGGY_PAGE_IN( Weapon_info[weapon_type].picture );
 	}		
 	
-	if ( Weapon_info[weapon_type].flash_vclip > -1 )
+	if ( (Weapon_info[weapon_type].flash_vclip > -1) && (Weapon_info[weapon_type].flash_vclip < VCLIP_MAXNUM) )
 		paging_touch_vclip(&Vclip[Weapon_info[weapon_type].flash_vclip]);
 	if ( Weapon_info[weapon_type].wall_hit_vclip > -1 )
 		paging_touch_vclip(&Vclip[Weapon_info[weapon_type].wall_hit_vclip]);

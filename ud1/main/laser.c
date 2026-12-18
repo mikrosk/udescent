@@ -344,7 +344,7 @@ int Laser_create_new( vms_vector * direction, vms_vector * position, int segnum,
 
 	if (( &Objects[parent] != Viewer ) && (Objects[parent].type != OBJ_WEAPON))	{
 		// Muzzle flash		
-		if (Weapon_info[obj->id].flash_vclip > -1 )
+		if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < VCLIP_MAXNUM))
 			object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
 	}
 
