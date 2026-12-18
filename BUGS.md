@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-223 fixed, 112 open, 83 open and waiting for a decision.
+224 fixed, 111 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -51,7 +51,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0018 | `arch/x86/inline.asm` gr_linear_rep_movsdm | Zero-width font character or empty picture makes the copy loops run 2^32 times | DXX-Rebirth | open |
 | C0019 | `arch/x86/inline.asm` gr_rle_decode_asm | RLE row without end code in a damaged pig writes past the decode buffer | DXX-Rebirth | open |
 | C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | fixed |
-| C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | open |
+| C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | fixed |
 | C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | open |
 | C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | fixed |
 | C0084 | `cfile/cfile.c` cfread | Negative size from a damaged file passes cfread's end check and overflows the buffer | Chocolate Descent | open |
@@ -801,40 +801,6 @@ Proposed repair:
 Give gr_rle_decode an end pointer for the destination (dest + row width) and stop the run there:
 int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
-```
-
-### C0808. Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash
-
-`arch/x86/inline.asm` gr_linear_darken, line 190 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 75062a8d9](https://github.com/dxx-rebirth/dxx-rebirth/commit/75062a8d96776312454ab15aa8cee949db1836a9)
-
-gr_linear_darken tests the count only after the first pixel (dec ecx / jnz), so 0 or a negative count runs about 2^32 times through memory. gr_uscanline passes x2-x1+1 unchecked; the unclipped darkened caller is nm_draw_background, which clips the box width to nm_background.bm_w and then draws gr_urect(x1+5,y2-5,x2,y2-5) and similar, i.e. counts of w-5 .. w-1. SCORES.PCX narrower than 6 pixels gives a count <= 0, and so does a SCORES.PCX that fails to load (the Assert is compiled out, nm_background.bm_w stays 0, w = 0). Stock data has a 320 wide SCORES.PCX and menu boxes are always wider, so a damaged or replaced descent.hog is needed. gr_rect (gauges) goes through gr_scanline, which orders x1/x2, so its count is at least 1. Not covered by C0018's repair, which handles the copy loops and decode_data_asm.
-
-Ours:
-```asm
-	inl	gr_linear_darken, edi, eax, ecx, edx
-	xor	ebx, ebx
-	mov	bh, al
-@gr_linear_darken_gld_loop:
-	mov	bl, [edi]
-	mov	al, [ebx+edx]
-	mov	[edi], al
-	inc	edi
-	dec	ecx
-	jnz	@gr_linear_darken_gld_loop
-```
-
-Proposed repair:
-```asm
-	inl	gr_linear_darken, edi, eax, ecx, edx
-	test	ecx, ecx
-	jle	@gr_linear_darken_gld_done
-	xor	ebx, ebx
-	mov	bh, al
-@gr_linear_darken_gld_loop:
-	...
-	jnz	@gr_linear_darken_gld_loop
-@gr_linear_darken_gld_done:
-	inlret
 ```
 
 ### C0079. Hog with a negative entry length or over 250 entries quits the game
@@ -3424,6 +3390,14 @@ BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the
 Fixed by the commit "Keep PCX decoding inside the target bitmap", together with another entry.
 
 pcx_read_bitmap accepts Xmax = Xmin-1 (xsize 0, malloc(0), bm_w 0). state.c scales the briefing picture of the next level into the thumbnail with scale_bitmap; with bm_w 0, u1 = i2f(-1), so the clipped u0/u1 are negative (about -0.06 and -0.99 for the -6..100 thumbnail box) and dtemp is 0, which selects scale_bitmap_asm. scale_row_asm_transparent takes the texel index with 'shr eax,16', so every pixel reads sbits[65535], 64 KB past the malloc(0) block (rowsize 0, so every row reads the same place): garbage thumbnail, or a fault if the heap ends there (guess). The C versions use the signed f2i and would read sbits[-1], also outside. Reaching it needs a custom mission hog with such a brief0N.pcx and no briefing text for that level (otherwise the briefing screen draws it first and stops in the known zero-count copy loop, C0018).
+
+### C0808. Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash
+
+`arch/x86/inline.asm` gr_linear_darken, line 190 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 75062a8d9](https://github.com/dxx-rebirth/dxx-rebirth/commit/75062a8d96776312454ab15aa8cee949db1836a9)
+
+Fixed by the commit "Darken nothing for a scanline count of 0 or less".
+
+gr_linear_darken tests the count only after the first pixel (dec ecx / jnz), so 0 or a negative count runs about 2^32 times through memory. gr_uscanline passes x2-x1+1 unchecked; the unclipped darkened caller is nm_draw_background, which clips the box width to nm_background.bm_w and then draws gr_urect(x1+5,y2-5,x2,y2-5) and similar, i.e. counts of w-5 .. w-1. SCORES.PCX narrower than 6 pixels gives a count <= 0, and so does a SCORES.PCX that fails to load (the Assert is compiled out, nm_background.bm_w stays 0, w = 0). Stock data has a 320 wide SCORES.PCX and menu boxes are always wider, so a damaged or replaced descent.hog is needed. gr_rect (gauges) goes through gr_scanline, which orders x1/x2, so its count is at least 1. Not covered by C0018's repair, which handles the copy loops and decode_data_asm.
 
 ### C0077. Last line of a text file without final newline is lost
 
