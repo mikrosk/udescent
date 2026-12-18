@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-224 fixed, 113 open, 81 open and waiting for a decision.
+225 fixed, 112 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -425,7 +425,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | fixed |
 | C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | fixed |
 | C0029 | `texmap/tmapflat.c` tmap_scanline_flat | Flat and cloaked polygon spans starting at x = -1 are one pixel too wide | DXX-Rebirth | fixed |
-| C0041 | `vecmat/vecmat.asm` vm_vec_avg | Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot | DXX-Rebirth | open |
+| C0041 | `vecmat/vecmat.asm` vm_vec_avg | Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot | DXX-Rebirth | fixed |
 | G26 | `vecmat/vecmat.asm` vm_vec_avg | C vector average rounds towards zero, original rounds down | D1X bugfix | open, see REVIEW.md |
 | T03 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 divides without an overflow check |  | open, see REVIEW.md |
 | A05 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 with divisor 0 returns to a garbage address | D1X bugfix | fixed |
@@ -3295,38 +3295,6 @@ skipa1:
 (same at skipa2)
 ```
 
-### C0041. Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot
-
-`vecmat/vecmat.asm` vm_vec_avg, line 305 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth f2994a314](https://github.com/dxx-rebirth/dxx-rebirth/commit/f2994a314f9add217fb342c1e9050782364753a2)
-
-vm_vec_avg adds the coordinates in 32 bits before sar, so two values whose sum exceeds +-32768.0 wrap to the opposite sign. boss_fits_in_seg (ai.c:2240) tests the boss at the average of a vertex and the segment centre, so in a custom level with the boss area beyond 16384 units on one axis those positions land far outside and segments the boss fits in are dropped from the teleport list; the collision point of a powerup pickup (game.c:3350) is also wrong there. Stock levels stay within 2338 units of the origin.
-
-Ours:
-```asm
-	for	ofs,<x,y,z>
-	 mov	ebx,[esi].ofs
-	 add	ebx,[edi].ofs
-	 sar	ebx,1
-	 mov	[eax].ofs,ebx
-	endm
-```
-
-Proposed repair:
-```asm
-	for	ofs,<x,y,z>	;ecx saved by push/pop around the loop
-	 mov	ebx,[esi].ofs
-	 mov	ecx,[edi].ofs
-	 sar	ebx,1
-	 sar	ecx,1
-	 add	ebx,ecx
-	 mov	ecx,[esi].ofs
-	 and	ecx,[edi].ofs
-	 and	ecx,1	;both odd: +1 keeps floor((a+b)/2)
-	 add	ebx,ecx
-	 mov	[eax].ofs,ebx
-	endm
-```
-
 ## Fixed
 
 ### C0048. Text ending in '&' runs past its terminator and draws leftover bytes
@@ -5104,6 +5072,14 @@ window_bottom is bm_h-1 (init_interface_vars_to_assembler). tmapfade uses jae, s
 Fixed by the commit "Start flat polygon spans at column 0, not -1".
 
 tmap_scanline_flat converts xleft with f2i, which gives -1 for xleft in (-1,0) (left clip rounding, edge walk error). tmap_flt.asm and tmapfade.asm clamp the start address to x = 0 but subtract the raw fx_xleft for the count, then draw count+1 pixels: the span covers 0..xright+1, and when xright is the right window edge window_width+1 bytes are written, one past the row (past the canvas on the last row). Reached by flat polygons (g3_draw_poly, models' flat faces), walls beyond Max_linear_depth drawn by draw_tmap_flat, and the darkening of cloaked objects. C0036/C0037/C0038 ask whether the clipper can pass a negative xleft: it can, the clip points lie on the x = -z plane and round either way.
+
+### C0041. Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot
+
+`vecmat/vecmat.asm` vm_vec_avg, line 305 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth f2994a314](https://github.com/dxx-rebirth/dxx-rebirth/commit/f2994a314f9add217fb342c1e9050782364753a2)
+
+Fixed by the commit "Average coordinates without overflow".
+
+vm_vec_avg adds the coordinates in 32 bits before sar, so two values whose sum exceeds +-32768.0 wrap to the opposite sign. boss_fits_in_seg (ai.c:2240) tests the boss at the average of a vertex and the segment centre, so in a custom level with the boss area beyond 16384 units on one axis those positions land far outside and segments the boss fits in are dropped from the teleport list; the collision point of a powerup pickup (game.c:3350) is also wrong there. Stock levels stay within 2338 units of the origin.
 
 ### A05. vm_vec_scale2 with divisor 0 returns to a garbage address
 
