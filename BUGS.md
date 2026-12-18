@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-123 fixed, 212 open, 83 open and waiting for a decision.
+125 fixed, 210 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -167,7 +167,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0311 | `main/game.c` ReadControls | Typing 10 characters into the level warp cheat writes past the stack buffer | DXX-Rebirth | fixed |
 | C0310 | `main/game.c` ReadControls | After the turbo cheat the next key is compared with a byte past new_cheats | DXX-Rebirth | fixed |
 | M01 | `main/game.c` GameLoop | The game clock overflows after 9.1 hours of play | descent-source mailing list, 1998 | open |
-| C0299 | `main/game.c` GameLoop | After a demo the fusion cannon charges silently and never overcharges for a long time | DXX-Rebirth | open |
+| C0299 | `main/game.c` GameLoop | After a demo the fusion cannon charges silently and never overcharges for a long time | DXX-Rebirth | fixed |
 | G16 | `main/game.c` GameLoop | Other players hear a fusion cannon being overcharged | D1X bugfix | open, see REVIEW.md |
 | C0301 | `main/game.c` GameLoop | Fusion charging shakes the ship harder at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | C0307 | `main/game.c` mark_player_path_to_segment | Exit path cheat does nothing on the first secret level | DXX-Rebirth | open |
@@ -199,7 +199,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0373 | `main/gameseg.c` set_segment_depths | Automap reads Automap_visited[-2] at the exit side; other layouts write out of bounds | DXX-Rebirth | open |
 | C0374 | `main/gameseg.c` set_segment_depths | Segments over 255 steps away vanish from the automap and lose their visited flag | DXX-Rebirth | open |
 | C0383 | `main/gameseq.c` gameseq_init_network_players | Level with more than 8 player starts writes past Player_init and Players | DXX-Rebirth | open |
-| C0385 | `main/gameseq.c` init_player_stats_level | After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time | DXX-Rebirth | open |
+| C0385 | `main/gameseq.c` init_player_stats_level | After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time | DXX-Rebirth | fixed |
 | C0394 | `main/gameseq.c` set_sound_sources | Overlay texture number from the level file indexes TmapInfo out of bounds | DXX-Rebirth | open |
 | W14 | `main/gameseq.c` | strncpy leaves a text unterminated when it fills the buffer |  | fixed |
 | C0396 | `main/gameseq.c` DoPlayerDead | Anarchy player dying in the mine on the last level enters the high score list | DXX-Rebirth | open |
@@ -2003,29 +2003,6 @@ Proposed repair:
 Descent 2 sets the clock back 10 minutes before the limit.
 ```
 
-### C0299. After a demo the fusion cannon charges silently and never overcharges for a long time
-
-`main/game.c` GameLoop, line 3271 · wrong game behaviour · demo file · source: [DXX-Rebirth 2b069acab](https://github.com/dxx-rebirth/dxx-rebirth/commit/2b069acab4c71696059d4d800a242ccc08114e40)
-
-Demo playback loads the recorded clock (newdemo.c: nd_read_fix(&GameTime)), and a new game does not reset GameTime. Fusion_next_sound_time is reset only when a savegame is restored (state.c). If the fusion cannon was charged at a later clock than the demo's, Fusion_next_sound_time stays ahead of GameTime in the next game: no warm-up sound, no awareness event and no overcharge self-damage until the clock catches up (the difference can be hours). This is a cause apart from the known 9.1 hour wrap in BUGS.md.
-
-Ours:
-```c
-if (Fusion_next_sound_time < GameTime) {
-	if (Fusion_charge > F1_0*2) {
-		digi_play_sample( 11, F1_0 );
-		apply_damage_to_player(ConsoleObject, ConsoleObject, rand() * 4);
-	...
-	Fusion_next_sound_time = GameTime + F1_0/8 + rand()/4;
-```
-
-Proposed repair:
-```c
-if (Fusion_next_sound_time > GameTime + F1_0/8 + 32767/4)	//clock went back
-	Fusion_next_sound_time = GameTime - 1;
-if (Fusion_next_sound_time < GameTime) {
-```
-
 ### C0307. Exit path cheat does nothing on the first secret level
 
 `main/game.c` mark_player_path_to_segment, line 3391 · minor · normal play, 1.5 data · source: [DXX-Rebirth 0c34a4841](https://github.com/dxx-rebirth/dxx-rebirth/commit/0c34a48418b7d43b57208e32b74c2ae8cf5e3e2c)
@@ -2626,27 +2603,6 @@ if (k < MAX_PLAYERS) {
 	k++;
 } else
 	obj_delete(i);
-```
-
-### C0385. After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time
-
-`main/gameseq.c` init_player_stats_level, line 569 · wrong game behaviour · demo file · source: [DXX-Rebirth 34db780db](https://github.com/dxx-rebirth/dxx-rebirth/commit/34db780dbf47f70e84dbf5e44cfe2a45c2496d1c)
-
-Fusion_next_sound_time is reset only in state.c:1040 (restoring a savegame). Demo playback loads GameTime from the demo (newdemo.c:1956), including the title-screen demos, so after a game, a demo and a new game GameTime can be far below the stamp left by the earlier charging. game.c:3271 tests 'Fusion_next_sound_time < GameTime' without a plausibility bound, so the warm-up sound, the robot awareness event and the self damage at overcharge stay off until GameTime catches up (minutes to hours). This is a cause separate from the 9.1 hour GameTime wrap in BUGS.md.
-
-Ours:
-```c
-Last_laser_fired_time = Next_laser_fire_time = GameTime; // added by RH, solved demo playback bug
-(game.c:3271)
-if (Fusion_next_sound_time < GameTime) {
-```
-
-Proposed repair:
-```c
-extern fix Fusion_next_sound_time;
-...
-	Last_laser_fired_time = Next_laser_fire_time = GameTime; // added by RH, solved demo playback bug
-	Fusion_next_sound_time = GameTime;
 ```
 
 ### C0394. Overlay texture number from the level file indexes TmapInfo out of bounds
@@ -6199,6 +6155,14 @@ Fixed by the commit "Restart the turbo cheat after it is entered".
 
 The turbo branch is the only cheat that does not reset its index on success, so cheat_turbomode_index stays 6. The next key is compared with new_cheats[6*5+0] = new_cheats[30], one past the 30 byte array; the index is reset only if that byte does not match. The read hits the neighbouring global; the only visible effect is that typing 'buggin' twice in a row does not toggle the mode back.
 
+### C0299. After a demo the fusion cannon charges silently and never overcharges for a long time
+
+`main/game.c` GameLoop, line 3271 · wrong game behaviour · demo file · source: [DXX-Rebirth 2b069acab](https://github.com/dxx-rebirth/dxx-rebirth/commit/2b069acab4c71696059d4d800a242ccc08114e40)
+
+Fixed by the commit "Recover the fusion sound timer when GameTime goes back".
+
+Demo playback loads the recorded clock (newdemo.c: nd_read_fix(&GameTime)), and a new game does not reset GameTime. Fusion_next_sound_time is reset only when a savegame is restored (state.c). If the fusion cannon was charged at a later clock than the demo's, Fusion_next_sound_time stays ahead of GameTime in the next game: no warm-up sound, no awareness event and no overcharge self-damage until the clock catches up (the difference can be hours). This is a cause apart from the known 9.1 hour wrap in BUGS.md.
+
 ### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
 
 `main/gamesave.c` load_game_data, line 928 · crash or hang · third-party levels or missions · source: [Chocolate Descent a5fb1613b](https://github.com/InsanityBringer/ChocolateDescent/commit/a5fb1613b7bcc3decdc1ed9d191c45618b1a84c5), [DXX-Redux e52ad2d34](https://github.com/dxx-redux/dxx-redux/commit/e52ad2d346ed35ae1f7a4e7b3cf666e9671fe8a1)
@@ -6246,6 +6210,14 @@ expl_wall_list is cleared only by init_exploding_walls() in init_game() (game.c:
 Fixed by the commit "Keep wall trigger numbers inside Triggers".
 
 Walls[i].trigger (signed char) is copied from the file unchecked. check_trigger only tests -1, so values 100..127 or -2..-128 index past Triggers[100] in check_trigger_sub/do_link and are written by 'flags &= ~TRIGGER_ON'; values >= Num_triggers but < 100 use a stale trigger of an earlier level. Separately, in check_trigger the TRIGGER_ONE_SHOT path takes the back wall's trigger without a -1 test, so a one-shot trigger whose back wall has no trigger clears bit 16 in the byte at Triggers[-1].flags, memory before the array. No stock 1.5 level has a one-shot trigger (checked all 30 levels in DESCENT.HOG), so this needs custom levels.
+
+### C0385. After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time
+
+`main/gameseq.c` init_player_stats_level, line 569 · wrong game behaviour · demo file · source: [DXX-Rebirth 34db780db](https://github.com/dxx-rebirth/dxx-rebirth/commit/34db780dbf47f70e84dbf5e44cfe2a45c2496d1c)
+
+Fixed by the commit "Recover the fusion sound timer when GameTime goes back", together with another entry.
+
+Fusion_next_sound_time is reset only in state.c:1040 (restoring a savegame). Demo playback loads GameTime from the demo (newdemo.c:1956), including the title-screen demos, so after a game, a demo and a new game GameTime can be far below the stamp left by the earlier charging. game.c:3271 tests 'Fusion_next_sound_time < GameTime' without a plausibility bound, so the warm-up sound, the robot awareness event and the self damage at overcharge stay off until GameTime catches up (minutes to hours). This is a cause separate from the 9.1 hour GameTime wrap in BUGS.md.
 
 ### W14. strncpy leaves a text unterminated when it fills the buffer
 
