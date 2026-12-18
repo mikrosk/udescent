@@ -121,6 +121,7 @@ asm_tmap_scanline_lin_:
 eax_ok:
 	add	edi,eax
 	add	edi,write_buffer
+	mov	ebx,eax	;left end, at least 0
 
 ; set _loop_count = # of iterations
 	mov	eax,_fx_xright
@@ -132,7 +133,6 @@ eax_ok1:	cmp	eax,_window_left
 	mov	eax,_window_left
 eax_ok2:
 
-	mov	ebx,_fx_xleft
 	sub	eax,ebx
 	js	_none_to_do
 	cmp	eax,_window_width
@@ -237,8 +237,7 @@ _none_to_do:	popa
 ; ----------------------------------------------------------------------------------------
 ; if texture map has transparency, use this code.
 transparent_texture:
-	test	_loop_count,-1
-	je	_t_none_to_do
+	inc	_loop_count	;as many pixels as the opaque loop
 loop_transparent:
 	mov	eax,ebp	; clear for 
 	add	ebp,edx	; update v coordinate
