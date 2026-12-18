@@ -1278,6 +1278,13 @@ multi_do_reappear(char *buf)
 
 	Assert(objnum >= 0);
 //	Assert(Players[Objects[objnum].id]].objnum == objnum);
+
+	if ((objnum < 0) || (objnum > Highest_object_index) ||
+	    ((Objects[objnum].type != OBJ_PLAYER) && (Objects[objnum].type != OBJ_GHOST)))
+	{
+		Int3();
+		return;
+	}
 	
 // mprintf((0, "Switching rendering back on for object %d.\n", objnum));
 
