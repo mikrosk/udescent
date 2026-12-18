@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-146 fixed, 189 open, 83 open and waiting for a decision.
+147 fixed, 188 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -315,7 +315,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0569 | `main/newdemo.c` nd_read_shortpos | Demo objects without recorded matrix get their orientation from stack garbage | DXX-Rebirth | listed as BUGS.md section 3, 'Found while comparin |
 | D01 | `main/newdemo.c` nd_read_shortpos | Demo playback draws the rod of a materialising robot with random orientation |  | open, see REVIEW.md |
 | C0567 | `main/newdemo.c` nd_read_object | Damaged demo: object id and model number index game tables unchecked | DXX-Rebirth | open |
-| C0597 | `main/newdemo.c` newdemo_record_start_demo | Demo recorded mid-level shows already opened or blasted walls as intact | DXX-Rebirth | open |
+| C0597 | `main/newdemo.c` newdemo_record_start_demo | Demo recorded mid-level shows already opened or blasted walls as intact | DXX-Rebirth | fixed |
 | B19 | `main/newdemo.c` newdemo_record_start_frame | Recording a demo until the disk is nearly full throws the player out | D1X bugfix | open, see REVIEW.md |
 | C0583 | `main/newdemo.c` newdemo_read_demo_start | Multiplayer demo with bad player count or player number writes outside Players[] | DXX-Rebirth | open |
 | C0596 | `main/newdemo.c` newdemo_read_demo_start | Weapon numbers from a demo index ammo arrays and weapon tables unchecked | DXX-Rebirth | open |
@@ -3662,39 +3662,6 @@ if ((unsigned)obj->rtype.pobj_info.model_num >= N_polygon_models ||
 }
 ```
 
-### C0597. Demo recorded mid-level shows already opened or blasted walls as intact
-
-`main/newdemo.c` newdemo_record_start_demo, line 1503 · wrong drawing · demo file · source: [DXX-Rebirth 27b9a8c2a](https://github.com/dxx-rebirth/dxx-rebirth/commit/27b9a8c2a2d7243397dbfb3c5023fa869c3eb8c2)
-
-Playback reloads the level from the level file (LoadLevel in the NEW_LEVEL event), and wall textures change in a demo only through the WALL_SET_TMAP events recorded while a door animates or a wall is blown up. newdemo_record_start_demo records header, ammo, energy, flags and the level number, but not the current wall textures, so doors opened and walls blasted before F5 appear in their level-file state while the recorded ship flies through them. A rear view that is active when recording starts is not recorded either, so playback looks forward until the next rear view event. The claim that a new level does not record the rear view end is wrong: StartLevel calls reset_rear_view, which records RESTORE_REARVIEW. Whether the renderer then also treats the opened door as passable depends on Walls[].flags, which no event carries (not checked).
-
-Ours:
-```c
-	nd_write_byte((byte)Primary_weapon);
-	nd_write_byte((byte)Secondary_weapon);
-	Newdemo_start_frame = FrameCount;
-	newdemo_set_new_level(Current_level_num);
-	start_time();
-}
-```
-
-Proposed repair:
-```c
-	newdemo_set_new_level(Current_level_num);
-	for (i = 0; i < Num_walls; i++) {
-		segment *seg = &Segments[Walls[i].segnum];
-		int side = Walls[i].sidenum;
-		short cseg = seg->children[side];
-		int cside = (cseg >= 0) ? find_connect_side(seg, &Segments[cseg]) : side;
-
-		if (cseg < 0) cseg = Walls[i].segnum;
-		newdemo_record_wall_set_tmap_num1(Walls[i].segnum, side, cseg, cside, seg->sides[side].tmap_num);
-		newdemo_record_wall_set_tmap_num2(Walls[i].segnum, side, cseg, cside, seg->sides[side].tmap_num2);
-	}
-	if (Rear_view)
-		newdemo_record_rearview();
-```
-
 ### C0583. Multiplayer demo with bad player count or player number writes outside Players[]
 
 `main/newdemo.c` newdemo_read_demo_start, line 1985 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9ee9e176c](https://github.com/dxx-rebirth/dxx-rebirth/commit/9ee9e176c80442ed5e8e904a27424f2d3cd96cf1)
@@ -6063,6 +6030,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H05: "Sends uninitia
 Fixed by the commit "Stop demo writes after a failed write".
 
 When fwrite returns fewer elements (disk filled by something else, quota, I/O error), newdemo_write sets Newdemo_no_space=2 and calls newdemo_stop_recording. Its first action is nd_write_byte(ND_EVENT_EOF), which calls newdemo_write again; the stream is still in error with a full buffer, so fwrite fails again and newdemo_stop_recording is entered again, without end, until the stack overflows. Nothing checks Newdemo_no_space at entry. The Newdemo_size limit (B19 path) normally comes first, so this needs the disk to fill from outside the demo or a write error.
+
+### C0597. Demo recorded mid-level shows already opened or blasted walls as intact
+
+`main/newdemo.c` newdemo_record_start_demo, line 1503 · wrong drawing · demo file · source: [DXX-Rebirth 27b9a8c2a](https://github.com/dxx-rebirth/dxx-rebirth/commit/27b9a8c2a2d7243397dbfb3c5023fa869c3eb8c2)
+
+Fixed by the commit "Record wall textures and rear view at demo start".
+
+Playback reloads the level from the level file (LoadLevel in the NEW_LEVEL event), and wall textures change in a demo only through the WALL_SET_TMAP events recorded while a door animates or a wall is blown up. newdemo_record_start_demo records header, ammo, energy, flags and the level number, but not the current wall textures, so doors opened and walls blasted before F5 appear in their level-file state while the recorded ship flies through them. A rear view that is active when recording starts is not recorded either, so playback looks forward until the next rear view event. The claim that a new level does not record the rear view end is wrong: StartLevel calls reset_rear_view, which records RESTORE_REARVIEW. Whether the renderer then also treats the opened door as passable depends on Walls[].flags, which no event carries (not checked).
 
 ### S02. Slider text: sprintf from and into the same buffer, 4 times
 
