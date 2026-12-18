@@ -160,6 +160,8 @@ int ReadConfigFile()
 		if (*ptr != '\0') {
 			token = strtok(ptr, "=");
 			value = strtok(NULL, "=");
+			if (token == NULL || value == NULL)
+				continue;
 			if (!strcmp(token, digi_volume_str))
 				Config_digi_volume = strtol(value, NULL, 10);
 			else if (!strcmp(token, midi_volume_str))
