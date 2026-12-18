@@ -667,11 +667,13 @@ void title_save_game()
 //	-----------------------------------------------------------------------------
 void get_message_name(char **message, char *result)
 {
+	char	*end = result + 32 - 5;	//	all callers pass 32 bytes; leave room for ".bbm" or "#nn" and the 0
+
 	while (**message == ' ')
 		(*message)++;
 
 	while ((**message != ' ') && (**message != 10)) {
-		if (**message != 13)
+		if ((**message != 13) && (result < end))
 			*result++ = **message;
 		(*message)++;
 	}

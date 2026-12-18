@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-260 fixed, 84 open, 74 open and waiting for a decision.
+261 fixed, 83 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -393,7 +393,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H14 | `main/titles.c` load_briefing_screen | Missing briefing picture calls printf with a null format string | D1X bugfix | fixed |
 | C0742 | `main/titles.c` get_message_num | Briefing parser loops skip to newline without an end test and run off the text | DXX-Rebirth | open |
 | C0759 | `main/titles.c` title_save_game | Each Alt-F2 save from a briefing leaks a full-screen canvas |  | fixed |
-| C0743 | `main/titles.c` get_message_name | Long $N/$O/$B name in a briefing overflows the 32 byte name buffers | DXX-Rebirth | open |
+| C0743 | `main/titles.c` get_message_name | Long $N/$O/$B name in a briefing overflows the 32 byte name buffers | DXX-Rebirth | fixed |
 | C0752 | `main/titles.c` show_briefing_message | Briefing $C colour outside 1..2 reads past the two-entry colour tables | DXX-Rebirth, Chocolate Descent | listed as MAP.md F81 |
 | C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | fixed |
 | C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | fixed |
@@ -2484,34 +2484,6 @@ $F and ';': while (*message && *message++ != 10) ;
 $P: while (*message && *message != 10) message++; if (*message) message++;
 ```
 
-### C0743. Long $N/$O/$B name in a briefing overflows the 32 byte name buffers
-
-`main/titles.c` get_message_name, line 672 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth f837cc967](https://github.com/dxx-rebirth/dxx-rebirth/commit/f837cc9675400bb662efaa37f9740879aa521d1e)
-
-get_message_name() copies the name until a space or newline with no length limit. $N and $O copy into the global Bitmap_name[32] and append "#0"; $B copies into the stack array bitmap_name[32] and appends ".bbm". A name of 30 characters or more overflows Bitmap_name into the following globals (Door_dir, Door_div_count, Animating_bitmap_type, ...), one of 28 or more overflows the stack frame of show_briefing_message(). show_bitmap_frame() then also writes up to pound_signp+3. Stock briefings use only door13 and endguy.
-
-Ours:
-```c
-while ((**message != ' ') && (**message != 10)) {
-	if (**message != 13)
-		*result++ = **message;
-	(*message)++;
-}
-...
-get_message_name(&message, Bitmap_name);
-strcat(Bitmap_name, "#0");
-```
-
-Proposed repair:
-```c
-void get_message_name(char **message, char *result)
-{
-	char *end = result + 32 - 5;	/* room for ".bbm" and the 0; all callers pass 32 bytes */
-...
-		if ((**message != 13) && (result < end))
-			*result++ = **message;
-```
-
 ### C0760. Weapon vclip with play_time 0 in damaged data hangs the renderer
 
 `main/vclip.c` draw_weapon_vclip, line 113 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 7d36df315](https://github.com/dxx-rebirth/dxx-rebirth/commit/7d36df315e5a9d1691ab316aaba54afcf59966fd), [DXX-Rebirth 1f333868e](https://github.com/dxx-rebirth/dxx-rebirth/commit/1f333868eb16a5d4e30842926ac21adc0dfb461c)
@@ -4493,6 +4465,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H14: "printf with a 
 Fixed by the commit "Free the screen copy after saving from a briefing".
 
 title_save_game() (reached through Alt-F2 in local_key_inkey() and in show_briefing_message()) copies the screen into a canvas from gr_create_canvas(), which mallocs the canvas struct and w*h bytes, restores the screen from it and returns without gr_free_canvas(). Every save from a briefing screen loses about 64 KB at 320x200.
+
+### C0743. Long $N/$O/$B name in a briefing overflows the 32 byte name buffers
+
+`main/titles.c` get_message_name, line 672 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth f837cc967](https://github.com/dxx-rebirth/dxx-rebirth/commit/f837cc9675400bb662efaa37f9740879aa521d1e)
+
+Fixed by the commit "Limit briefing picture names to their buffers".
+
+get_message_name() copies the name until a space or newline with no length limit. $N and $O copy into the global Bitmap_name[32] and append "#0"; $B copies into the stack array bitmap_name[32] and appends ".bbm". A name of 30 characters or more overflows Bitmap_name into the following globals (Door_dir, Door_div_count, Animating_bitmap_type, ...), one of 28 or more overflows the stack frame of show_briefing_message(). show_bitmap_frame() then also writes up to pound_signp+3. Stock briefings use only door13 and endguy.
 
 ### C0754. Briefing $B picture that cannot be loaded is drawn from a NULL bitmap
 
