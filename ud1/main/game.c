@@ -2386,7 +2386,7 @@ void ReadControls()
 			}
 			#endif
 
-			if (!(Game_mode&GM_MULTI) && key == cheat_enable_keys[cheat_enable_index]) {
+			if (!(Game_mode&GM_MULTI) && cheat_enable_index < CHEAT_ENABLE_LENGTH && key == cheat_enable_keys[cheat_enable_index]) {
 				if (++cheat_enable_index == CHEAT_ENABLE_LENGTH) {
 					HUD_init_message(TXT_CHEATS_ENABLED);
 					digi_play_sample( SOUND_CHEATER, F1_0);
