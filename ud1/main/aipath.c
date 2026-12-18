@@ -310,7 +310,7 @@ if ((objp->type == OBJ_ROBOT) && (objp->ctype.ai_info.behavior == AIB_RUN_FROM))
 			if ((WALL_IS_DOORWAY(segp, snum) & WID_FLY_FLAG) || (ai_door_is_openable(objp, segp, snum))) {
 				int	this_seg = segp->children[snum];
 
-				if (!visited[this_seg]) {
+				if ((this_seg >= 0) && !visited[this_seg]) {
 					seg_queue[qtail].start = cur_seg;
 					seg_queue[qtail].end = this_seg;
 					visited[this_seg] = 1;

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-277 fixed, 67 open, 74 open and waiting for a decision.
+278 fixed, 66 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -84,7 +84,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0140 | `main/ai.c` process_awareness_events | Awareness events of the old level wake robots in the next level |  | fixed |
 | C0141 | `main/ai.c` set_player_awareness_all | Dead robots read New_awareness[-1] every frame | DXX-Rebirth, DXX-Retro | fixed |
 | C0105 | `main/ai.c` ai_restore_state | Boss loses its looping presence sound after loading a savegame until it teleports | DXX-Rebirth | fixed |
-| C0151 | `main/aipath.c` create_path_points | Robot path search through a door on an unconnected side writes visited[-1/-2] | DXX-Rebirth | open |
+| C0151 | `main/aipath.c` create_path_points | Robot path search through a door on an unconnected side writes visited[-1/-2] | DXX-Rebirth | fixed |
 | C0147 | `main/aipath.c` create_path_points | Path search reads seg_queue[-1] from the stack when nothing was queued | DXX-Rebirth, Chocolate Descent | fixed |
 | C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | fixed |
 | C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | fixed |
@@ -996,29 +996,6 @@ if (ailp->player_awareness_type) {
 	else
 		new_goal_state = AIS_REST;
 (better: clamp the three fields once after loading in state_restore_all_sub)
-```
-
-### C0151. Robot path search through a door on an unconnected side writes visited[-1/-2]
-
-`main/aipath.c` create_path_points, line 313 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 3f3120099](https://github.com/dxx-rebirth/dxx-rebirth/commit/3f312009972766bc99b8207d4a5178382b2c1d3d)
-
-WALL_IS_DOORWAY gives no fly flag for children -1 and -2, but ai_door_is_openable() looks only at the wall: for ROBOT_BRAIN or AIB_RUN_FROM robots an unlocked keyless WALL_DOOR on a side whose child is -1 or -2 counts as passable. this_seg is then -1 or -2, visited[this_seg] is read and set to 1 (stack bytes before visited[]), and -1/-2 goes into seg_queue and later into Segments[] via compute_segment_center. Stock levels: door code in wall.c also assumes a real child, so stock doors have one (not checked against the level files). Trigger: a level file with such a door.
-
-Ours:
-```c
-if ((WALL_IS_DOORWAY(segp, snum) & WID_FLY_FLAG) || (ai_door_is_openable(objp, segp, snum))) {
-	int	this_seg = segp->children[snum];
-
-	if (!visited[this_seg]) {
-```
-
-Proposed repair:
-```c
-int	this_seg = segp->children[snum];
-
-if (this_seg < 0)
-	continue;
-if ((WALL_IS_DOORWAY(segp, snum) & WID_FLY_FLAG) || (ai_door_is_openable(objp, segp, snum))) {
 ```
 
 ### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
@@ -2498,6 +2475,14 @@ obj_delete sets type OBJ_NONE and obj_unlink sets segnum = -1, but control_type 
 Fixed by the commit "Restore the boss sound after loading a savegame".
 
 SOUND_BOSS_SHARE_SEE is linked to the boss as a looping sound only in teleport_boss (and multibot.c for remote boss actions). Loading a savegame runs StartNewLevelSub -> LoadLevel, whose digi_init_sounds (gameseq.c:697) stops and frees all sound objects, then state_restore_all_sub reads objects and ai_restore_state reads Last_teleport_time etc., but nothing links the boss sound again. So a game saved after the boss has teleported loads with a silent boss until do_boss_stuff teleports it again (next cloak period, at least Boss_teleport_interval later).
+
+### C0151. Robot path search through a door on an unconnected side writes visited[-1/-2]
+
+`main/aipath.c` create_path_points, line 313 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 3f3120099](https://github.com/dxx-rebirth/dxx-rebirth/commit/3f312009972766bc99b8207d4a5178382b2c1d3d)
+
+Fixed by the commit "Skip unconnected sides in the robot path search".
+
+WALL_IS_DOORWAY gives no fly flag for children -1 and -2, but ai_door_is_openable() looks only at the wall: for ROBOT_BRAIN or AIB_RUN_FROM robots an unlocked keyless WALL_DOOR on a side whose child is -1 or -2 counts as passable. this_seg is then -1 or -2, visited[this_seg] is read and set to 1 (stack bytes before visited[]), and -1/-2 goes into seg_queue and later into Segments[] via compute_segment_center. Stock levels: door code in wall.c also assumes a real child, so stock doors have one (not checked against the level files). Trigger: a level file with such a door.
 
 ### C0147. Path search reads seg_queue[-1] from the stack when nothing was queued
 
