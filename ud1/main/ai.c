@@ -3226,7 +3226,7 @@ void do_ai_frame(object *obj)
 		case AIM_FOLLOW_PATH: {
 			int	anger_level = 65;
 
-			if (aip->behavior == AIB_STATION)
+			if ((aip->behavior == AIB_STATION) && (aip->hide_index != -1) && (aip->path_length != 0))
 				if (Point_segs[aip->hide_index + aip->path_length - 1].segnum == aip->hide_segment) {
 					anger_level = 64;
 					// mprintf((0, "Object %i, station, lowering anger to 64.\n"));
