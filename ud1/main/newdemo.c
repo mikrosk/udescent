@@ -2946,9 +2946,14 @@ void newdemo_goto_end()
 
 	nd_read_short(&frame_length);
 	loc = ftell(infile);
-	if (Newdemo_game_mode & GM_MULTI)
+	if (Newdemo_game_mode & GM_MULTI) {
 		nd_read_byte(&Newdemo_players_cloaked);
-	else
+		for (i = 0; i < MAX_PLAYERS; i++)
+			if (Newdemo_players_cloaked & (1 << i))
+				Players[i].flags |= PLAYER_FLAGS_CLOAKED;
+			else
+				Players[i].flags &= ~PLAYER_FLAGS_CLOAKED;
+	} else
 		nd_read_byte(&bbyte);
 	nd_read_byte(&bbyte);
 	nd_read_short(&bshort);
