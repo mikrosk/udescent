@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-202 fixed, 133 open, 83 open and waiting for a decision.
+203 fixed, 132 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -295,7 +295,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0548 | `main/multibot.c` multi_do_create_robot | Create-robot packet: robot type and object number unchecked, Robot_info out of bounds | DXX-Rebirth | fixed |
 | C0547 | `main/multibot.c` multi_do_boss_actions | Boss teleport index check off by one: boss can teleport to a stale segment | DXX-Rebirth | fixed |
 | C0546 | `main/multibot.c` multi_do_boss_actions | Boss gate/teleport packet: robot type and player number used unchecked, out of bounds | DXX-Rebirth | fixed |
-| C0550 | `main/multibot.c` multi_do_create_robot_powerups | Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes | DXX-Rebirth | open |
+| C0550 | `main/multibot.c` multi_do_create_robot_powerups | Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes | DXX-Rebirth | fixed |
 | C0557 | `main/multibot.c` multi_robot_request_change | Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays | DXX-Rebirth | open |
 | B18 | `main/network.c` can_join_netgame | Rejoining a full open game is refused even though the slot is your own | D1X bugfix | open, see REVIEW.md |
 | C0559 | `main/network.c` network_send_game_list_request | Game list request and quit-joining packets send 3 uninitialised stack bytes | DXX-Rebirth | open |
@@ -2483,38 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0550. Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes
-
-`main/multibot.c` multi_do_create_robot_powerups, line 1041 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 639c6b928](https://github.com/dxx-rebirth/dxx-rebirth/commit/639c6b92868d5f410a986ae85b80635f9f13def7)
-
-contains_count/type/id come from bytes 0..255 and segnum from a short, none checked; pnum is only Asserted. In object_create_egg a type other than OBJ_POWERUP/OBJ_ROBOT reaches Error() and ends the program; contains_id indexes Powerup_info or is used as robot id unchecked; segnum goes to obj_create unchecked. The OBJ_ROBOT branch has no Net_create_loc >= MAX_NET_CREATE_OBJECTS test (the powerup branch has), so a count above 19/20 writes past Net_create_objnums. That last point is also reachable on the sending side via multi_drop_robot_powerups for a custom level robot containing more than 20 robots (not checked whether any such level exists). Stock packets from a legal sender are in range.
-
-Ours:
-```c
-pnum = buf[loc];								loc += 1;
-del_obj.contains_count = buf[loc];		loc += 1;	
-del_obj.contains_type = buf[loc];		loc += 1;
-del_obj.contains_id = buf[loc]; 			loc += 1;
-del_obj.segnum = *(short *)(buf+loc);	loc += 2;
-...
-egg_objnum = object_create_egg(&del_obj);
-```
-
-Proposed repair:
-```c
-if ((pnum < 0) || (pnum >= N_players) || (del_obj.segnum < 0) || (del_obj.segnum > Highest_segment_index))
-	return;
-if (del_obj.contains_type == OBJ_POWERUP) {
-	if (del_obj.contains_id >= N_powerup_types) return;
-} else if (del_obj.contains_type == OBJ_ROBOT) {
-	if (del_obj.contains_id >= N_robot_types) return;
-} else
-	return;
-if (del_obj.contains_count > MAX_ROBOT_POWERUPS)
-	del_obj.contains_count = MAX_ROBOT_POWERUPS;
-/* fireball.c OBJ_ROBOT branch: same Net_create_loc test as the powerup branch */
 ```
 
 ### C0557. Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays
@@ -4982,6 +4950,14 @@ The test accepts secondary == Num_boss_teleport_segs, so Boss_teleport_segs[Num_
 Fixed by the commit "Check player and robot type in boss action packets".
 
 pnum = buf[1] and secondary = buf[5] are 0..255 (-funsigned-char); the dispatcher multi_process_data checks neither. Gate (action 3): gate_in_robot(secondary,...) -> create_gated_robot reads Robot_info[secondary] and Polygon_models[robptr->model_num] with MAX_ROBOT_TYPES 30, then obj_create with that id; map_objnum_local_to_remote(..., pnum) writes remote_to_local[pnum][...] (Asserts only). Teleport (action 1): Players[pnum].objnum with pnum >= MAX_PLAYERS reads past Players and then Objects[garbage].pos. A legal sender sends randtype from Super_boss_gate_list and its own Player_num, so only a malformed or hostile packet triggers it.
+
+### C0550. Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes
+
+`main/multibot.c` multi_do_create_robot_powerups, line 1041 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 639c6b928](https://github.com/dxx-rebirth/dxx-rebirth/commit/639c6b92868d5f410a986ae85b80635f9f13def7)
+
+Fixed by the commit "Validate robot drop packets before creating them".
+
+contains_count/type/id come from bytes 0..255 and segnum from a short, none checked; pnum is only Asserted. In object_create_egg a type other than OBJ_POWERUP/OBJ_ROBOT reaches Error() and ends the program; contains_id indexes Powerup_info or is used as robot id unchecked; segnum goes to obj_create unchecked. The OBJ_ROBOT branch has no Net_create_loc >= MAX_NET_CREATE_OBJECTS test (the powerup branch has), so a count above 19/20 writes past Net_create_objnums. That last point is also reachable on the sending side via multi_drop_robot_powerups for a custom level robot containing more than 20 robots (not checked whether any such level exists). Stock packets from a legal sender are in range.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 
