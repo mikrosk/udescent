@@ -2519,7 +2519,7 @@ void ReadControls()
 			if (!(Game_mode&GM_MULTI) && key == cheat_warp[cheat_warp_index]) {
 				if (++cheat_warp_index == CHEAT_WARP_LENGTH) {
 					newmenu_item m;
-					char text[10]="";
+					char text[11]="";
 					int new_level_num;
 					int item;
 					digi_play_sample( SOUND_CHEATER, F1_0);
