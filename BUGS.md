@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-185 fixed, 152 open, 81 open and waiting for a decision.
+186 fixed, 151 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -77,7 +77,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0128 | `main/ai.c` teleport_boss | Boss made by a robot maker or dropped by a robot teleports into a stale segment | DXX-Rebirth | fixed |
 | C0126 | `main/ai.c` ai_do_actual_firing_stuff | Robot gun number from the level file unchecked: writes outside Ai_local_info goal states | DXX-Rebirth | open |
 | C0097 | `main/ai.c` ai_do_actual_firing_stuff | Homing-missile robot out of sight fires from world origin instead of its gun | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
-| C0109 | `main/ai.c` do_ai_frame | Robots wandering near the dead player never path through segment 1 | DXX-Rebirth | open |
+| C0109 | `main/ai.c` do_ai_frame | Robots wandering near the dead player never path through segment 1 | DXX-Rebirth | fixed |
 | C0110 | `main/ai.c` do_ai_frame | Station robot on a reset path reads Point_segs[-2] | DXX-Rebirth, DXX-Retro | open |
 | C0116 | `main/ai.c` do_ai_frame | Damaged savegame: brain robot door side indexes side vertex table out of bounds | DXX-Rebirth | open |
 | C0106 | `main/ai.c` do_ai_frame | Damaged savegame AI states index the robot state table out of bounds | DXX-Rebirth | open |
@@ -1144,26 +1144,6 @@ Proposed repair:
 In init_ai_object:
 	if ((ubyte)aip->CURRENT_GUN >= Robot_info[objp->id].n_guns)
 		aip->CURRENT_GUN = 0;
-```
-
-### C0109. Robots wandering near the dead player never path through segment 1
-
-`main/ai.c` do_ai_frame, line 2928 · minor · normal play, 1.5 data · source: [DXX-Rebirth 25e95936d](https://github.com/dxx-rebirth/dxx-rebirth/commit/25e95936d50ffccd94899ce48f7950922e927077)
-
-The third argument of create_n_segment_path is avoid_seg; every other caller passes -1 for 'avoid nothing'. Here the literal 1 (copied from the safety_flag of the create_path_to_player call below it) makes create_path_points mark segment 1 as visited, so when the player is dead and a robot within 30 units picks a random 5 segment path, that path never enters segment 1 of the level unless the robot already stands there; if no path is possible it falls back to -1. Effect is small and limited to the death sequence.
-
-Ours:
-```c
-if (dist_to_player < F1_0*30)
-	create_n_segment_path(obj, 5, 1);
-else
-	create_path_to_player(obj, 20, 1);
-```
-
-Proposed repair:
-```c
-if (dist_to_player < F1_0*30)
-	create_n_segment_path(obj, 5, -1);
 ```
 
 ### C0110. Station robot on a reset path reads Point_segs[-2]
@@ -4514,6 +4494,14 @@ When *num_segs reaches MAX_BOSS_TELEPORT_SEGS (100) the code sets tail = head bu
 Fixed by the commit "Keep a late boss out of an empty segment list".
 
 The teleport and gate lists are built only in init_ai_objects, from a boss present at level start. In a level whose boss comes later (matcen robot_flags with a boss type, or a robot containing a boss), init_boss_segments set Num_boss_teleport_segs = Num_boss_gate_segs = 0 but left the arrays as they were. teleport_boss then picks rand_seg = (rand()*0)>>15 = 0 and moves the boss to Boss_teleport_segs[0], the boss segment of the last boss level played (716 after level 7) or 0; gate_in_robot does the same with Boss_gate_segs[0]. A segment number above Highest_segment_index puts the boss into stale segment data. Stock levels 7 and 27 place their boss in the level file.
+
+### C0109. Robots wandering near the dead player never path through segment 1
+
+`main/ai.c` do_ai_frame, line 2928 · minor · normal play, 1.5 data · source: [DXX-Rebirth 25e95936d](https://github.com/dxx-rebirth/dxx-rebirth/commit/25e95936d50ffccd94899ce48f7950922e927077)
+
+Fixed by the commit "Do not keep dead-player paths out of segment 1".
+
+The third argument of create_n_segment_path is avoid_seg; every other caller passes -1 for 'avoid nothing'. Here the literal 1 (copied from the safety_flag of the create_path_to_player call below it) makes create_path_points mark segment 1 as visited, so when the player is dead and a robot within 30 units picks a random 5 segment path, that path never enters segment 1 of the level unless the robot already stands there; if no path is possible it falls back to -1. Effect is small and limited to the death sequence.
 
 ### C0140. Awareness events of the old level wake robots in the next level
 
