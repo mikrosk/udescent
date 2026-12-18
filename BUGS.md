@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-165 fixed, 170 open, 83 open and waiting for a decision.
+166 fixed, 169 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -224,7 +224,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0426 | `main/kconfig.c` kc_drawitem | Controls screen reads past label tables for bad pilot file bindings, may crash | DXX-Rebirth | open |
 | G18 | `main/kconfig.c` controls_read_all | Joystick is read 20 times a second on Linux instead of 10 | D1X bugfix | open, see REVIEW.md |
 | C0425 | `main/kconfig.c` controls_read_all | After 9.1 h uptime joystick input is applied although keyboard or mouse is selected | DXX-Rebirth | open |
-| C0418 | `main/kconfig.c` controls_read_all | Mouse turning gets slower the higher the frame rate | DXX-Rebirth | open |
+| C0418 | `main/kconfig.c` controls_read_all | Mouse turning gets slower the higher the frame rate | DXX-Rebirth | fixed |
 | C0424 | `main/kconfig.c` controls_read_all | Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps | DXX-Rebirth | open |
 | C0421 | `main/kconfig.c` controls_read_all | Damaged pilot file control bindings index mouse and axis arrays out of range | DXX-Rebirth | open |
 | C0423 | `main/kconfig.c` controls_read_all | Cruise control speed ramps per frame: much faster at high frame rate | DXX-Rebirth | open |
@@ -2414,26 +2414,6 @@ Proposed repair:
 ```c
 if ( (Config_control_type>0) && (Config_control_type<5) &&
      (LastReadTime + JOYSTICK_READ_TIME > ctime) && (Config_control_type!=CONTROL_THRUSTMASTER_FCS) ) {
-```
-
-### C0418. Mouse turning gets slower the higher the frame rate
-
-`main/kconfig.c` controls_read_all, line 1465 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 2badf8fcd](https://github.com/dxx-rebirth/dxx-rebirth/commit/2badf8fcde5173e545cdc74e39577a8e8fb94753)
-
-dx/dy are the mouse counts since the last frame, so their sum over a second depends only on the hand movement. Each frame's count is multiplied by FrameTime, so the turn per second for the same movement is proportional to FrameTime: at 150 fps a fifth of the turn at 30 fps; on a slow m68k much more. Keyboard and joystick give a rate independent of fps.
-
-Ours:
-```c
-mouse_get_delta( &dx, &dy );
-mouse_axis[0] = (dx*FrameTime)/35;
-mouse_axis[1] = (dy*FrameTime)/25;
-```
-
-Proposed repair:
-```c
-/* same sensitivity as the original at about 31 fps */
-mouse_axis[0] = dx*60;
-mouse_axis[1] = dy*85;
 ```
 
 ### C0424. Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps
@@ -5494,6 +5474,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Ignore value options given without a value", together with another entry.
 
 FindArg returns the index of '-socket'; when it is the last argument Args[t+1] is Args[Num_args], a NULL entry of the static char *Args[100], and atoi(NULL) segfaults in glibc. Reached unless -nonetwork is given. Trigger is a malformed command line, not a file. Same pattern: config.c '-volume' (atoi), piggy.c '-piggy' and text.c '-text' (NULL file name passed on).
+
+### C0418. Mouse turning gets slower the higher the frame rate
+
+`main/kconfig.c` controls_read_all, line 1465 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 2badf8fcd](https://github.com/dxx-rebirth/dxx-rebirth/commit/2badf8fcde5173e545cdc74e39577a8e8fb94753)
+
+Fixed by the commit "Make mouse turning independent of the frame rate".
+
+dx/dy are the mouse counts since the last frame, so their sum over a second depends only on the hand movement. Each frame's count is multiplied by FrameTime, so the turn per second for the same movement is proportional to FrameTime: at 150 fps a fifth of the turn at 30 fps; on a slow m68k much more. Keyboard and joystick give a rate independent of fps.
 
 ### H04. Score table between levels can close at once because of an unset variable
 

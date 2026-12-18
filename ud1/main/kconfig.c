@@ -1462,8 +1462,8 @@ void controls_read_all()
 	if (Config_control_type==5 ) {
 		//---------  Read Mouse -----------
 		mouse_get_delta( &dx, &dy );
-		mouse_axis[0] = (dx*FrameTime)/35;
-		mouse_axis[1] = (dy*FrameTime)/25;
+		mouse_axis[0] = dx*60;		// counts are a distance, not a rate: scale as FrameTime/35 at 31 fps
+		mouse_axis[1] = dy*85;		// as FrameTime/25 at 31 fps
 		mouse_buttons = mouse_get_btns();
 		//mprintf(( 0, "Mouse %d,%d b:%d, 0x%x\n", mouse_axis[0], mouse_axis[1], mouse_buttons, FrameTime ));
 		use_mouse=1;
