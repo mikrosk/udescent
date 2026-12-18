@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-114 fixed, 221 open, 83 open and waiting for a decision.
+115 fixed, 220 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -124,7 +124,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | fixed |
 | C0232 | `main/endlevel.c` load_endlevel_data | Empty decoded line in a level .txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
 | C0234 | `main/endlevel.c` load_endlevel_data | Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit | DXX-Rebirth | fixed |
-| C0236 | `main/endlevel.c` load_endlevel_data | Incomplete .END/.TXB file still enables the exit sequence with null bitmaps | Chocolate Descent | open |
+| C0236 | `main/endlevel.c` load_endlevel_data | Incomplete .END/.TXB file still enables the exit sequence with null bitmaps | Chocolate Descent | fixed |
 | W09 | `main/endlevel.c` load_endlevel_data | exit_side unset when the level has no exit side |  | fixed |
 | C0258 | `main/fireball.c` object_create_explosion_sub | Exploding wall reads Objects[-1] to decide whether robots are damaged | DXX-Rebirth | fixed |
 | W01 | `main/fireball.c` object_create_explosion_sub | Explosion spin force: y and z of the player's own blasts halved once too often |  | fixed |
@@ -1976,29 +1976,6 @@ for (i = 0; i < strlen(line) - 1; i++) {
 Proposed repair:
 ```c
 for (i = 0; i < (int)strlen(line) - 1; i++) {
-```
-
-### C0236. Incomplete .END/.TXB file still enables the exit sequence with null bitmaps
-
-`main/endlevel.c` load_endlevel_data, line 1667 · crash or hang · third-party levels or missions · source: Chocolate Descent, current code
-
-Assert(var == NUM_VARS) compiles to nothing, so a file with fewer than 8 data lines still sets endlevel_data_loaded = 1. If it stops before line 5 and no earlier level loaded a planet, satellite_bitmap is NULL and is passed to g3_draw_rod_tmap; before line 2 height_array may be NULL or stale from another level. head/pitch also stay uninitialised when sscanf finds no numbers (garbage angles only).
-
-Ours:
-```c
-Assert(var == NUM_VARS);
-...
-cfclose(ifile);
-
-endlevel_data_loaded = 1;
-```
-
-Proposed repair:
-```c
-if (var != NUM_VARS) {		//incomplete file, no exit sequence
-	cfclose(ifile);
-	return;
-}
 ```
 
 ### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
@@ -6164,6 +6141,14 @@ When the player (and later the camera) enters exit_segnum, matt_find_connect_sid
 Fixed by the commit "Skip the exit sequence when its bitmaps fail".
 
 A terrain or satellite IFF named in a level's .END/.TXB that is missing or unreadable makes iff_read_bitmap fail, and the code calls Error(), which exits the program when the level loads. The exit sequence is optional (endlevel_data_loaded = 0 already makes start_endlevel_sequence skip it), so the level could be played without it.
+
+### C0236. Incomplete .END/.TXB file still enables the exit sequence with null bitmaps
+
+`main/endlevel.c` load_endlevel_data, line 1667 · crash or hang · third-party levels or missions · source: Chocolate Descent, current code
+
+Fixed by the commit "Skip the exit sequence for incomplete exit data".
+
+Assert(var == NUM_VARS) compiles to nothing, so a file with fewer than 8 data lines still sets endlevel_data_loaded = 1. If it stops before line 5 and no earlier level loaded a planet, satellite_bitmap is NULL and is passed to g3_draw_rod_tmap; before line 2 height_array may be NULL or stale from another level. head/pitch also stay uninitialised when sscanf finds no numbers (garbage angles only).
 
 ### W09. exit_side unset when the level has no exit side
 
