@@ -2485,7 +2485,8 @@ int newdemo_read_frame_information()
 
 		case ND_EVENT_LETTERBOX:
 			if ((Newdemo_vcr_state == ND_STATE_PLAYBACK) || (Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEFORWARD)) {
-				saved_letter_cockpit = Cockpit_mode;
+				if (Cockpit_mode != CM_LETTERBOX)
+					saved_letter_cockpit = Cockpit_mode;
 				select_cockpit(CM_LETTERBOX);
 			} else if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD))
 				select_cockpit(saved_letter_cockpit);
@@ -2507,7 +2508,8 @@ int newdemo_read_frame_information()
 
 		case ND_EVENT_RESTORE_COCKPIT:
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD)) {
-				saved_letter_cockpit = Cockpit_mode;
+				if (Cockpit_mode != CM_LETTERBOX)
+					saved_letter_cockpit = Cockpit_mode;
 				select_cockpit(CM_LETTERBOX);
 			} else if ((Newdemo_vcr_state == ND_STATE_PLAYBACK) || (Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEFORWARD))
 				select_cockpit(saved_letter_cockpit);
