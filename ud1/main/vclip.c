@@ -110,6 +110,8 @@ void draw_weapon_vclip(object *obj)
 
 	vclip_num = Weapon_info[obj->id].weapon_vclip;
 	modtime = obj->lifeleft;
+	if (Vclip[vclip_num].play_time <= 0)
+		return;
 	while (modtime > Vclip[vclip_num].play_time)
 		modtime -= Vclip[vclip_num].play_time;
 
