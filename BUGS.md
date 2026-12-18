@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-207 fixed, 128 open, 83 open and waiting for a decision.
+208 fixed, 127 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -279,7 +279,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0521 | `main/multi.c` multi_do_reappear | Reappear packet: object number and object type not checked | DXX-Rebirth | open |
 | C0510 | `main/multi.c` multi_do_controlcen_destroy | Reactor-destroyed packet: unchecked object number and negative player index | DXX-Rebirth | open |
 | C0523 | `main/multi.c` multi_do_remobj | Remove-object packet with owner -1 indexes Objects[] with any number | DXX-Rebirth | open |
-| C0516 | `main/multi.c` multi_do_cloak | Player number byte of many messages used unchecked as Players[] index | DXX-Rebirth | open |
+| C0516 | `main/multi.c` multi_do_cloak | Player number byte of many messages used unchecked as Players[] index | DXX-Rebirth | fixed |
 | C0511 | `main/multi.c` multi_do_controlcen_fire | Reactor-fire packet: gun number and parent object used unchecked | DXX-Rebirth | open |
 | C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | open |
 | C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | open |
@@ -2285,37 +2285,6 @@ if ((local_objnum < 0) || (local_objnum > Highest_object_index))
 	mprintf((0, "multi_do_remobj: Could not remove referenced object.\n"));
 	return;
 }
-```
-
-### C0516. Player number byte of many messages used unchecked as Players[] index
-
-`main/multi.c` multi_do_cloak, line 1559 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth c4ae4e537](https://github.com/dxx-rebirth/dxx-rebirth/commit/c4ae4e537906cbe61c1ae8292207d0730ae367a3)
-
-network_read_pdata_packet validates only the frame's sender (pd->playernum), not buf[1] of each message. multi_do_fire, multi_do_message, multi_do_escape, multi_do_quit, multi_do_cloak, multi_do_create_explosion, multi_do_create_powerup and multi_do_play_sound take buf[1] (0..255) as player number with at most an Assert. multi_do_cloak writes Players[pnum].flags and cloak_time outside the 8 entries, multi_do_create_powerup writes remote_to_local[pnum][..], the others read Players[] and Objects[Players[pnum].objnum] outside. multi_do_play_sound also passes sound_num 250..255 to digi_xlat_sound, which reads Sounds[MAX_SOUNDS=250] past its end. Needs a damaged or hostile packet.
-
-Ours:
-```c
-pnum = buf[1];
-
-Assert(pnum < N_players);
-...
-Players[pnum].flags |= PLAYER_FLAGS_CLOAKED;
-...
-int pnum = buf[1];
-int sound_num = buf[2];
-...
-if (!Players[pnum].connected)
-```
-
-Proposed repair:
-```c
-/* in multi_process_data, before the switch, for every type whose
-   buf[1] is a player number: */
-if (((ubyte)buf[1] >= N_players) && (type != MULTI_POSITION) && ...)
-	return;
-/* multi_do_play_sound: */
-if (sound_num >= MAX_SOUNDS)
-	return;
 ```
 
 ### C0511. Reactor-fire packet: gun number and parent object used unchecked
@@ -4794,6 +4763,14 @@ When a typed message reaches MAX_MESSAGE_LEN-2 characters, the text after the la
 Fixed by the commit "Terminate received chat text before using it".
 
 multi_send_message terminates the field (multibuf[loc-1] = 0), but the receiver relies on it: strrchr and HUD_init_message('%s') run on buf+2 without a bound. A packet from another client or a damaged one without a NUL in the 35 bytes makes them read into the following messages of the frame and beyond. Needs a damaged or hostile packet.
+
+### C0516. Player number byte of many messages used unchecked as Players[] index
+
+`main/multi.c` multi_do_cloak, line 1559 · memory or data corruption · multiplayer (not reachable now) · source: [DXX-Rebirth c4ae4e537](https://github.com/dxx-rebirth/dxx-rebirth/commit/c4ae4e537906cbe61c1ae8292207d0730ae367a3)
+
+Fixed by the commit "Ignore messages about players that do not exist".
+
+network_read_pdata_packet validates only the frame's sender (pd->playernum), not buf[1] of each message. multi_do_fire, multi_do_message, multi_do_escape, multi_do_quit, multi_do_cloak, multi_do_create_explosion, multi_do_create_powerup and multi_do_play_sound take buf[1] (0..255) as player number with at most an Assert. multi_do_cloak writes Players[pnum].flags and cloak_time outside the 8 entries, multi_do_create_powerup writes remote_to_local[pnum][..], the others read Players[] and Objects[Players[pnum].objnum] outside. multi_do_play_sound also passes sound_num 250..255 to digi_xlat_sound, which reads Sounds[MAX_SOUNDS=250] past its end. Needs a damaged or hostile packet.
 
 ### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
 

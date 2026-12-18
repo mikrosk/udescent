@@ -1960,6 +1960,26 @@ multi_process_data(char *buf, int len)
 		return;
 	}
 
+	// Messages whose second byte is the number of the player they are about
+	switch(type)
+	{
+		case MULTI_FIRE:
+		case MULTI_MESSAGE:
+		case MULTI_QUIT:
+		case MULTI_ENDLEVEL_START:
+		case MULTI_CLOAK:
+		case MULTI_CREATE_EXPLOSION:
+		case MULTI_CREATE_POWERUP:
+		case MULTI_PLAY_SOUND:
+			if ((ubyte)buf[1] >= N_players)
+			{
+				mprintf((1, "multi_process_data: invalid player %d in type %d.\n", (ubyte)buf[1], type));
+				Int3();
+				return;
+			}
+			break;
+	}
+
 	switch(type) 
 	{
 		case MULTI_POSITION:
