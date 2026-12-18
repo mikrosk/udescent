@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-285 fixed, 59 open, 74 open and waiting for a decision.
+287 fixed, 57 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -264,7 +264,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | fixed |
 | C0501 | `main/morph.c` draw_morph_object | Level object with render type RT_MORPH crashes the renderer | DXX-Rebirth | fixed |
 | C0506 | `main/multi.c` map_objnum_local_to_remote | Remote object number from a packet writes outside remote_to_local |  | fixed |
-| C0545 | `main/multi.c` multi_sort_kill_list | Demo with more than 8 players makes the kill list sort write past sorted_kills | DXX-Rebirth | open |
+| C0545 | `main/multi.c` multi_sort_kill_list | Demo with more than 8 players makes the kill list sort write past sorted_kills | DXX-Rebirth | fixed |
 | G09 | `main/multi.c` multi_do_frame | Game no longer returns to the menu after a lost opponent or consistency error | D1X bugfix | open, see REVIEW.md |
 | B16 | `main/multi.c` multi_leave_game | Shift-ESC (quit to DOS) only returns to the main menu in a multiplayer game | D1X bugfix | open, see REVIEW.md |
 | G11 | `main/multi.c` multi_menu_poll | Menus stay open in multiplayer after your ship has exploded | D1X bugfix | open, see REVIEW.md |
@@ -317,7 +317,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0567 | `main/newdemo.c` nd_read_object | Damaged demo: object id and model number index game tables unchecked | DXX-Rebirth | open |
 | C0597 | `main/newdemo.c` newdemo_record_start_demo | Demo recorded mid-level shows already opened or blasted walls as intact | DXX-Rebirth | fixed |
 | B19 | `main/newdemo.c` newdemo_record_start_frame | Recording a demo until the disk is nearly full throws the player out | D1X bugfix | open, see REVIEW.md |
-| C0583 | `main/newdemo.c` newdemo_read_demo_start | Multiplayer demo with bad player count or player number writes outside Players[] | DXX-Rebirth | open |
+| C0583 | `main/newdemo.c` newdemo_read_demo_start | Multiplayer demo with bad player count or player number writes outside Players[] | DXX-Rebirth | fixed |
 | C0596 | `main/newdemo.c` newdemo_read_demo_start | Weapon numbers from a demo index ammo arrays and weapon tables unchecked | DXX-Rebirth | open |
 | C0580 | `main/newdemo.c` newdemo_pop_ctrlcen_triggers | Reactor trigger on a side without wall or child corrupts memory in demo playback | DXX-Rebirth | fixed |
 | C0624 | `main/newdemo.c` newdemo_read_frame_information | Damaged demo with two viewer records in a frame makes a segment list loop forever | DXX-Redux | open |
@@ -1357,30 +1357,6 @@ if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
 ```
 
-### C0545. Demo with more than 8 players makes the kill list sort write past sorted_kills
-
-`main/multi.c` multi_sort_kill_list, line 583 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-Demo playback calls multi_sort_kill_list (newdemo.c:2000, 2610, 2681) with N_players read from the demo or incremented by MULTI_CONNECT events without a limit (cause confirmed as C0583, newdemo_read_demo_start). With N_players > 8 the bubble sort reads and swaps sorted_kills[8..] past the 8 entries and uses those values as indexes into kills[8]; multi_get_kill_list also writes plist[8..] past gauges.c's player_list[MAX_NUM_NET_PLAYERS] on the stack. C0583's check of N_players at demo start and in MULTI_CONNECT repairs this; a bound here guards other callers.
-
-Ours:
-```c
-for (i = 0; i < N_players-1; i++)
-{
-	if (kills[sorted_kills[i]] < kills[sorted_kills[i+1]])
-	{
-		changed = sorted_kills[i];
-		sorted_kills[i] = sorted_kills[i+1];
-		sorted_kills[i+1] = changed;
-```
-
-Proposed repair:
-```c
-/* multi_sort_kill_list and multi_get_kill_list: */
-if (N_players > MAX_NUM_NET_PLAYERS)
-	return;		/* multi_get_kill_list: return 0 */
-```
-
 ### C0564. Damaged demo: segment and side numbers index Segments/Walls without any check
 
 `main/newdemo.c` my_extract_shortpos, line 888 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -1484,41 +1460,6 @@ if ((unsigned)obj->rtype.pobj_info.model_num >= N_polygon_models ||
 	nd_bad_read = -1;
 	return;
 }
-```
-
-### C0583. Multiplayer demo with bad player count or player number writes outside Players[]
-
-`main/newdemo.c` newdemo_read_demo_start, line 1985 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9ee9e176c](https://github.com/dxx-rebirth/dxx-rebirth/commit/9ee9e176c80442ed5e8e904a27424f2d3cd96cf1)
-
-Multiplayer demos play back without the network layer: GM_MULTI comes from the demo header. The count byte goes into the low byte of int N_players (0..255, upper bytes 0 since N_players never exceeds 8). Values 9..127 make the loop write callsign, connected and scores into Players[8..126], past the 8 entries. 255 never ends the loop because the counter is a signed byte that wraps from 127 to -128, so it writes Players[-128..127] until it crashes. The same unchecked count is in newdemo_goto_end (line 2964). In newdemo_read_frame_information the MULTI_CLOAK/DECLOAK/DEATH/KILL/CONNECT/RECONNECT/DISCONNECT/SCORE events use the signed pnum byte (-128..127) as the Players[] index and as the shift in 1 << pnum, and MULTI_CONNECT increments N_players without a limit.
-
-Ours:
-```c
-byte i, version, game_type, laser_level;
-...
-	nd_read_byte((byte *)&N_players);
-	for (i = 0 ; i < N_players; i++) {
-		Players[i].cloak_time = 0;
-		Players[i].invulnerable_time = 0;
-		nd_read_string(Players[i].callsign);
-...
-	nd_read_byte(&pnum);
-	...
-	Players[pnum].flags |= PLAYER_FLAGS_CLOAKED;
-	Newdemo_players_cloaked |= (1 << pnum);
-```
-
-Proposed repair:
-```c
-	nd_read_byte((byte *)&N_players);
-	if ((N_players < 0) || (N_players > MAX_PLAYERS))
-		return 1;		// same check in newdemo_goto_end
-...
-// after each nd_read_byte(&pnum) in newdemo_read_frame_information:
-	if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
-// in ND_EVENT_MULTI_CONNECT:
-	if (new_player && (N_players < MAX_PLAYERS))
-		N_players++;
 ```
 
 ### C0596. Weapon numbers from a demo index ammo arrays and weapon tables unchecked
@@ -3403,6 +3344,14 @@ Fixed by the commit "Check object numbers before mapping them".
 
 map_objnum_local_to_remote checks its arguments only with Assert, which NDEBUG removes. multi_do_create_powerup passes the short objnum from the packet without any check (line 1712), multi_do_player_explode only checks > 0 (line 1337). A value >= MAX_OBJECTS (or negative in create_powerup) writes remote_to_local[owner][remote_objnum] outside the row and the array. Needs a damaged or hostile packet; the IPX layer is a stub, so only the code was checked.
 
+### C0545. Demo with more than 8 players makes the kill list sort write past sorted_kills
+
+`main/multi.c` multi_sort_kill_list, line 583 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Refuse demo player counts and numbers out of range", together with another entry.
+
+Demo playback calls multi_sort_kill_list (newdemo.c:2000, 2610, 2681) with N_players read from the demo or incremented by MULTI_CONNECT events without a limit (cause confirmed as C0583, newdemo_read_demo_start). With N_players > 8 the bubble sort reads and swaps sorted_kills[8..] past the 8 entries and uses those values as indexes into kills[8]; multi_get_kill_list also writes plist[8..] past gauges.c's player_list[MAX_NUM_NET_PLAYERS] on the stack. C0583's check of N_players at demo start and in MULTI_CONNECT repairs this; a bound here guards other callers.
+
 ### W17. Loops over the players to search the two team names, reads past team_name
 
 `main/multi.c` multi_message_feedback, line 976
@@ -3666,6 +3615,14 @@ When fwrite returns fewer elements (disk filled by something else, quota, I/O er
 Fixed by the commit "Record wall textures and rear view at demo start".
 
 Playback reloads the level from the level file (LoadLevel in the NEW_LEVEL event), and wall textures change in a demo only through the WALL_SET_TMAP events recorded while a door animates or a wall is blown up. newdemo_record_start_demo records header, ammo, energy, flags and the level number, but not the current wall textures, so doors opened and walls blasted before F5 appear in their level-file state while the recorded ship flies through them. A rear view that is active when recording starts is not recorded either, so playback looks forward until the next rear view event. The claim that a new level does not record the rear view end is wrong: StartLevel calls reset_rear_view, which records RESTORE_REARVIEW. Whether the renderer then also treats the opened door as passable depends on Walls[].flags, which no event carries (not checked).
+
+### C0583. Multiplayer demo with bad player count or player number writes outside Players[]
+
+`main/newdemo.c` newdemo_read_demo_start, line 1985 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9ee9e176c](https://github.com/dxx-rebirth/dxx-rebirth/commit/9ee9e176c80442ed5e8e904a27424f2d3cd96cf1)
+
+Fixed by the commit "Refuse demo player counts and numbers out of range".
+
+Multiplayer demos play back without the network layer: GM_MULTI comes from the demo header. The count byte goes into the low byte of int N_players (0..255, upper bytes 0 since N_players never exceeds 8). Values 9..127 make the loop write callsign, connected and scores into Players[8..126], past the 8 entries. 255 never ends the loop because the counter is a signed byte that wraps from 127 to -128, so it writes Players[-128..127] until it crashes. The same unchecked count is in newdemo_goto_end (line 2964). In newdemo_read_frame_information the MULTI_CLOAK/DECLOAK/DEATH/KILL/CONNECT/RECONNECT/DISCONNECT/SCORE events use the signed pnum byte (-128..127) as the Players[] index and as the shift in 1 << pnum, and MULTI_CONNECT increments N_players without a limit.
 
 ### C0580. Reactor trigger on a side without wall or child corrupts memory in demo playback
 

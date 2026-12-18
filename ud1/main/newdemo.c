@@ -1995,6 +1995,10 @@ int newdemo_read_demo_start(int rnd_demo)
 
 		multi_new_game();
 		nd_read_byte((byte *)&N_players);
+		if (N_players > MAX_PLAYERS) {
+			nm_messagebox(NULL, 1, TXT_OK, "%s %s", TXT_CANT_PLAYBACK, TXT_DEMO_CORRUPT);
+			return 1;
+		}
 		for (i = 0 ; i < N_players; i++) {
 			Players[i].cloak_time = 0;
 			Players[i].invulnerable_time = 0;
@@ -2567,6 +2571,7 @@ int newdemo_read_frame_information()
 			byte pnum;
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD)) {
 				Players[pnum].flags &= ~PLAYER_FLAGS_CLOAKED;
 				Players[pnum].cloak_time = 0;
@@ -2583,6 +2588,7 @@ int newdemo_read_frame_information()
 			byte pnum;
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD)) {
 				Players[pnum].flags |= PLAYER_FLAGS_CLOAKED;
@@ -2601,6 +2607,7 @@ int newdemo_read_frame_information()
 			byte pnum;
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD))
 				Players[pnum].net_killed_total--;
 			else if ((Newdemo_vcr_state == ND_STATE_PLAYBACK) || (Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEFORWARD))
@@ -2613,6 +2620,7 @@ int newdemo_read_frame_information()
 			byte pnum, kill;
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			nd_read_byte(&kill);
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD)) {
 				Players[pnum].net_kills_total -= kill;
@@ -2635,6 +2643,7 @@ int newdemo_read_frame_information()
 			char new_callsign[CALLSIGN_LEN+1], old_callsign[CALLSIGN_LEN+1];
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			nd_read_byte(&new_player);
 			if (!new_player) {
 				nd_read_string(old_callsign);
@@ -2656,7 +2665,7 @@ int newdemo_read_frame_information()
 				Players[pnum].net_kills_total = 0;
 				Players[pnum].net_killed_total = 0;
 				memcpy(Players[pnum].callsign, new_callsign, CALLSIGN_LEN+1);
-				if (new_player)
+				if (new_player && (N_players < MAX_PLAYERS))
 					N_players++;
 			}
 			break;
@@ -2666,6 +2675,7 @@ int newdemo_read_frame_information()
 			byte pnum;
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD))
 				Players[pnum].connected = 0;
 			else if ((Newdemo_vcr_state == ND_STATE_PLAYBACK) || (Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEFORWARD))
@@ -2677,6 +2687,7 @@ int newdemo_read_frame_information()
 			byte pnum;
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD))
 				Players[pnum].connected = 1;
 			else if ((Newdemo_vcr_state == ND_STATE_PLAYBACK) || (Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEFORWARD))
@@ -2689,6 +2700,7 @@ int newdemo_read_frame_information()
 			byte pnum;
 
 			nd_read_byte(&pnum);
+			if ((pnum < 0) || (pnum >= MAX_PLAYERS)) { done = -1; break; }
 			nd_read_int(&score);
 			if ((Newdemo_vcr_state == ND_STATE_REWINDING) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEBACKWARD))
 				Players[pnum].score -= score;
@@ -2984,6 +2996,11 @@ void newdemo_goto_end()
 
 	if (Newdemo_game_mode & GM_MULTI) {
 		nd_read_byte((byte *)&N_players);
+		if (N_players > MAX_PLAYERS) {
+			nm_messagebox(NULL, 1, TXT_OK, "%s %s", TXT_CANT_PLAYBACK, TXT_DEMO_CORRUPT);
+			newdemo_stop_playback();
+			return;
+		}
 		for (i = 0; i < N_players; i++) {
 			nd_read_string(Players[i].callsign);
 			nd_read_byte(&(Players[i].connected));
