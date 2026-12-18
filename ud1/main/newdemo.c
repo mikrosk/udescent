@@ -1112,6 +1112,14 @@ void nd_read_object(object *obj)
 	nd_read_short((short *)&(obj->signature));
 	nd_read_shortpos(obj);
 
+	if ((obj->type == OBJ_ROBOT && obj->id >= N_robot_types) ||
+	    (obj->type == OBJ_POWERUP && obj->id >= N_powerup_types) ||
+	    (obj->type == OBJ_CLUTTER && obj->id >= N_polygon_models) ||
+	    (obj->type == OBJ_PLAYER && obj->id >= MAX_PLAYERS)) {
+		nd_bad_read = -1;
+		return;
+	}
+
 	obj->attached_obj		= -1;
 
 	switch(obj->type) {
@@ -1257,6 +1265,10 @@ void nd_read_object(object *obj)
 			if ((obj->type != OBJ_ROBOT) && (obj->type != OBJ_PLAYER) && (obj->type != OBJ_CLUTTER)) {
 			  	nd_read_int(&(obj->rtype.pobj_info.model_num));
 				nd_read_int(&(obj->rtype.pobj_info.subobj_flags));
+				if (obj->rtype.pobj_info.model_num < 0 || obj->rtype.pobj_info.model_num >= N_polygon_models) {
+					nd_bad_read = -1;
+					return;
+				}
 			}
 
 			if ((obj->type != OBJ_PLAYER) && (obj->type != OBJ_DEBRIS))

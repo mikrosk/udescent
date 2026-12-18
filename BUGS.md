@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-292 fixed, 52 open, 74 open and waiting for a decision.
+293 fixed, 51 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -314,7 +314,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0572 | `main/newdemo.c` nd_read_string | Demo string length unchecked: HUD message or name overflows a stack buffer | DXX-Rebirth | fixed |
 | C0569 | `main/newdemo.c` nd_read_shortpos | Demo objects without recorded matrix get their orientation from stack garbage | DXX-Rebirth | listed as BUGS.md section 3, 'Found while comparin |
 | D01 | `main/newdemo.c` nd_read_shortpos | Demo playback draws the rod of a materialising robot with random orientation |  | open, see REVIEW.md |
-| C0567 | `main/newdemo.c` nd_read_object | Damaged demo: object id and model number index game tables unchecked | DXX-Rebirth | open |
+| C0567 | `main/newdemo.c` nd_read_object | Damaged demo: object id and model number index game tables unchecked | DXX-Rebirth | fixed |
 | C0597 | `main/newdemo.c` newdemo_record_start_demo | Demo recorded mid-level shows already opened or blasted walls as intact | DXX-Rebirth | fixed |
 | B19 | `main/newdemo.c` newdemo_record_start_frame | Recording a demo until the disk is nearly full throws the player out | D1X bugfix | open, see REVIEW.md |
 | C0583 | `main/newdemo.c` newdemo_read_demo_start | Multiplayer demo with bad player count or player number writes outside Players[] | DXX-Rebirth | fixed |
@@ -1355,43 +1355,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0567. Damaged demo: object id and model number index game tables unchecked
-
-`main/newdemo.c` nd_read_object, line 1117 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-obj->id is a byte from the file and indexes Robot_info[30], Powerup_info[29] and Polygon_models[85] (clutter) without a check. For polygon objects that are not robots, players or clutter, model_num is an int from the file; Polygon_models[model_num].n_models then bounds a loop that writes vms_angvec entries into anim_angles[MAX_SUBMODELS=10], so a bad model number reads outside Polygon_models and can write past the object into the next Objects entries. render_type, type and the player id used for multi_player_textures[obj->id-1] are not validated either.
-
-Ours:
-```c
-obj->size = Polygon_models[Robot_info[obj->id].model_num].rad;
-...
-obj->size = Powerup_info[obj->id].size;
-...
-obj->size = Polygon_models[obj->id].rad;
-...
-nd_read_int(&(obj->rtype.pobj_info.model_num));
-...
-for (i = 0; i < Polygon_models[obj->rtype.pobj_info.model_num].n_models; i++)
-	nd_read_angvec(&obj->rtype.pobj_info.anim_angles[i]);
-```
-
-Proposed repair:
-```c
-/* after reading type and id */
-if ((obj->type == OBJ_ROBOT && obj->id >= N_robot_types) ||
-    (obj->type == OBJ_POWERUP && obj->id >= N_powerup_types) ||
-    (obj->type == OBJ_CLUTTER && obj->id >= N_polygon_models)) {
-	nd_bad_read = -1;
-	return;
-}
-/* after reading model_num */
-if ((unsigned)obj->rtype.pobj_info.model_num >= N_polygon_models ||
-    Polygon_models[obj->rtype.pobj_info.model_num].n_models > MAX_SUBMODELS) {
-	nd_bad_read = -1;
-	return;
-}
 ```
 
 ### C0624. Damaged demo with two viewer records in a frame makes a segment list loop forever
@@ -3454,6 +3417,14 @@ When fwrite returns fewer elements (disk filled by something else, quota, I/O er
 Fixed by the commit "Bound the strings read from demo files", together with another entry.
 
 nd_read_string takes a signed length byte from the file and freads that many bytes into the caller's buffer: hud_msg[60], current_mission[9], Netgame.team_name[], Players[].callsign and old/new_callsign[CALLSIGN_LEN+1]. The recorder writes strlen+1 of any HUD message up to 149 characters (HUD_MESSAGE_LENGTH 150), so a length of 60..127 overflows hud_msg, and 128 and more become negative, which newdemo_read passes to fread as a huge element size, reading the rest of the file over the stack. Single-player messages of the 1.5 text are all under 60 characters; a network-game demo can hold a longer 'Message sent to ...' feedback line (16 characters plus five or more matching callsigns), and any damaged demo can. The message is then passed to HUD_init_message as the format string, so a recorded '%' from a player's chat text is interpreted by vsprintf.
+
+### C0567. Damaged demo: object id and model number index game tables unchecked
+
+`main/newdemo.c` nd_read_object, line 1117 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Reject demo objects with unknown ids or models".
+
+obj->id is a byte from the file and indexes Robot_info[30], Powerup_info[29] and Polygon_models[85] (clutter) without a check. For polygon objects that are not robots, players or clutter, model_num is an int from the file; Polygon_models[model_num].n_models then bounds a loop that writes vms_angvec entries into anim_angles[MAX_SUBMODELS=10], so a bad model number reads outside Polygon_models and can write past the object into the next Objects entries. render_type, type and the player id used for multi_player_textures[obj->id-1] are not validated either.
 
 ### C0597. Demo recorded mid-level shows already opened or blasted walls as intact
 
