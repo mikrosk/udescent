@@ -746,7 +746,7 @@ multi_do_robot_fire(char *buf)
 	gun_num = (byte)buf[loc];											loc += 1;
 	fire = *(vms_vector *)(buf+loc);							
 
-	if ((botnum < 0) || (botnum > Highest_object_index) || (Objects[botnum].type != OBJ_ROBOT) || (Objects[botnum].flags & OF_EXPLODING))
+	if ((botnum < 0) || (botnum > Highest_object_index) || (Objects[botnum].type != OBJ_ROBOT) || (Objects[botnum].flags & OF_EXPLODING) || (gun_num < -1))
 	{
 //		mprintf((1, "Ignored robot fire from deleted robot.\n"));
 //		Int3(); // See Rob, probably not serious tho
