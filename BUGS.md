@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-64 fixed, 271 open, 83 open and waiting for a decision.
+65 fixed, 270 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -136,7 +136,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | open |
 | C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | open |
 | C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | open |
-| C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | open |
+| C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | fixed |
 | C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | open |
 | C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | open |
 | C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | open |
@@ -2256,35 +2256,6 @@ Proposed repair:
 after the objnum < 0 test in the OBJ_ROBOT case:
 Players[Player_num].num_robots_level++;
 Players[Player_num].num_robots_total++;
-```
-
-### C0257. Robot egg in multiplayer writes past Net_create_objnums
-
-`main/fireball.c` object_create_egg, line 843 · memory or data corruption · multiplayer (not reachable now)
-
-The OBJ_ROBOT case stores into Net_create_objnums[Net_create_loc++] (20 entries, multi.c:111) without the MAX_NET_CREATE_OBJECTS test the powerup case has. contains_count is a level byte (up to 127), so a robot containing more than 20 robots, or several drops without Net_create_loc being reset, writes past the array. Multiplayer only.
-
-Ours:
-```c
-#ifdef NETWORK
-if (Game_mode & GM_MULTI)
-{
-	Net_create_objnums[Net_create_loc++] = objnum;
-}
-#endif
-```
-
-Proposed repair:
-```c
-#ifdef NETWORK
-if (Game_mode & GM_MULTI)
-{
-	if (Net_create_loc >= MAX_NET_CREATE_OBJECTS)
-		return objnum;
-	Net_create_objnums[Net_create_loc++] = objnum;
-}
-#endif
-(test before obj_create, as the powerup case does, to avoid an untracked object)
 ```
 
 ### C0254. Robots dropped by robots start with the AI state of the slot's previous object
@@ -7355,6 +7326,14 @@ The recursion skips only children == -1, but the exit side of every D1 level has
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:691: object_create_egg returns an unset object number when nothing is contained. The fix initialises objnum to -1.
+
+### C0257. Robot egg in multiplayer writes past Net_create_objnums
+
+`main/fireball.c` object_create_egg, line 843 · memory or data corruption · multiplayer (not reachable now)
+
+Fixed by the commit "Bound released robots by the net create list".
+
+The OBJ_ROBOT case stores into Net_create_objnums[Net_create_loc++] (20 entries, multi.c:111) without the MAX_NET_CREATE_OBJECTS test the powerup case has. contains_count is a level byte (up to 127), so a robot containing more than 20 robots, or several drops without Net_create_loc being reset, writes past the array. Multiplayer only.
 
 ### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
 
