@@ -1270,6 +1270,7 @@ void DoPlayerDead()
 				
 	if ( Fuelcen_control_center_destroyed ) {
 		int	rval;
+		int	was_multi = 0;
 
 		//clear out stuff so no bonus
 		Players[Player_num].hostages_on_board = 0;
@@ -1283,6 +1284,7 @@ void DoPlayerDead()
 			#ifdef NETWORK
 			if ((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_COOP))
 			{
+				was_multi = 1;
 				multi_endlevel_score();
 				rval = AdvanceLevel(0);			//if finished, go on to next level
 			}
@@ -1308,7 +1310,7 @@ void DoPlayerDead()
 		}
 
 		if (rval) {
-			if (Current_mission_num == 0)
+			if (!was_multi && Current_mission_num == 0)
 				scores_maybe_add_player(0);
 			longjmp( LeaveGame, 0 );		// Exit out of game loop
 		}
