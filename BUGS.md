@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-88 fixed, 247 open, 83 open and waiting for a decision.
+89 fixed, 246 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -126,7 +126,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0234 | `main/endlevel.c` load_endlevel_data | Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit | DXX-Rebirth | open |
 | C0236 | `main/endlevel.c` load_endlevel_data | Incomplete .END/.TXB file still enables the exit sequence with null bitmaps | Chocolate Descent | open |
 | W09 | `main/endlevel.c` load_endlevel_data | exit_side unset when the level has no exit side |  | fixed |
-| C0258 | `main/fireball.c` object_create_explosion_sub | Exploding wall reads Objects[-1] to decide whether robots are damaged | DXX-Rebirth | open |
+| C0258 | `main/fireball.c` object_create_explosion_sub | Exploding wall reads Objects[-1] to decide whether robots are damaged | DXX-Rebirth | fixed |
 | W01 | `main/fireball.c` object_create_explosion_sub | Explosion spin force: y and z of the player's own blasts halved once too often |  | fixed |
 | S01 | `main/fireball.c` door_is_openable_by_player | Reads Walls[-1] when a side has no wall |  | fixed |
 | C0262 | `main/fireball.c` pick_connected_segment | Net drop path search follows an openable wall without a child segment | DXX-Rebirth | open |
@@ -2143,22 +2143,6 @@ if (var != NUM_VARS) {		//incomplete file, no exit sequence
 	cfclose(ifile);
 	return;
 }
-```
-
-### C0258. Exploding wall reads Objects[-1] to decide whether robots are damaged
-
-`main/fireball.c` object_create_explosion_sub, line 184 · minor · normal play, 1.5 data · source: [DXX-Rebirth 22316fa5d](https://github.com/dxx-rebirth/dxx-rebirth/commit/22316fa5d6dbe232e22b88aa941a37c1ee029674), [DXX-Rebirth bfeddc350](https://github.com/dxx-rebirth/dxx-rebirth/commit/bfeddc35014ecde01d2e3ee3e3589669e704b6f0)
-
-do_exploding_wall_frame calls object_create_badass_explosion with parent -1 and damage 4 for every fourth fireball. For each robot in the object list the test reads Objects[parent].type and .id, i.e. Objects[-1], memory before the array. Robots are skipped only if those garbage bytes happen to equal OBJ_ROBOT and the robot's id. Stock 1.5 data has exploding wall clips (wall01, door24). The player and reactor branches already handle parent -1.
-
-Ours:
-```c
-if ( (obj0p->type == OBJ_CNTRLCEN) || (obj0p->type==OBJ_PLAYER) || ((obj0p->type==OBJ_ROBOT) && ((Objects[parent].type != OBJ_ROBOT) || (Objects[parent].id != obj0p->id)))) {
-```
-
-Proposed repair:
-```c
-if ( (obj0p->type == OBJ_CNTRLCEN) || (obj0p->type==OBJ_PLAYER) || ((obj0p->type==OBJ_ROBOT) && ((parent < 0) || (Objects[parent].type != OBJ_ROBOT) || (Objects[parent].id != obj0p->id)))) {
 ```
 
 ### C0262. Net drop path search follows an openable wall without a child segment
@@ -6724,6 +6708,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/endlevel.c:1696: exit_side unset when the level has no exit side. The fix leaves load_endlevel_data (no exit sequence) when no exit segment is found, where the original only had Assert(exit_segnum!=-1).
+
+### C0258. Exploding wall reads Objects[-1] to decide whether robots are damaged
+
+`main/fireball.c` object_create_explosion_sub, line 184 · minor · normal play, 1.5 data · source: [DXX-Rebirth 22316fa5d](https://github.com/dxx-rebirth/dxx-rebirth/commit/22316fa5d6dbe232e22b88aa941a37c1ee029674), [DXX-Rebirth bfeddc350](https://github.com/dxx-rebirth/dxx-rebirth/commit/bfeddc35014ecde01d2e3ee3e3589669e704b6f0)
+
+Fixed by the commit "Do not read Objects[-1] for parentless explosions".
+
+do_exploding_wall_frame calls object_create_badass_explosion with parent -1 and damage 4 for every fourth fireball. For each robot in the object list the test reads Objects[parent].type and .id, i.e. Objects[-1], memory before the array. Robots are skipped only if those garbage bytes happen to equal OBJ_ROBOT and the robot's id. Stock 1.5 data has exploding wall clips (wall01, door24). The player and reactor branches already handle parent -1.
 
 ### W01. Explosion spin force: y and z of the player's own blasts halved once too often
 
