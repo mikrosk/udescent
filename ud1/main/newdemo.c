@@ -1441,6 +1441,7 @@ void newdemo_record_start_demo()
 #ifndef SHAREWARE
 	int i;
 #endif
+	int w;
 
 	stop_time();
 	nd_write_byte(ND_EVENT_START_DEMO);
@@ -1504,6 +1505,14 @@ void newdemo_record_start_demo()
 	nd_write_byte((byte)Secondary_weapon);
 	Newdemo_start_frame = FrameCount;
 	newdemo_set_new_level(Current_level_num);
+	for (w = 0; w < Num_walls; w++) {
+		side *sidep = &Segments[Walls[w].segnum].sides[Walls[w].sidenum];
+
+		newdemo_record_wall_set_tmap_num1(Walls[w].segnum, Walls[w].sidenum, Walls[w].segnum, Walls[w].sidenum, sidep->tmap_num);
+		newdemo_record_wall_set_tmap_num2(Walls[w].segnum, Walls[w].sidenum, Walls[w].segnum, Walls[w].sidenum, sidep->tmap_num2);
+	}
+	if (Rear_view)
+		newdemo_record_rearview();
 	start_time();
 
 }
