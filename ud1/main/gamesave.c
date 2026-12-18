@@ -446,6 +446,11 @@ void verify_object( object * obj )	{
 
 	obj->lifeleft = IMMORTAL_TIME;		//all loaded object are immortal, for now
 
+	if ( obj->type >= MAX_OBJECT_TYPES && obj->type != OBJ_NONE )	{	//bogus object type
+		obj->type = OBJ_NONE;
+		return;
+	}
+
 	if ( obj->type == OBJ_ROBOT )	{
 		Gamesave_num_org_robots++;
 
