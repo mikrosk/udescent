@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-278 fixed, 66 open, 74 open and waiting for a decision.
+279 fixed, 65 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -91,7 +91,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | fixed |
 | C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | fixed |
 | H11 | `main/automap.c` do_automap | Automap view turns too slowly at very high frame rates | D1X bugfix | fixed |
-| C0155 | `main/automap.c` add_segment_edges | Automap reads sides[-1] and a wild Walls[] entry for a door not linked back | DXX-Rebirth | open |
+| C0155 | `main/automap.c` add_segment_edges | Automap reads sides[-1] and a wild Walls[] entry for a door not linked back | DXX-Rebirth | fixed |
 | B06 | `main/bm.c` bm_init | No stars in the sky of the mine exit sequence | D1X bugfix | fixed |
 | C0163 | `main/bm.c` bm_read_all | Robot table indices from the pig are used unchecked | DXX-Rebirth | open, see REVIEW.md |
 | C0161 | `main/bm.c` bm_read_all | Damaged pig with too many polygon models overflows Polygon_models[85] | Chocolate Descent | open |
@@ -996,26 +996,6 @@ if (ailp->player_awareness_type) {
 	else
 		new_goal_state = AIS_REST;
 (better: clamp the three fields once after loading in state_restore_all_sub)
-```
-
-### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
-
-`main/automap.c` add_segment_edges, line 1041 · crash or hang · damaged or hostile file · source: [DXX-Rebirth e7fd31e3a](https://github.com/dxx-rebirth/dxx-rebirth/commit/e7fd31e3a6dd5c2d5af4353698376c1fa0bd6a20)
-
-For a keyless, non-hidden WALL_DOOR the code asks find_connect_side() for the side of the neighbour that leads back. It returns -1 when the neighbour does not list this segment (broken level), and for child -2 Segments[-2] is passed. sides[-1].wall_num then reads bytes of the previous segment, and Walls[] is indexed with that arbitrary short (up to about 32767 entries away), which can fault. Also Walls[-1] is read when the other side has no wall. Reached each time the automap is built with such a segment visited. Stock levels have consistent links (wall.c relies on the same).
-
-Ours:
-```c
-int connected_side = find_connect_side(seg, &Segments[connected_seg]);
-int	keytype = Walls[Segments[connected_seg].sides[connected_side].wall_num].keys;
-```
-
-Proposed repair:
-```c
-if (connected_seg >= 0) {
-	int connected_side = find_connect_side(seg, &Segments[connected_seg]);
-	int	cwall = (connected_side == -1) ? -1 : Segments[connected_seg].sides[connected_side].wall_num;
-	int	keytype = (cwall == -1) ? KEY_NONE : Walls[cwall].keys;
 ```
 
 ### C0161. Damaged pig with too many polygon models overflows Polygon_models[85]
@@ -2531,6 +2511,14 @@ Args[] holds 100 pointers and InitArgs stores one strdup() per argv entry with n
 Fixed by the commit "Add SDL video".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H11: "Turning nearly stops at very high frame rates; needs the retrace wait in video.c". MAP.md H11 "Automap view turns too slowly at very high frame rates" (Main loop, HUD, original main/automap.c:712, D1X main/automap.c:644, confidence medium): Turning on the map is computed from the time of one frame in small integers; with extremely short frames the rounding removes most of the movement. D1X waits until at least 1/100 s has passed per map frame and adds an option to release the processor meanwhile. Not reachable on the original hardware. The repair is in arch/sdl/video.c, not in automap.c: the commit "Add SDL video" emulates the 70 Hz vertical retrace (gr_sync_display waits for it) and passes the automap's page flip on in the linear 320x200 mode too, so the automap waits for the retrace instead of running at thousands of frames per second.
+
+### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
+
+`main/automap.c` add_segment_edges, line 1041 · crash or hang · damaged or hostile file · source: [DXX-Rebirth e7fd31e3a](https://github.com/dxx-rebirth/dxx-rebirth/commit/e7fd31e3a6dd5c2d5af4353698376c1fa0bd6a20)
+
+Fixed by the commit "Check the far side of doors in the automap".
+
+For a keyless, non-hidden WALL_DOOR the code asks find_connect_side() for the side of the neighbour that leads back. It returns -1 when the neighbour does not list this segment (broken level), and for child -2 Segments[-2] is passed. sides[-1].wall_num then reads bytes of the previous segment, and Walls[] is indexed with that arbitrary short (up to about 32767 entries away), which can fault. Also Walls[-1] is read when the other side has no wall. Reached each time the automap is built with such a segment visited. Stock levels have consistent links (wall.c relies on the same).
 
 ### B06. No stars in the sky of the mine exit sequence
 
