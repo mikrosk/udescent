@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-301 fixed, 43 open, 74 open and waiting for a decision.
+302 fixed, 42 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -52,7 +52,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0019 | `arch/x86/inline.asm` gr_rle_decode_asm | RLE row without end code in a damaged pig writes past the decode buffer | DXX-Rebirth | open |
 | C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | fixed |
 | C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | fixed |
-| C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | open |
+| C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | fixed |
 | C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | fixed |
 | C0084 | `cfile/cfile.c` cfread | Negative size from a damaged file passes cfread's end check and overflows the buffer | Chocolate Descent | open |
 | G22 | `fix/fix.asm` fix_asin | C arcsine and arccosine return the wrong result for exactly -1.0 | D1X bugfix | open, see REVIEW.md |
@@ -779,34 +779,6 @@ Proposed repair:
 Give gr_rle_decode an end pointer for the destination (dest + row width) and stop the run there:
 int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
-```
-
-### C0079. Hog with a negative entry length or over 250 entries quits the game
-
-`cfile/cfile.c` cfile_init_hogfile, line 201 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0837b91f5](https://github.com/dxx-rebirth/dxx-rebirth/commit/0837b91f53dc5361682ff0bc2ac9ae378ec7080f)
-
-The entry length is stored and used for fseek(len, SEEK_CUR) unchecked. With len = -17 the loop re-reads the same header until 250 entries are filled and then calls exit(1) with "HOGFILE IS LIMITED TO 250 FILES"; other negative values seek back into earlier data and fill the table with garbage entries. A valid mission hog with more than 250 files ends the game the same way when the mission is chosen. A negative length that stays in the table becomes CFILE size; cfread's check converts it to a huge unsigned value and reads on past the entry. The 13-byte name is not forced to end with 0, but stricmp then stops at the searched name's terminator, so that part only makes such an entry unfindable.
-
-Ours:
-```c
-i = fread( &len, 4, 1, fp );
-...
-hog_files[*nfiles].length = len;
-hog_files[*nfiles].offset = ftell( fp );
-*nfiles = (*nfiles) + 1;
-// Skip over
-i = fseek( fp, len, SEEK_CUR );
-```
-
-Proposed repair:
-```c
-		if ( i != 1 || len < 0 )	{
-			fclose(fp);
-			return;
-		}
-		hog_files[*nfiles].name[12] = 0;
-		hog_files[*nfiles].length = len;
-/* and stop reading (warn, keep the first 250) instead of exit(1) when the table is full */
 ```
 
 ### C0084. Negative size from a damaged file passes cfread's end check and overflows the buffer
@@ -1697,6 +1669,14 @@ pcx_read_bitmap accepts Xmax = Xmin-1 (xsize 0, malloc(0), bm_w 0). state.c scal
 Fixed by the commit "Darken nothing for a scanline count of 0 or less".
 
 gr_linear_darken tests the count only after the first pixel (dec ecx / jnz), so 0 or a negative count runs about 2^32 times through memory. gr_uscanline passes x2-x1+1 unchecked; the unclipped darkened caller is nm_draw_background, which clips the box width to nm_background.bm_w and then draws gr_urect(x1+5,y2-5,x2,y2-5) and similar, i.e. counts of w-5 .. w-1. SCORES.PCX narrower than 6 pixels gives a count <= 0, and so does a SCORES.PCX that fails to load (the Assert is compiled out, nm_background.bm_w stays 0, w = 0). Stock data has a 320 wide SCORES.PCX and menu boxes are always wider, so a damaged or replaced descent.hog is needed. gr_rect (gauges) goes through gr_scanline, which orders x1/x2, so its count is at least 1. Not covered by C0018's repair, which handles the copy loops and decode_data_asm.
+
+### C0079. Hog with a negative entry length or over 250 entries quits the game
+
+`cfile/cfile.c` cfile_init_hogfile, line 201 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0837b91f5](https://github.com/dxx-rebirth/dxx-rebirth/commit/0837b91f53dc5361682ff0bc2ac9ae378ec7080f)
+
+Fixed by the commit "Stop reading a hog at a negative entry length".
+
+The entry length is stored and used for fseek(len, SEEK_CUR) unchecked. With len = -17 the loop re-reads the same header until 250 entries are filled and then calls exit(1) with "HOGFILE IS LIMITED TO 250 FILES"; other negative values seek back into earlier data and fill the table with garbage entries. A valid mission hog with more than 250 files ends the game the same way when the mission is chosen. A negative length that stays in the table becomes CFILE size; cfread's check converts it to a huge unsigned value and reads on past the entry. The 13-byte name is not forced to end with 0, but stricmp then stops at the searched name's terminator, so that part only makes such an entry unfindable.
 
 ### C0077. Last line of a text file without final newline is lost
 
