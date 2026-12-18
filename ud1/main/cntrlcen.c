@@ -376,7 +376,9 @@ void init_controlcen_for_level(void)
 	}
 
 #endif
-	if ( (boss_objnum != -1) && !((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_ROBOTS)) ) {
+	if (cntrlcen_objnum == -1) {
+		Control_center_present = 0;
+	} else if ( (boss_objnum != -1) && !((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_ROBOTS)) ) {
 		if (cntrlcen_objnum != -1) {
 //			mprintf((0, "Ghosting control center\n"));
 			Objects[cntrlcen_objnum].type = OBJ_GHOST;
