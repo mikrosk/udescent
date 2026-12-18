@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-118 fixed, 219 open, 81 open and waiting for a decision.
+119 fixed, 218 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -119,7 +119,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0222 | `main/credits.c` credits_show | A '%' in a credits line is used as printf format: garbage text or crash | DXX-Rebirth | open |
 | C0223 | `main/effects.c` do_special_effects | Effect clip with frame time 0 in the pig freezes the game in an endless loop | DXX-Rebirth | open |
 | C0238 | `main/endlevel.c` start_endlevel_sequence | Demo recorded leaving a level in rear view keeps rear view on in the next level | DXX-Rebirth | fixed |
-| C0239 | `main/endlevel.c` start_endlevel_sequence | Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel | DXX-Rebirth | open |
+| C0239 | `main/endlevel.c` start_endlevel_sequence | Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel | DXX-Rebirth | fixed |
 | W15 | `main/endlevel.c` do_endlevel_flythrough | entry_side unset on the first segment of the exit flythrough |  | fixed |
 | C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | fixed |
 | C0232 | `main/endlevel.c` load_endlevel_data | Empty decoded line in a level .txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
@@ -1900,39 +1900,6 @@ if (ec->vc.frame_time <= 0)
 	continue;
 
 ec->time_left -= FrameTime;
-```
-
-### C0239. Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel
-
-`main/endlevel.c` start_endlevel_sequence, line 448 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 0104f4f93](https://github.com/dxx-rebirth/dxx-rebirth/commit/0104f4f93861c65fc043b8fa64ebbf2fd4135a3c), [DXX-Rebirth 29c3551fa](https://github.com/dxx-rebirth/dxx-rebirth/commit/29c3551fa9aaa83e46250077639cbefe5ed07a7f)
-
-The exit trigger fires after physics moved the player through the door, so ConsoleObject is already in the first tunnel segment and find_exit_side picks the forward side. If that segment is the exit segment (a one-segment tunnel), segnum is -2 and the do loop calls matt_find_connect_side(-2) and Segments[-2].children, reading before the array; entry_side -1 gives Side_opposite[-1], and the garbage child index then reads Segments[garbage] far away (likely a fault, a guess) or ends the loop at random. A tunnel without a back link has the same Side_opposite[-1] read, and a ring of segments connected through opposite sides with no -2 or -1 makes the loop endless. Stock tunnels are long enough; custom levels trigger it.
-
-Ours:
-```c
-segnum = Segments[old_segnum].children[exit_side];
-tunnel_length = 0;
-do {
-	entry_side = matt_find_connect_side(segnum,old_segnum);
-	exit_side = Side_opposite[entry_side];
-	old_segnum = segnum;
-	segnum = Segments[segnum].children[exit_side];
-	tunnel_length++;
-} while (segnum >= 0);
-```
-
-Proposed repair:
-```c
-tunnel_length = 0;
-while (segnum >= 0 && tunnel_length <= Highest_segment_index) {
-	entry_side = matt_find_connect_side(segnum,old_segnum);
-	if (entry_side == -1) { segnum = -1; break; }
-	exit_side = Side_opposite[entry_side];
-	old_segnum = segnum;
-	segnum = Segments[segnum].children[exit_side];
-	tunnel_length++;
-}
-if (segnum != -2 || tunnel_length == 0) { PlayerFinishedLevel(0); return; }
 ```
 
 ### C0232. Empty decoded line in a level .txb makes the decode loop overwrite the stack
@@ -6118,6 +6085,14 @@ gr_use_palette_table("credits.256") and three gr_init_font calls (each mallocs t
 Fixed by the commit "Record the rear view reset at the level exit".
 
 start_endlevel_sequence sets Newdemo_state to ND_STATE_PAUSED before reset_rear_view(), and reset_rear_view writes ND_EVENT_RESTORE_REARVIEW only while the state is ND_STATE_RECORDING. If the player touches the exit with rear view on, the demo has no restore event. On playback ND_EVENT_NEW_LEVEL only calls LoadLevel (StartLevel, which also calls reset_rear_view, is not run), so Rear_view and the rear cockpit stay on in the next level until a rear view event happens to be recorded.
+
+### C0239. Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel
+
+`main/endlevel.c` start_endlevel_sequence, line 448 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 0104f4f93](https://github.com/dxx-rebirth/dxx-rebirth/commit/0104f4f93861c65fc043b8fa64ebbf2fd4135a3c), [DXX-Rebirth 29c3551fa](https://github.com/dxx-rebirth/dxx-rebirth/commit/29c3551fa9aaa83e46250077639cbefe5ed07a7f)
+
+Fixed by the commit "Check the exit tunnel before walking it".
+
+The exit trigger fires after physics moved the player through the door, so ConsoleObject is already in the first tunnel segment and find_exit_side picks the forward side. If that segment is the exit segment (a one-segment tunnel), segnum is -2 and the do loop calls matt_find_connect_side(-2) and Segments[-2].children, reading before the array; entry_side -1 gives Side_opposite[-1], and the garbage child index then reads Segments[garbage] far away (likely a fault, a guess) or ends the loop at random. A tunnel without a back link has the same Side_opposite[-1] read, and a ring of segments connected through opposite sides with no -2 or -1 makes the loop endless. Stock tunnels are long enough; custom levels trigger it.
 
 ### W15. entry_side unset on the first segment of the exit flythrough
 

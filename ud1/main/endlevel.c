@@ -448,15 +448,19 @@ void start_endlevel_sequence()
 		exit_side = find_exit_side(ConsoleObject);
 		segnum = Segments[old_segnum].children[exit_side];
 		tunnel_length = 0;
-		do {
+		while (segnum >= 0 && tunnel_length <= Highest_segment_index) {
 			entry_side = matt_find_connect_side(segnum,old_segnum);
+			if (entry_side == -1) {		//no way back, not a tunnel
+				segnum = -1;
+				break;
+			}
 			exit_side = Side_opposite[entry_side];
 			old_segnum = segnum;
 			segnum = Segments[segnum].children[exit_side];
 			tunnel_length++;
-		} while (segnum >= 0);
+		}
 
-		if (segnum != -2) {
+		if (segnum != -2 || tunnel_length == 0) {
 			PlayerFinishedLevel(0);		//don't do special sequence
 			return;
 		}
