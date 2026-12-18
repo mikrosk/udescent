@@ -810,7 +810,7 @@ void play_homing_warning(void)
 {
 	fix	beep_delay;
 
-	if (Endlevel_sequence || Player_is_dead)
+	if (Endlevel_sequence || Player_is_dead || Newdemo_state == ND_STATE_PLAYBACK)
 		return;
 
 	if (Players[Player_num].homing_object_dist >= 0) {
