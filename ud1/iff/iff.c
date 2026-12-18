@@ -723,6 +723,9 @@ int iff_parse_ilbm_pbm(FFILE *ifile,long form_type,iff_bitmap_header *bmheader,i
 						int ncolors=(int) (len/3),cnum;
 						unsigned char r,g,b;
 
+						if (len < 0 || len > 768 || ifile->position + len > ifile->length)
+							return IFF_CORRUPT;
+
 						//printf("Parsing RGB map\n");
 						for (cnum=0;cnum<ncolors;cnum++) {
 //							r=cfgetc(ifile);
