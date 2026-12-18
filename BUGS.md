@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-335 fixed, 9 open, 74 open and waiting for a decision.
+336 fixed, 8 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -48,7 +48,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G27 | `arch/sdl/timer.c` timer_get_fixed_seconds | SDL clock counts whole milliseconds instead of the DOS timer chip ticks | D1X bugfix | open, see REVIEW.md |
 | O02 | `arch/sdl/video.c` video_update | A screen drawn just before a long load (the "Loading" box) is not shown |  | open, see REVIEW.md |
 | A12 | `arch/x86/inline.asm` gr_linear_movsd | Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy | D1X bugfix | fixed |
-| C0018 | `arch/x86/inline.asm` gr_linear_rep_movsdm | Zero-width font character or empty picture makes the copy loops run 2^32 times | DXX-Rebirth | open |
+| C0018 | `arch/x86/inline.asm` gr_linear_rep_movsdm | Zero-width font character or empty picture makes the copy loops run 2^32 times | DXX-Rebirth | fixed |
 | C0019 | `arch/x86/inline.asm` gr_rle_decode_asm | RLE row without end code in a damaged pig writes past the decode buffer | DXX-Rebirth | open |
 | C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | fixed |
 | C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | fixed |
@@ -526,39 +526,6 @@ In the model validator (polyobj.c model_list_ok on port-fixes):
 		return 0;
 ```
 
-### C0018. Zero-width font character or empty picture makes the copy loops run 2^32 times
-
-`arch/x86/inline.asm` gr_linear_rep_movsdm, line 62 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-gr_linear_rep_movsdm(_faded) and decode_data_asm test the count only after the first pixel (dec ecx / jne), so a count of 0 runs 2^32 times over source and destination. gr_bitmapm with bm_w = 0 at x > 0 passes the clip tests (dx2 = x-1 >= 0) and calls gr_bm_ubitblt00m with w = 0; font.c draws colour-font characters this way with the width from the font file. gr_remap_bitmap_good on a 0-pixel picture passes bm_w*bm_h = 0 to decode_data_asm. Stock fonts have widths of at least 1 (checked in DESCENT.HOG), so only a damaged font or picture triggers it.
-
-Ours:
-```asm
-@gr_linear_rep_movsdm_nextpixel:
-	mov	al, [esi]
-	inc	esi
-	cmp	al, 255
-	je	@gr_linear_rep_movsdm_skip_it
-	mov	[edi], al
-@gr_linear_rep_movsdm_skip_it:
-	inc	edi
-	dec	ecx
-	jne	@gr_linear_rep_movsdm_nextpixel
-```
-
-Proposed repair:
-```asm
-	inl	gr_linear_rep_movsdm, esi, edi, ecx
-	test	ecx, ecx
-	jle	@gr_linear_rep_movsdm_done
-@gr_linear_rep_movsdm_nextpixel:
-	...
-	jne	@gr_linear_rep_movsdm_nextpixel
-@gr_linear_rep_movsdm_done:
-	inlret
-(same test in gr_linear_rep_movsdm_faded and decode_data_asm)
-```
-
 ### C0019. RLE row without end code in a damaged pig writes past the decode buffer
 
 `arch/x86/inline.asm` gr_rle_decode_asm, line 120 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 3abc33d6c](https://github.com/dxx-rebirth/dxx-rebirth/commit/3abc33d6cc2f52d50cd9e3a22ec1713b01583d34)
@@ -845,6 +812,14 @@ divcheck only guarantees that the 2D half width w = size*Canv_w2/z (and half hei
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the same bug as MAP.md B23 "Copying a strip under 4 pixels wide to an unaligned address overruns memory" (original 2d/bitblt.c:128, D1X 2d/bitblt.c:169, confidence medium, checked); BUGS.md: "B23 is A12". MAP.md B23: the inline assembly block copy first copies 1-3 bytes to align the destination and subtracts them from the count without checking that the count is that large. With 1 or 2 pixels left the count goes negative and REP MOVSD runs over about 4 GB, so the game crashes. It needs an opaque bitmap clipped to a 1-3 pixel strip, which is rare. D1X only avoids it in its C build and in the cockpit copy (both use memcpy); its assembly version in 2d/linear.h still has the fault. The fix copies counts below 4 byte by byte without aligning.
+
+### C0018. Zero-width font character or empty picture makes the copy loops run 2^32 times
+
+`arch/x86/inline.asm` gr_linear_rep_movsdm, line 62 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Leave pixel loops at once for a count of 0".
+
+gr_linear_rep_movsdm(_faded) and decode_data_asm test the count only after the first pixel (dec ecx / jne), so a count of 0 runs 2^32 times over source and destination. gr_bitmapm with bm_w = 0 at x > 0 passes the clip tests (dx2 = x-1 >= 0) and calls gr_bm_ubitblt00m with w = 0; font.c draws colour-font characters this way with the width from the font file. gr_remap_bitmap_good on a 0-pixel picture passes bm_w*bm_h = 0 to decode_data_asm. Stock fonts have widths of at least 1 (checked in DESCENT.HOG), so only a damaged font or picture triggers it.
 
 ### C0809. Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture
 
