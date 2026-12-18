@@ -282,7 +282,8 @@ void blast_blastable_wall(segment *seg, int side)
 	Assert(Connectside != -1);
 
 	kill_stuck_objects(seg->sides[side].wall_num);
-	kill_stuck_objects(csegp->sides[Connectside].wall_num);
+	if (csegp->sides[Connectside].wall_num != -1)
+		kill_stuck_objects(csegp->sides[Connectside].wall_num);
 
 	a = Walls[seg->sides[side].wall_num].clip_num;
 	n = WallAnims[a].num_frames;
@@ -291,7 +292,8 @@ void blast_blastable_wall(segment *seg, int side)
 		wall_set_tmap_num(seg,side,csegp,Connectside,a,n-1);
 
 	Walls[seg->sides[side].wall_num].flags |= WALL_BLASTED;
-	Walls[csegp->sides[Connectside].wall_num].flags |= WALL_BLASTED;
+	if (csegp->sides[Connectside].wall_num != -1)
+		Walls[csegp->sides[Connectside].wall_num].flags |= WALL_BLASTED;
 
 	//if this is an exploding wall, explode it
 	if (WallAnims[Walls[seg->sides[side].wall_num].clip_num].flags & WCF_EXPLODES)
@@ -336,7 +338,8 @@ void wall_damage(segment *seg, int side, fix damage)
 		Assert(Connectside != -1);
 		
 		Walls[seg->sides[side].wall_num].hps -= damage;
-		Walls[csegp->sides[Connectside].wall_num].hps -= damage;
+		if (csegp->sides[Connectside].wall_num != -1)
+			Walls[csegp->sides[Connectside].wall_num].hps -= damage;
 			
 		a = Walls[seg->sides[side].wall_num].clip_num;
 		n = WallAnims[a].num_frames;
