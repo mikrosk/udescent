@@ -1591,7 +1591,9 @@ try_again:
 				iff_error = iff_read_bitmap(p,&terrain_bm_instance,BM_LINEAR,pal);
 				if (iff_error != IFF_NO_ERROR) {
 					mprintf((1, "File %s - IFF error: %s",p,iff_errormsg(iff_error)));
-					Error("File %s - IFF error: %s",p,iff_errormsg(iff_error));
+					terrain_bm_instance.bm_data = NULL;
+					cfclose(ifile);
+					return;		//no exit sequence
 				}
 
 				terrain_bitmap = &terrain_bm_instance;
@@ -1626,7 +1628,9 @@ try_again:
 				iff_error = iff_read_bitmap(p,&satellite_bm_instance,BM_LINEAR,pal);
 				if (iff_error != IFF_NO_ERROR) {
 					mprintf((1, "File %s - IFF error: %s",p,iff_errormsg(iff_error)));
-					Error("File %s - IFF error: %s",p,iff_errormsg(iff_error));
+					satellite_bm_instance.bm_data = NULL;
+					cfclose(ifile);
+					return;		//no exit sequence
 				}
 
 				satellite_bitmap = &satellite_bm_instance;

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-113 fixed, 222 open, 83 open and waiting for a decision.
+114 fixed, 221 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -123,7 +123,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W15 | `main/endlevel.c` do_endlevel_flythrough | entry_side unset on the first segment of the exit flythrough |  | fixed |
 | C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | fixed |
 | C0232 | `main/endlevel.c` load_endlevel_data | Empty decoded line in a level .txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
-| C0234 | `main/endlevel.c` load_endlevel_data | Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit | DXX-Rebirth | open |
+| C0234 | `main/endlevel.c` load_endlevel_data | Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit | DXX-Rebirth | fixed |
 | C0236 | `main/endlevel.c` load_endlevel_data | Incomplete .END/.TXB file still enables the exit sequence with null bitmaps | Chocolate Descent | open |
 | W09 | `main/endlevel.c` load_endlevel_data | exit_side unset when the level has no exit side |  | fixed |
 | C0258 | `main/fireball.c` object_create_explosion_sub | Exploding wall reads Objects[-1] to decide whether robots are damaged | DXX-Rebirth | fixed |
@@ -1976,32 +1976,6 @@ for (i = 0; i < strlen(line) - 1; i++) {
 Proposed repair:
 ```c
 for (i = 0; i < (int)strlen(line) - 1; i++) {
-```
-
-### C0234. Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit
-
-`main/endlevel.c` load_endlevel_data, line 1591 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 6dc900f51](https://github.com/dxx-rebirth/dxx-rebirth/commit/6dc900f51d90cb33e95f99d0b880091b5ad4ec0f)
-
-A terrain or satellite IFF named in a level's .END/.TXB that is missing or unreadable makes iff_read_bitmap fail, and the code calls Error(), which exits the program when the level loads. The exit sequence is optional (endlevel_data_loaded = 0 already makes start_endlevel_sequence skip it), so the level could be played without it.
-
-Ours:
-```c
-iff_error = iff_read_bitmap(p,&terrain_bm_instance,BM_LINEAR,pal);
-if (iff_error != IFF_NO_ERROR) {
-	mprintf((1, "File %s - IFF error: %s",p,iff_errormsg(iff_error)));
-	Error("File %s - IFF error: %s",p,iff_errormsg(iff_error));
-}
-```
-
-Proposed repair:
-```c
-if (iff_error != IFF_NO_ERROR) {
-	mprintf((1, "File %s - IFF error: %s",p,iff_errormsg(iff_error)));
-	endlevel_data_loaded = 0;
-	cfclose(ifile);
-	return;
-}
-(same for the satellite bitmap)
 ```
 
 ### C0236. Incomplete .END/.TXB file still enables the exit sequence with null bitmaps
@@ -6182,6 +6156,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Do not read Segments[-2] in the exit flythrough".
 
 When the player (and later the camera) enters exit_segnum, matt_find_connect_side finds the entry side and the opposite side is the one whose child is -2. The test only calls find_exit_side for -1, so compute_segment_center is called on Segments[-2], memory before the array, and uses its 8 garbage shorts as indexes into Vertices[] (up to 32767*12 bytes either way). The result sets headvec and the target orientation for the last segment. Whether the wild Vertices read can fault depends on what the linker puts before Segments (not checked); otherwise the ship or camera turns toward a garbage direction in that segment.
+
+### C0234. Missing terrain or planet bitmap of a custom mission ends the game instead of skipping exit
+
+`main/endlevel.c` load_endlevel_data, line 1591 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 6dc900f51](https://github.com/dxx-rebirth/dxx-rebirth/commit/6dc900f51d90cb33e95f99d0b880091b5ad4ec0f)
+
+Fixed by the commit "Skip the exit sequence when its bitmaps fail".
+
+A terrain or satellite IFF named in a level's .END/.TXB that is missing or unreadable makes iff_read_bitmap fail, and the code calls Error(), which exits the program when the level loads. The exit sequence is optional (endlevel_data_loaded = 0 already makes start_endlevel_sequence skip it), so the level could be played without it.
 
 ### W09. exit_side unset when the level has no exit side
 
