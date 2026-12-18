@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-305 fixed, 39 open, 74 open and waiting for a decision.
+307 fixed, 37 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -221,12 +221,12 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W05 | `main/inferno.c` check_dos_version | DOS version text printed with "%d.d" instead of "%d.%d" |  | fixed |
 | C0417 | `main/inferno.c` main | '-socket' as last command line argument crashes at start-up | DXX-Rebirth | fixed |
 | H19 | `main/kconfig.c` kconfig_sub | Score table and controls screens draw a background one pixel too large | D1X bugfix | fixed |
-| C0426 | `main/kconfig.c` kc_drawitem | Controls screen reads past label tables for bad pilot file bindings, may crash | DXX-Rebirth | open |
+| C0426 | `main/kconfig.c` kc_drawitem | Controls screen reads past label tables for bad pilot file bindings, may crash | DXX-Rebirth | fixed |
 | G18 | `main/kconfig.c` controls_read_all | Joystick is read 20 times a second on Linux instead of 10 | D1X bugfix | open, see REVIEW.md |
 | C0425 | `main/kconfig.c` controls_read_all | After 9.1 h uptime joystick input is applied although keyboard or mouse is selected | DXX-Rebirth | fixed |
 | C0418 | `main/kconfig.c` controls_read_all | Mouse turning gets slower the higher the frame rate | DXX-Rebirth | fixed |
 | C0424 | `main/kconfig.c` controls_read_all | Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps | DXX-Rebirth | fixed |
-| C0421 | `main/kconfig.c` controls_read_all | Damaged pilot file control bindings index mouse and axis arrays out of range | DXX-Rebirth | open |
+| C0421 | `main/kconfig.c` controls_read_all | Damaged pilot file control bindings index mouse and axis arrays out of range | DXX-Rebirth | fixed |
 | C0423 | `main/kconfig.c` controls_read_all | Cruise control speed ramps per frame: much faster at high frame rate | DXX-Rebirth | fixed |
 | H04 | `main/kmatrix.c` kmatrix_view | Score table between levels can close at once because of an unset variable | D1X bugfix | fixed |
 | G02 | `main/laser.c` Laser_create_new | Multiplayer: overcharged fusion does up to double damage for D1X players | D1X bugfix | open, see REVIEW.md |
@@ -1185,57 +1185,6 @@ for (j=0; j<ControlCenterTriggers.num_links; j++)
 		ControlCenterTriggers.num_links = j;
 		break;
 	}
-```
-
-### C0426. Controls screen reads past label tables for bad pilot file bindings, may crash
-
-`main/kconfig.c` kc_drawitem, line 942 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 819f6b0bd](https://github.com/dxx-rebirth/dxx-rebirth/commit/819f6b0bdd0a156d9e0abd55fceeeb15bc439754)
-
-Binding values come raw from the pilot file (kc_set_controls only normalises BT_INVERT, so invert_text is safe). kc_drawitem uses them as index into mousebutton_text[3], mouseaxis_text[2], joyaxis_text[4] and joybutton_text[28], then uses the int found there as index into Text_string[]; a value like 200 reads a random int and Text_string[random] gives a wild pointer for strncpy. Reached when the player opens the mouse or joystick controls screen. The kc_set_controls range check given for C0421/C0422 fixes this too.
-
-Ours:
-```c
-strncpy( btext, Text_string[mousebutton_text[item->value]], sizeof(btext)-1 ); break;
-strncpy( btext, Text_string[mouseaxis_text[item->value]], sizeof(btext)-1 ); break;
-if ( joybutton_text[item->value] !=-1 )
-strncpy( btext, Text_string[joyaxis_text[item->value]], sizeof(btext)-1 ); break;
-```
-
-Proposed repair:
-```c
-/* range check in kc_set_controls as for C0421/C0422, or here: */
-case BT_MOUSE_BUTTON:
-	if (item->value < 3)
-		strncpy( btext, Text_string[mousebutton_text[item->value]], sizeof(btext)-1 );
-	else
-		sprintf( btext, "BTN%d", item->value );
-	break;
-```
-
-### C0421. Damaged pilot file control bindings index mouse and axis arrays out of range
-
-`main/kconfig.c` controls_read_all, line 1535 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 810ccd037](https://github.com/dxx-rebirth/dxx-rebirth/commit/810ccd037dd2791653be5fddb4e6140929d3787b)
-
-read_player_file freads kconfig_settings raw and kc_set_controls copies them into kc_joystick/kc_mouse, only forcing BT_INVERT items to 0/1. controls_read_all checks only value < 255. A mouse button value 3..254 makes mouse_button_down_count/_down_time (arch/sdl/mouse.c) read and WRITE Mouse.num_downs[]/time_went_down[] past the 11 entries of the static struct; 1<<value for value >= 32 is undefined. Axis values >= 4 read past the global joy_axis[4], values >= 2 past the local mouse_axis[2] on the stack, giving random pitch/turn/thrust every frame. The config screen only produces valid values; joystick buttons are bounded in arch/sdl/joy.c.
-
-Ours:
-```c
-Controls.pitch_time -= (mouse_axis[kc_mouse[13].value]*Config_joystick_sensitivity)/8;
-Controls.pitch_time -= (joy_axis[kc_joystick[13].value]*Config_joystick_sensitivity)/8;
-if ((use_mouse)&&(kc_mouse[5].value<255)) slide_on |= mouse_buttons & (1<<kc_mouse[5].value);
-if ((use_mouse)&&(kc_mouse[0].value < 255 )) Controls.fire_primary_down_count += mouse_button_down_count(kc_mouse[0].value);
-```
-
-Proposed repair:
-```c
-/* kc_set_controls, after copying each value */
-if ((kc_mouse[i].type == BT_MOUSE_BUTTON && kc_mouse[i].value >= 3) ||
-    (kc_mouse[i].type == BT_MOUSE_AXIS && kc_mouse[i].value >= 2))
-	kc_mouse[i].value = 255;
-/* joystick loop */
-if ((kc_joystick[i].type == BT_JOY_AXIS && kc_joystick[i].value >= 4) ||
-    (kc_joystick[i].type == BT_JOY_BUTTON && kc_joystick[i].value >= 28))
-	kc_joystick[i].value = 255;
 ```
 
 ### C0451. Weapon flash_vclip above 69 in descent.pig indexes past Vclip
@@ -2619,6 +2568,14 @@ Fixed by the commit "Pass the last pixel to nm_draw_background".
 
 MAP.md H19 "Score table and controls screens draw a background one pixel too large" (Menus, controls, original main/kconfig.c:686, D1X main/kconfig.c:879, confidence high): both pass width and height where nm_draw_background() expects the last x and y. The original clips the size to 320x200, which hides it; D1X removed that clipping for higher resolutions and had to correct the callers. BUGS.md: "H03 and H19 were left as they are." Our tree: kconfig.c:685 (kconfig_sub) and, as far as I can tell the score table call, scores.c:570 (scores_view) still pass bm_w and bm_h.
 
+### C0426. Controls screen reads past label tables for bad pilot file bindings, may crash
+
+`main/kconfig.c` kc_drawitem, line 942 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 819f6b0bd](https://github.com/dxx-rebirth/dxx-rebirth/commit/819f6b0bdd0a156d9e0abd55fceeeb15bc439754)
+
+Fixed by the commit "Unbind out of range controls from the pilot file", together with another entry.
+
+Binding values come raw from the pilot file (kc_set_controls only normalises BT_INVERT, so invert_text is safe). kc_drawitem uses them as index into mousebutton_text[3], mouseaxis_text[2], joyaxis_text[4] and joybutton_text[28], then uses the int found there as index into Text_string[]; a value like 200 reads a random int and Text_string[random] gives a wild pointer for strncpy. Reached when the player opens the mouse or joystick controls screen. The kc_set_controls range check given for C0421/C0422 fixes this too.
+
 ### C0425. After 9.1 h uptime joystick input is applied although keyboard or mouse is selected
 
 `main/kconfig.c` controls_read_all, line 1423 · minor · long session · source: [DXX-Rebirth e6b7867b2](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6b7867b27de0d7ee65dea3a55fa8b725618db10)
@@ -2642,6 +2599,14 @@ dx/dy are the mouse counts since the last frame, so their sum over a second depe
 Fixed by the commit "Make the keyboard turn ramp last the same time".
 
 pitch_time and heading_time are kept across frames; a held key adds about FrameTime/16 (pitch) or FrameTime/8 (heading) per frame until the clamp at FrameTime/2 or FrameTime. Full rate is reached after 8 frames: about 0.27 s at 30 fps, 0.05 s at 150 fps, over 0.5 s at m68k frame rates. The ramp itself is Parallax's design; only its length in frames instead of seconds makes the feel fps dependent.
+
+### C0421. Damaged pilot file control bindings index mouse and axis arrays out of range
+
+`main/kconfig.c` controls_read_all, line 1535 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 810ccd037](https://github.com/dxx-rebirth/dxx-rebirth/commit/810ccd037dd2791653be5fddb4e6140929d3787b)
+
+Fixed by the commit "Unbind out of range controls from the pilot file".
+
+read_player_file freads kconfig_settings raw and kc_set_controls copies them into kc_joystick/kc_mouse, only forcing BT_INVERT items to 0/1. controls_read_all checks only value < 255. A mouse button value 3..254 makes mouse_button_down_count/_down_time (arch/sdl/mouse.c) read and WRITE Mouse.num_downs[]/time_went_down[] past the 11 entries of the static struct; 1<<value for value >= 32 is undefined. Axis values >= 4 read past the global joy_axis[4], values >= 2 past the local mouse_axis[2] on the stack, giving random pitch/turn/thrust every frame. The config screen only produces valid values; joystick buttons are bounded in arch/sdl/joy.c.
 
 ### C0423. Cruise control speed ramps per frame: much faster at high frame rate
 
