@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-232 fixed, 105 open, 81 open and waiting for a decision.
+233 fixed, 104 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -137,7 +137,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | fixed |
 | C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | fixed |
 | C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | fixed |
-| C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | open |
+| C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | fixed |
 | C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | fixed |
 | C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | fixed |
 | C0278 | `main/fuelcen.c` trigger_matcen | Matcen trigger aimed at a non-matcen segment writes a random Station entry | DXX-Rebirth | fixed |
@@ -1292,32 +1292,6 @@ In read_object (gamesave.c) after reading the three bytes:
 if ((obj->contains_type == OBJ_POWERUP && (obj->contains_id < 0 || obj->contains_id >= N_powerup_types)) ||
     (obj->contains_type == OBJ_ROBOT && (obj->contains_id < 0 || obj->contains_id >= N_robot_types)))
 	obj->contains_count = 0;
-```
-
-### C0254. Robots dropped by robots start with the AI state of the slot's previous object
-
-`main/fireball.c` object_create_egg, line 865 · wrong game behaviour · normal play, 1.5 data · source: DXX-Rebirth, current code
-
-obj_create clears the object but not Ai_local_info[objnum], and the OBJ_ROBOT case of object_create_egg never calls init_ai_object (matcen robots in create_morph_robot and boss gate robots do). The dropped robot inherits mode, goal_segment, next_fire, wait_time, time_player_seen, previous_visibility, retry counts and subobject angles of whatever object last used the slot, possibly from an earlier level; PF_BOUNCE|PF_TURNROLL are not set and CLOAKED stays 0 even for a RI_CLOAKED_ALWAYS type. Stock case: robot 2 drops robots of id 14 (1.5 pig). Which visible effect follows depends on the stale data; not traced further.
-
-Ours:
-```c
-obj->ctype.ai_info.behavior = AIB_NORMAL;
-Ai_local_info[obj-Objects].player_awareness_type = PA_WEAPON_ROBOT_COLLISION;
-Ai_local_info[obj-Objects].player_awareness_time = F1_0*3;
-obj->ctype.ai_info.CURRENT_STATE = AIS_LOCK;
-obj->ctype.ai_info.GOAL_STATE = AIS_LOCK;
-obj->ctype.ai_info.REMOTE_OWNER = -1;
-```
-
-Proposed repair:
-```c
-init_ai_object(objnum, AIB_NORMAL, -1);
-Ai_local_info[objnum].player_awareness_type = PA_WEAPON_ROBOT_COLLISION;
-Ai_local_info[objnum].player_awareness_time = F1_0*3;
-obj->ctype.ai_info.CURRENT_STATE = AIS_LOCK;
-obj->ctype.ai_info.GOAL_STATE = AIS_LOCK;
-(init_ai_object zeroes the velocity: set phys_info.velocity after it)
 ```
 
 ### C0275. Per-matcen limit of Difficulty+3 living robots never applies
@@ -3635,6 +3609,14 @@ num_robots_level is set from count_number_of_robots at level start and raised fo
 Fixed by the commit "Bound released robots by the net create list".
 
 The OBJ_ROBOT case stores into Net_create_objnums[Net_create_loc++] (20 entries, multi.c:111) without the MAX_NET_CREATE_OBJECTS test the powerup case has. contains_count is a level byte (up to 127), so a robot containing more than 20 robots, or several drops without Net_create_loc being reset, writes past the array. Multiplayer only.
+
+### C0254. Robots dropped by robots start with the AI state of the slot's previous object
+
+`main/fireball.c` object_create_egg, line 865 · wrong game behaviour · normal play, 1.5 data · source: DXX-Rebirth, current code
+
+Fixed by the commit "Clear the AI state of robots dropped by robots".
+
+obj_create clears the object but not Ai_local_info[objnum], and the OBJ_ROBOT case of object_create_egg never calls init_ai_object (matcen robots in create_morph_robot and boss gate robots do). The dropped robot inherits mode, goal_segment, next_fire, wait_time, time_player_seen, previous_visibility, retry counts and subobject angles of whatever object last used the slot, possibly from an earlier level; PF_BOUNCE|PF_TURNROLL are not set and CLOAKED stays 0 even for a RI_CLOAKED_ALWAYS type. Stock case: robot 2 drops robots of id 14 (1.5 pig). Which visible effect follows depends on the stale data; not traced further.
 
 ### C0249. Wall explosion from the last level continues on a side of the next level
 
