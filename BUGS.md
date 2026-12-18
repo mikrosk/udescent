@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-296 fixed, 48 open, 74 open and waiting for a decision.
+297 fixed, 47 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -348,7 +348,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0654 | `main/piggy.c` piggy_init | Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later | DXX-Rebirth | fixed |
 | C0653 | `main/piggy.c` piggy_init | Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables | DXX-Rebirth | fixed |
 | C0658 | `main/piggy.c` piggy_is_needed | AltSounds values 250 to 254 read past Sounds[] with -lowmem | DXX-Rebirth | fixed |
-| C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | open |
+| C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | fixed |
 | C0650 | `main/piggy.c` piggy_bitmap_page_in | Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache | DXX-Rebirth | open |
 | H12 | `main/playsave.c` read_player_file | Pilot file opened with a name padded by spaces | D1X bugfix | fixed |
 | C0660 | `main/playsave.c` read_player_file | Highest-level count in a pilot file overflows highest_levels[] | DXX-Rebirth | open |
@@ -1465,29 +1465,6 @@ if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num = 0;
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0652. With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps
-
-`main/piggy.c` piggy_bitmap_page_in, line 781 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 472907e73](https://github.com/dxx-rebirth/dxx-rebirth/commit/472907e73f85846bdd17bbbe3fed1ef384b2f9ce)
-
-GameBitmapXlat[MAX_BITMAP_FILES] is read raw from the pig (piggy_init line 621) and with -lowmem replaces the bitmap index without a range check. A value >= MAX_BITMAP_FILES (up to 65535) makes bmp point past GameBitmaps[1800]; bm_data and bm_flags are then written there, and GameBitmapOffset/GameBitmapFlags are read past their arrays. Only with -lowmem; the stock table is valid. The raw ushort read is also a big-endian point for the m68k port.
-
-Ours:
-```c
-org_i = i;
-if ( piggy_low_memory )
-	i = GameBitmapXlat[i];		// Xlat for low-memory settings!
-bmp = &GameBitmaps[i];
-```
-
-Proposed repair:
-```c
-if ( piggy_low_memory ) {
-	i = GameBitmapXlat[i];
-	if ( i < 1 || i >= Num_bitmap_files )
-		i = org_i;
-}
 ```
 
 ### C0650. Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache
@@ -3537,6 +3514,14 @@ N_bitmaps and N_sounds are read from the pig and used as loop bounds; the only l
 Fixed by the commit "Keep low-memory sound lookup inside Sounds".
 
 AltSounds[] comes from bitmaps.bin in the pig. The test < 255 lets 250..254 through, but Sounds has MAX_SOUNDS (250) entries, so Sounds[AltSounds[i]] reads up to 5 bytes past it (the next global). Only when digi_lomem is set (-lowmem); the result only decides whether a sound is loaded.
+
+### C0652. With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps
+
+`main/piggy.c` piggy_bitmap_page_in, line 781 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 472907e73](https://github.com/dxx-rebirth/dxx-rebirth/commit/472907e73f85846bdd17bbbe3fed1ef384b2f9ce)
+
+Fixed by the commit "Ignore low-memory bitmap entries past the table".
+
+GameBitmapXlat[MAX_BITMAP_FILES] is read raw from the pig (piggy_init line 621) and with -lowmem replaces the bitmap index without a range check. A value >= MAX_BITMAP_FILES (up to 65535) makes bmp point past GameBitmaps[1800]; bm_data and bm_flags are then written there, and GameBitmapOffset/GameBitmapFlags are read past their arrays. Only with -lowmem; the stock table is valid. The raw ushort read is also a big-endian point for the m68k port.
 
 ### H12. Pilot file opened with a name padded by spaces
 
