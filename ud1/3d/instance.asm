@@ -113,6 +113,8 @@ g3_start_instance_matrix:
 	 cmp	eax,MAX_INSTANCE_DEPTH
 	 break_if	e,'Already at max depth'
 	endif
+	cmp	eax,MAX_INSTANCE_DEPTH	;no room to save the context?
+	jae	inst_too_deep	;then keep the current one
 
 	imul	eax,inst_context_size
 	lea	edi,instance_stack[eax]
@@ -159,11 +161,17 @@ no_inst_matrix:
 	popm	eax,ebx,ecx
 	ret
 
+inst_too_deep:	add	esp,8	;drop position and matrix
+	popm	eax,ebx,ecx
+	ret
+
 ;we are done instancing
 g3_done_instance:	pushm	eax,ecx,esi,edi
 	dec	instance_depth
 	break_if	s,'Instance stack underflow!'
 	mov	eax,instance_depth
+	cmp	eax,MAX_INSTANCE_DEPTH	;context was not saved?
+	jae	done_too_deep
 	imul	eax,inst_context_size
 	lea	esi,instance_stack[eax]
 	lea	edi,View_position
@@ -172,7 +180,7 @@ g3_done_instance:	pushm	eax,ecx,esi,edi
 	lea	edi,View_matrix
 	mov	ecx,9
 	rep	movsd
-	popm	eax,ecx,esi,edi
+done_too_deep:	popm	eax,ecx,esi,edi
 	ret
 
 
