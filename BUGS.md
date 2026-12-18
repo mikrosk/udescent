@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-204 fixed, 131 open, 83 open and waiting for a decision.
+205 fixed, 130 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -298,7 +298,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0550 | `main/multibot.c` multi_do_create_robot_powerups | Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes | DXX-Rebirth | fixed |
 | C0557 | `main/multibot.c` multi_robot_request_change | Robot owned by us without a control slot gets hands-off slot 5: writes past 3-entry arrays | DXX-Rebirth | fixed |
 | B18 | `main/network.c` can_join_netgame | Rejoining a full open game is refused even though the slot is your own | D1X bugfix | open, see REVIEW.md |
-| C0559 | `main/network.c` network_send_game_list_request | Game list request and quit-joining packets send 3 uninitialised stack bytes | DXX-Rebirth | open |
+| C0559 | `main/network.c` network_send_game_list_request | Game list request and quit-joining packets send 3 uninitialised stack bytes | DXX-Rebirth | fixed |
 | H05 | `main/network.c` network_send_endlevel_sub | Uninitialised stack bytes are sent in end-of-level and refusal packets | D1X bugfix | fixed |
 | B15 | `main/network.c` network_read_endlevel_packet | Ship of a player who left stays frozen if his quit message is lost | D1X bugfix | open, see REVIEW.md |
 | G10 | `main/network.c` network_get_game_params | Host may start robot or co-op games on missions marked 'anarchy only' | D1X bugfix | open, see REVIEW.md |
@@ -2483,31 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0559. Game list request and quit-joining packets send 3 uninitialised stack bytes
-
-`main/network.c` network_send_game_list_request, line 1086 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth aa93a2ca4](https://github.com/dxx-rebirth/dxx-rebirth/commit/aa93a2ca45d0bdaadc39683322a13b88d2c948c8)
-
-sequence_packet me is filled except player.socket and player.connected (3 bytes), in network_send_game_list_request and in the 'Aborting join' block of network_wait_for_sync (line 2422). The receivers (PID_GAME_LIST -> network_send_game_info, PID_QUIT_JOINING -> network_remove_player/network_stop_resync) use only type, callsign, node and server, so only stack bytes leak onto the wire. Same kind as H05 (MAP.md), which covers only the end-of-level and refusal packets.
-
-Ours:
-```c
-sequence_packet me;
-
-mprintf((0, "Sending game_list request.\n"));
-memcpy( me.player.callsign, Players[Player_num].callsign, CALLSIGN_LEN+1 );
-memcpy( me.player.node, ipx_get_my_local_address(), 6 );
-memcpy( me.player.server, ipx_get_my_server_address(), 4 );
-me.type = PID_GAME_LIST;
-```
-
-Proposed repair:
-```c
-sequence_packet me;
-
-memset(&me, 0, sizeof(sequence_packet));
-/* same in network_wait_for_sync before me.type = PID_QUIT_JOINING */
 ```
 
 ### C0564. Damaged demo: segment and side numbers index Segments/Walls without any check
@@ -4936,6 +4911,14 @@ contains_count/type/id come from bytes 0..255 and segnum from a short, none chec
 Fixed by the commit "Refuse robot claims carrying our own player number".
 
 multi_do_claim_robot (and multi_do_robot_position for an unowned robot with REMOTE_SLOT_NUM > 3) sets REMOTE_OWNER = pnum from the packet without rejecting our own Player_num, leaving a robot with REMOTE_OWNER == Player_num and REMOTE_SLOT_NUM 0 that is not in robot_controlled[]. When the player hits it, multi_robot_request_change releases robot_controlled[0] (another robot or -1) and sets this robot's REMOTE_SLOT_NUM = 5 while REMOTE_OWNER stays Player_num. multi_can_move_robot then reads robot_fired[5] and writes robot_agitation[5] and robot_last_message_time[5] (MAX_ROBOTS_CONTROLLED is 3), and multi_send_robot_fire/position write robot_fire_buf/robot_send_pending/robot_last_send_time[5]; the slot checks are Asserts. Triggered by a packet carrying our player number; a path from legal packets alone was not found.
+
+### C0559. Game list request and quit-joining packets send 3 uninitialised stack bytes
+
+`main/network.c` network_send_game_list_request, line 1086 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth aa93a2ca4](https://github.com/dxx-rebirth/dxx-rebirth/commit/aa93a2ca45d0bdaadc39683322a13b88d2c948c8)
+
+Fixed by the commit "Clear game list and quit-joining packets".
+
+sequence_packet me is filled except player.socket and player.connected (3 bytes), in network_send_game_list_request and in the 'Aborting join' block of network_wait_for_sync (line 2422). The receivers (PID_GAME_LIST -> network_send_game_info, PID_QUIT_JOINING -> network_remove_player/network_stop_resync) use only type, callsign, node and server, so only stack bytes leak onto the wire. Same kind as H05 (MAP.md), which covers only the end-of-level and refusal packets.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 
