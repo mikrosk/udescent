@@ -408,6 +408,9 @@ void start_endlevel_sequence()
 {
 	int last_segnum,exit_side,tunnel_length;
 
+	if (Newdemo_state != ND_STATE_PLAYBACK && !Player_is_dead && !(ConsoleObject->flags&OF_SHOULD_BE_DEAD))
+		reset_rear_view();		//turn off rear view if set, while the demo still records it
+
 	if (Newdemo_state == ND_STATE_RECORDING)		// stop demo recording
 		Newdemo_state = ND_STATE_PAUSED;
 
@@ -418,8 +421,6 @@ void start_endlevel_sequence()
 		return;				//don't start if dead!
 
 	Players[Player_num].homing_object_dist = -F1_0; // Turn off homing sound.
-
-	reset_rear_view();		//turn off rear view if set
 
 	if (!endlevel_data_loaded) {
 
