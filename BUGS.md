@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-294 fixed, 50 open, 74 open and waiting for a decision.
+295 fixed, 49 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -346,7 +346,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W12 | `main/physics.c` do_physics_align_object | best_side unset with broken level data |  | fixed |
 | W19 | `main/piggy.c` piggy_register_sound | strncpy leaves the name of a sound unterminated when it fills 12 bytes |  | fixed |
 | C0654 | `main/piggy.c` piggy_init | Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later | DXX-Rebirth | fixed |
-| C0653 | `main/piggy.c` piggy_init | Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables | DXX-Rebirth | open |
+| C0653 | `main/piggy.c` piggy_init | Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables | DXX-Rebirth | fixed |
 | C0658 | `main/piggy.c` piggy_is_needed | AltSounds values 250 to 254 read past Sounds[] with -lowmem | DXX-Rebirth | open |
 | C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | open |
 | C0650 | `main/piggy.c` piggy_bitmap_page_in | Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache | DXX-Rebirth | open |
@@ -1465,33 +1465,6 @@ if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num = 0;
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0653. Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables
-
-`main/piggy.c` piggy_init, line 630 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 24b9411b4](https://github.com/dxx-rebirth/dxx-rebirth/commit/24b9411b4595edb139fe85fe464ab0067d08fe9b), [DXX-Rebirth a398091b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/a398091b61cae729b3269cb0a3bf81ef833fa713)
-
-N_bitmaps and N_sounds are read from the pig and used as loop bounds; the only limits are Asserts in piggy_register_bitmap/sound, compiled out under NDEBUG. N_bitmaps >= MAX_BITMAP_FILES (1800) writes past GameBitmapFlags, GameBitmapOffset, GameBitmaps and AllBitmaps; N_sounds > MAX_SOUND_FILES (250) past SoundOffset, GameSounds and AllSounds. A negative or huge sndh.length also corrupts sbytes and the SoundBits allocation. Guess, not traced: a shareware pig, whose first int is not Pigdata_start, would make the code seek to a wrong offset and read garbage counts (bm_read_all would read garbage tables before that).
-
-Ours:
-```c
-cfread( &N_bitmaps, sizeof(int), 1, Piggy_fp );
-...
-cfread( &N_sounds, sizeof(int), 1, Piggy_fp );
-...
-for (i=0; i<N_bitmaps; i++ )	{
-...
-	GameBitmapFlags[i+1] = 0;
-...
-for (i=0; i<N_sounds; i++ )	{
-```
-
-Proposed repair:
-```c
-cfread( &N_sounds, sizeof(int), 1, Piggy_fp );
-if ( N_bitmaps < 0 || N_bitmaps >= MAX_BITMAP_FILES ||
-     N_sounds < 0 || N_sounds > MAX_SOUND_FILES )
-	Error( "Invalid %s: %d bitmaps, %d sounds\n", filename, N_bitmaps, N_sounds );
 ```
 
 ### C0658. AltSounds values 250 to 254 read past Sounds[] with -lowmem
@@ -3569,6 +3542,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Stop when the pig file cannot be opened".
 
 When cfopen fails piggy_init returns 0 and bm_init ignores the result. bm_read_all never runs, so Textures, TmapInfo, Vclip, Robot_info and Polygon_models stay zero, BitmapBits and Piggy_bitmap_cache_data stay NULL and Num_bitmap_files is 1, so piggy_bitmap_page_in returns early for every bitmap. The game goes on with NULL bitmap data and model pointers instead of stopping with a message. Where exactly it then crashes was not traced. Same with a wrong -piggy file name.
+
+### C0653. Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables
+
+`main/piggy.c` piggy_init, line 630 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 24b9411b4](https://github.com/dxx-rebirth/dxx-rebirth/commit/24b9411b4595edb139fe85fe464ab0067d08fe9b), [DXX-Rebirth a398091b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/a398091b61cae729b3269cb0a3bf81ef833fa713)
+
+Fixed by the commit "Refuse pig bitmap and sound counts too large".
+
+N_bitmaps and N_sounds are read from the pig and used as loop bounds; the only limits are Asserts in piggy_register_bitmap/sound, compiled out under NDEBUG. N_bitmaps >= MAX_BITMAP_FILES (1800) writes past GameBitmapFlags, GameBitmapOffset, GameBitmaps and AllBitmaps; N_sounds > MAX_SOUND_FILES (250) past SoundOffset, GameSounds and AllSounds. A negative or huge sndh.length also corrupts sbytes and the SoundBits allocation. Guess, not traced: a shareware pig, whose first int is not Pigdata_start, would make the code seek to a wrong offset and read garbage counts (bm_read_all would read garbage tables before that).
 
 ### H12. Pilot file opened with a name padded by spaces
 
