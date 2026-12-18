@@ -61,6 +61,8 @@ static char rcsid[] = "$Id: laser.c 2.6 1995/04/05 13:18:31 mike Exp $";
 
 int Laser_rapid_fire = 0;
 
+int find_homing_object(vms_vector *curpos, object *tracker);
+
 //---------------------------------------------------------------------------------
 // Called by render code.... determines if the laser is from a robot or the
 // player and calls the appropriate routine.
@@ -335,6 +337,10 @@ int Laser_create_new( vms_vector * direction, vms_vector * position, int segnum,
 	//	Homing missiles also need an orientation matrix so they know if they can make a turn.
 	if ((obj->render_type == RT_POLYOBJ) || (Weapon_info[obj->id].homing_flag))
 		vm_vector_2_matrix( &obj->orient,direction, &Objects[parent].orient.uvec ,NULL);
+
+	//	Robots' homing weapons get no goal from the caller, so choose one here.
+	if ((Objects[parent].type == OBJ_ROBOT) && (Weapon_info[obj->id].homing_flag))
+		obj->ctype.laser_info.track_goal = find_homing_object(&obj->pos, obj);
 
 	if (( &Objects[parent] != Viewer ) && (Objects[parent].type != OBJ_WEAPON))	{
 		// Muzzle flash		
