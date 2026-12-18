@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-307 fixed, 37 open, 74 open and waiting for a decision.
+308 fixed, 36 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -175,7 +175,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0319 | `main/gamemine.c` load_mine_data_compiled_new | Bad child or vertex numbers in a level file read outside Segments[] and Vertices[] | DXX-Rebirth | open |
 | C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | open |
 | C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | fixed |
-| C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | open |
+| C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | fixed |
 | C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | fixed |
 | C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | open |
 | C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | open |
@@ -1049,26 +1049,6 @@ Proposed repair:
 		Segments[segnum].sides[sidenum].tmap_num2 =
 			((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) % NumTextures) |
 			(Segments[segnum].sides[sidenum].tmap_num2 & 0xc000);
-```
-
-### C0369. Invalid object type from the level is kept; collision table read out of range
-
-`main/gamesave.c` read_object, line 634 · minor · damaged or hostile file · source: [DXX-Rebirth 92dc1fae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/92dc1fae00aa7c9da1960f9c2a9c77ee2dc4320c)
-
-obj->type (ubyte) is stored as read; verify_object only acts on known types and leaves 15..254 in place, and such an object is linked into its segment. fvi.c:1062 and 1093 index CollisionResult[MAX_OBJECT_TYPES][MAX_OBJECT_TYPES] (15x15) with Objects[].type, reading up to about 3.8 KB past the array, so whether objects collide with it is decided by unrelated memory. collide_two_objects ends in default: Int3(), which is an empty function in our build, so no Error() as the finder says; the effect seen is erratic collision behaviour, not a crash (guess: other type-indexed uses not checked beyond collide/fvi).
-
-Ours:
-```c
-obj->type				= read_byte(f);
-...
-(CollisionResult[Objects[thisobjnum].type][Objects[objnum].type] == RESULT_NOTHING ) &&
-```
-
-Proposed repair:
-```c
-/* verify_object, at the top */
-if (obj->type >= MAX_OBJECT_TYPES && obj->type != OBJ_NONE)
-	obj->type = OBJ_NONE;
 ```
 
 ### C0363. Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states
@@ -2247,6 +2227,14 @@ StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the chea
 Fixed by the commit "Clear the matcen creator of objects read from levels".
 
 read_object never writes matcen_creator and reset_objects/init_objects do not clear Objects[], so a robot loaded into slot i keeps the value of the object that used slot i before. A robot gated in by a boss has matcen_creator BOSS_GATE_MATCEN_NUM (-1): if it is still alive when a boss level ends (or the game is aborted), and the next level loads a robot into the same slot, that robot is treated as boss-gated: a weapon drop that is turned into energy is dropped as nothing (fireball.c:675), and on a boss level it counts against the gate limit (ai.c:2117). The matcen counter in fuelcen.c:625 is not affected: matcen_creator is a signed char, so (matcen_creator^0x80) is negative for matcen robots and never equals a station number (that limit never works, in the original too). Unsettled: whether a stock boss level's gated robots really occupy slots that the next stock level fills with robots (depends on the object counts of the levels, not checked).
+
+### C0369. Invalid object type from the level is kept; collision table read out of range
+
+`main/gamesave.c` read_object, line 634 · minor · damaged or hostile file · source: [DXX-Rebirth 92dc1fae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/92dc1fae00aa7c9da1960f9c2a9c77ee2dc4320c)
+
+Fixed by the commit "Drop level objects with an unknown type".
+
+obj->type (ubyte) is stored as read; verify_object only acts on known types and leaves 15..254 in place, and such an object is linked into its segment. fvi.c:1062 and 1093 index CollisionResult[MAX_OBJECT_TYPES][MAX_OBJECT_TYPES] (15x15) with Objects[].type, reading up to about 3.8 KB past the array, so whether objects collide with it is decided by unrelated memory. collide_two_objects ends in default: Int3(), which is an empty function in our build, so no Error() as the finder says; the effect seen is erratic collision behaviour, not a crash (guess: other type-indexed uses not checked beyond collide/fvi).
 
 ### C0365. Contained object id from the level unchecked: destroyed robot drops from out-of-range tables
 
