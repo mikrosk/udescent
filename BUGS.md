@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-153 fixed, 184 open, 81 open and waiting for a decision.
+154 fixed, 183 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -330,7 +330,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0577 | `main/newdemo.c` newdemo_goto_end | After go-to-end in a network demo cloaked opponents are drawn uncloaked | DXX-Rebirth | open |
 | C0578 | `main/newdemo.c` newdemo_playback_one_frame | Demo playback style chosen from a wrapped fix multiply after 0.42 s | DXX-Rebirth | open |
 | C0599 | `main/newdemo.c` newdemo_start_recording | Starting demo recording in an unwritable directory crashes | DXX-Rebirth | fixed |
-| C0584 | `main/newdemo.c` newdemo_start_playback | Demo plays in rear view when the game was quit or the last demo ended in rear view | DXX-Rebirth | open |
+| C0584 | `main/newdemo.c` newdemo_start_playback | Demo plays in rear view when the game was quit or the last demo ended in rear view | DXX-Rebirth | fixed |
 | C0601 | `main/newdemo.c` newdemo_start_playback | Demo that fails in its first two frames longjmps to a dead or unset jump buffer | DXX-Rebirth | open |
 | S02 | `main/newmenu.c` draw_item | Slider text: sprintf from and into the same buffer, 4 times |  | fixed |
 | C0608 | `main/newmenu.c` nm_messagebox | Message box text formatted into a 300 byte stack buffer without a bound | DXX-Rebirth | listed as MAP.md D11 |
@@ -3898,38 +3898,6 @@ if ((playback_style == NORMAL_PLAYBACK) && (NewdemoFrameCount > 10))
 	if (fixmul(nd_playback_total, INTERPOL_FACTOR) < nd_recorded_total) {
 ```
 
-### C0584. Demo plays in rear view when the game was quit or the last demo ended in rear view
-
-`main/newdemo.c` newdemo_start_playback, line 3583 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth eba88d78b](https://github.com/dxx-rebirth/dxx-rebirth/commit/eba88d78b87725f9c52334313dcd327106797dbd)
-
-Rear_view is cleared only by reset_rear_view (StartLevel, death, exit sequence, multi) and by the rear view events of a demo. Tapping the rear view key sets Rear_view=1 until the next press; quitting the game with ESC then leaves it set, and so does a demo that ends between a REARVIEW and a RESTORE_REARVIEW event (newdemo_stop_playback does not touch it). The next demo started from the menu or by autodemo sets Viewer = ConsoleObject = &Objects[0], so render_frame's `Rear_view && (Viewer==ConsoleObject)` draws the view backwards and draw_hud hides the HUD until the demo itself records a rear view event. A new game is not affected because StartLevel calls reset_rear_view.
-
-Ours:
-```c
-	Game_mode = GM_NORMAL;
-	Newdemo_state = ND_STATE_PLAYBACK;
-	Newdemo_vcr_state = ND_STATE_PLAYBACK;
-	Newdemo_old_cockpit = Cockpit_mode;
-...
-void newdemo_stop_playback()
-{
-	fclose( infile );
-	Newdemo_state = ND_STATE_NORMAL;
-```
-
-Proposed repair:
-```c
-	Game_mode = GM_NORMAL;
-	Rear_view = 0;
-	Newdemo_state = ND_STATE_PLAYBACK;
-...
-void newdemo_stop_playback()
-{
-	fclose( infile );
-	Rear_view = 0;
-	Newdemo_state = ND_STATE_NORMAL;
-```
-
 ### C0601. Demo that fails in its first two frames longjmps to a dead or unset jump buffer
 
 `main/newdemo.c` newdemo_start_playback, line 3591 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 2ecc4c4a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2ecc4c4a07ca99cc301d0815e31f86ce1f307452)
@@ -5989,6 +5957,14 @@ The LETTERBOX event saves Cockpit_mode in a static before switching to CM_LETTER
 Fixed by the commit "Refuse demo recording when the file cannot be made".
 
 fopen("tmpdemo.dem", "wb") in the current directory is not checked. When it fails (directory not writable for the user, while statvfs still reports enough free space so the 500000 byte check passes), Newdemo_state is already RECORDING and newdemo_record_start_demo calls fwrite with a NULL FILE pointer, which faults in glibc.
+
+### C0584. Demo plays in rear view when the game was quit or the last demo ended in rear view
+
+`main/newdemo.c` newdemo_start_playback, line 3583 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth eba88d78b](https://github.com/dxx-rebirth/dxx-rebirth/commit/eba88d78b87725f9c52334313dcd327106797dbd)
+
+Fixed by the commit "Start and end demo playback with the rear view off".
+
+Rear_view is cleared only by reset_rear_view (StartLevel, death, exit sequence, multi) and by the rear view events of a demo. Tapping the rear view key sets Rear_view=1 until the next press; quitting the game with ESC then leaves it set, and so does a demo that ends between a REARVIEW and a RESTORE_REARVIEW event (newdemo_stop_playback does not touch it). The next demo started from the menu or by autodemo sets Viewer = ConsoleObject = &Objects[0], so render_frame's `Rear_view && (Viewer==ConsoleObject)` draws the view backwards and draw_hud hides the HUD until the demo itself records a rear view event. A new game is not affected because StartLevel calls reset_rear_view.
 
 ### S02. Slider text: sprintf from and into the same buffer, 4 times
 
