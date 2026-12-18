@@ -160,7 +160,7 @@ void do_special_effects()
 
 		ec->time_left -= FrameTime;
 
-		while (ec->time_left < 0) {
+		while (ec->time_left < 0 && ec->vc.frame_time > 0) {
 
 			ec->time_left += ec->vc.frame_time;
 			
