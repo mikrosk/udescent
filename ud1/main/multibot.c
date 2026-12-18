@@ -1049,6 +1049,26 @@ multi_do_create_robot_powerups(char *buf)
 
 	Assert((pnum >= 0) && (pnum < N_players));
 
+	if ((pnum < 0) || (pnum >= N_players) || (del_obj.segnum < 0) || (del_obj.segnum > Highest_segment_index))
+	{
+		Int3(); // Bogus data
+		return;
+	}
+
+	if (del_obj.contains_type == OBJ_POWERUP) {
+		if ((del_obj.contains_id < 0) || (del_obj.contains_id >= N_powerup_types))
+			return;
+	}
+	else if (del_obj.contains_type == OBJ_ROBOT) {
+		if ((del_obj.contains_id < 0) || (del_obj.contains_id >= N_robot_types))
+			return;
+	}
+	else
+		return;
+
+	if (del_obj.contains_count > MAX_ROBOT_POWERUPS)
+		del_obj.contains_count = MAX_ROBOT_POWERUPS;
+
 	Net_create_loc = 0;
 	srand(1245L);
 
