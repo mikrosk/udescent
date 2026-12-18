@@ -255,6 +255,10 @@ static char rcsid[] = "$Id: state.c 2.14 1995/05/26 16:16:10 john Exp $";
 #include "network.h"
 #include "args.h"
 #include "state.h"
+#include "robot.h"
+#include "powerup.h"
+#include "polyobj.h"
+#include "vclip.h"
 
 #ifndef SHAREWARE
 
@@ -964,6 +968,15 @@ int state_restore_all_sub(char *filename, int multi)
 					Error( "Bad object segment %d in saved game", segnum );
 				if ( obj->type == OBJ_WEAPON && obj->id >= N_weapon_types )
 					Error( "Bad weapon id %d in saved game", obj->id );
+				if ( obj->type >= MAX_OBJECT_TYPES || (obj->type == OBJ_ROBOT && obj->id >= N_robot_types) || (obj->type == OBJ_POWERUP && obj->id >= N_powerup_types) )
+					Error( "Bad object type %d id %d in saved game", obj->type, obj->id );
+				if ( (obj->render_type == RT_POLYOBJ || obj->render_type == RT_MORPH) && (obj->rtype.pobj_info.model_num < 0 || obj->rtype.pobj_info.model_num >= N_polygon_models) )
+					Error( "Bad object model %d in saved game", obj->rtype.pobj_info.model_num );
+				if ( (obj->render_type == RT_WEAPON_VCLIP || obj->render_type == RT_HOSTAGE || obj->render_type == RT_POWERUP || obj->render_type == RT_FIREBALL) && (obj->rtype.vclip_info.vclip_num < 0 || obj->rtype.vclip_info.vclip_num >= VCLIP_MAXNUM) )
+					Error( "Bad object animation %d in saved game", obj->rtype.vclip_info.vclip_num );
+				if ( ((obj->contains_type == OBJ_POWERUP) && ((obj->contains_id < 0) || (obj->contains_id >= N_powerup_types))) ||
+				     ((obj->contains_type == OBJ_ROBOT) && ((obj->contains_id < 0) || (obj->contains_id >= N_robot_types))) )
+					obj->contains_count = 0;
 				obj_link(i,segnum);
 				if ( (obj->render_type == RT_POLYOBJ || obj->render_type == RT_MORPH) && (obj->rtype.pobj_info.tmap_override < -1 || obj->rtype.pobj_info.tmap_override >= NumTextures) )
 					obj->rtype.pobj_info.tmap_override = -1;

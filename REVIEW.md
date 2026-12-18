@@ -2,6 +2,29 @@
 
 Everything that waits for a decision. Confirmed = a way to trigger the fault was traced in our code. Plausible = the faulty code is there, whether it can be reached was not settled.
 
+## Fix commits that change what normal play shows (16)
+
+A scripted play of the game (level 1, and a second script through levels 2 to 27 with all weapons, save and load,
+demo recording and playback, and the reactor countdown) was run on the tree before any fix and on the fixed trees,
+and the frames were compared. Every difference comes from one of these commits; with them left out the frames are
+identical. Each one is meant to change behaviour, so each is a decision:
+
+- "Keep the full age of a muzzle flash" (master) and "Clear muzzle flashes when a level is loaded": the same 13 frames at level start.
+- "Do not report a sphere hit for a move that stops short": collisions of lasers and the ship with robot and powerup spheres; the play diverges from there.
+- "Scale path robots' velocity blend by frame time", "Make the keyboard turn ramp last the same time", "Time robot evasion turns by game time, not frames", "Scale robot joint steps before multiplying by time": frame-rate fixes; robot and ship movement diverge.
+- "Clear the AI state of a robot when it is created": robots from level 2 on.
+- "Hide spare ships in single player demo playback" (lives icon), "Record wall textures and rear view at demo start" (larger demo file), "Show demo HUD messages only when the frame plays", "Compare demo playback time as a fixed point product" (playback no longer switches to interpolated mode): demo playback.
+- "Keep the oldest HUD message on an ignored repeat": HUD message rows.
+- "Darken the bottom row of the view for cloaking": one row of the 3D view.
+- "Start unlit linear spans at column 0, not -1" and "Draw the last pixel of transparent linear spans": one pixel in one frame.
+
+Added after that comparison, also visible in normal play: "Round negative light slopes towards zero" changes about 30
+pixels in 350 of 2,789 sampled frames of level 1 (lit texture spans).
+
+Not reached by the scripted play: multiplayer and co-op, boss fights, hostage rescue, energy centres, robot
+generators producing robots, the exit and escape sequence, playing secret levels, savegames made between levels,
+demo rewind and fast forward, -lowmem, custom missions, sound.
+
 ## Confirmed bugs whose repair changes how the game plays (7)
 
 ### C0067. Sounds behind illusory walls are silent although the player can fly through

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-342 fixed, 2 open, 74 open and waiting for a decision.
+343 fixed, 1 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -373,7 +373,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | fixed |
 | C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | fixed |
 | C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | fixed |
-| C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | open |
+| C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | fixed |
 | C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | fixed |
 | C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | fixed |
 | C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | fixed |
@@ -449,29 +449,6 @@ Ours:
 Proposed repair:
 ```c
 Descent 2 sets the clock back 10 minutes before the limit.
-```
-
-### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
-
-`main/state.c` state_restore_all_sub, line 938 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b4ffb8147](https://github.com/dxx-rebirth/dxx-rebirth/commit/b4ffb8147f1168f63e5b342392ad6a40b0d3477d)
-
-The object array is read raw with fread and only segnum is looked at (as the Saturn heuristic). type, render_type, model_num, vclip_num, the ai_info states and the other indices are used later without checks. Example: CURRENT_STATE or GOAL_STATE above AI_MAX_STATE makes ai.c read Ai_transition_table[awareness-1][CURRENT_STATE][GOAL_STATE] outside the table and store the result as the new goal state; a model_num above the model count makes the renderer and fireball.c read Polygon_models[] out of bounds. Only a damaged or hand-made savegame triggers it.
-
-Ours:
-```c
-if ( !BogusSaturnShit )	
-	fread( Objects, sizeof(object)*i, 1, fp );
-...
-new_goal_state = Ai_transition_table[ailp->player_awareness_type-1][aip->CURRENT_STATE][aip->GOAL_STATE];
-```
-
-Proposed repair:
-```c
-after the object loop, for each object != OBJ_NONE:
- if (obj->render_type==RT_POLYOBJ && obj->rtype.pobj_info.model_num >= N_polygon_models) obj->flags |= OF_SHOULD_BE_DEAD;
- if (obj->control_type==CT_AI && (obj->ctype.ai_info.CURRENT_STATE >= AI_MAX_STATE || obj->ctype.ai_info.GOAL_STATE >= AI_MAX_STATE))
-  obj->ctype.ai_info.CURRENT_STATE = obj->ctype.ai_info.GOAL_STATE = AIS_REST;
-(same pattern for vclip_num, type)
 ```
 
 ## Fixed
@@ -2829,6 +2806,14 @@ Difficulty_level is read raw and later indexes the NDL=5 sized per-difficulty ro
 Fixed by the commit "Reject savegames with a bad object count".
 
 i is read from the file and fread copies sizeof(object)*i bytes into Objects[MAX_OBJECTS=350] without a bound; i > 350 overwrites the globals after Objects with file data. In the Saturn path the loop writes Objects[i] up to the same count. The following loop then walks Highest_object_index = i-1 entries. i <= 0 leaves no player object (Players[].objnum then points to an OBJ_NONE slot). Only a damaged or hand-made savegame triggers it.
+
+### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
+
+`main/state.c` state_restore_all_sub, line 938 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b4ffb8147](https://github.com/dxx-rebirth/dxx-rebirth/commit/b4ffb8147f1168f63e5b342392ad6a40b0d3477d)
+
+Fixed by the commit "Check object types and indexes read from a savegame".
+
+The object array is read raw with fread and only segnum is looked at (as the Saturn heuristic). type, render_type, model_num, vclip_num, the ai_info states and the other indices are used later without checks. Example: CURRENT_STATE or GOAL_STATE above AI_MAX_STATE makes ai.c read Ai_transition_table[awareness-1][CURRENT_STATE][GOAL_STATE] outside the table and store the result as the new goal state; a model_num above the model count makes the renderer and fireball.c read Polygon_models[] out of bounds. Only a damaged or hand-made savegame triggers it.
 
 ### C0719. Savegame object segments, wall count and wall records are used unchecked
 
