@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-119 fixed, 216 open, 83 open and waiting for a decision.
+120 fixed, 215 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -147,7 +147,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B04 | `main/fuelcen.c` fuelcen_give_fuel | Energy centre started its sound, and sent a network packet, on every frame | D1X bugfix | open, see REVIEW.md |
 | C0267 | `main/fuelcen.c` disable_matcens | Respawn disables the wrong stations; later matcens keep producing | DXX-Rebirth | fixed |
 | C0281 | `main/fvi.c` check_point_to_face | Wall collision misses or invents hits on faces larger than about 180 units | DXX-Rebirth | fixed |
-| C0291 | `main/fvi.c` special_check_line_to_face | Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge | DXX-Rebirth | open |
+| C0291 | `main/fvi.c` special_check_line_to_face | Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge | DXX-Rebirth | fixed |
 | C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | fixed |
 | C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | open |
 | B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | fixed |
@@ -1985,30 +1985,6 @@ Proposed repair:
 ```c
 if ((ubyte)Objects[i].matcen_creator == (my_station_num | 0x80))
 	count++;
-```
-
-### C0291. Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge
-
-`main/fvi.c` special_check_line_to_face, line 611 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth edbdec361](https://github.com/dxx-rebirth/dxx-rebirth/commit/edbdec361cf2fee16516a121db5d9b7860b53888), [DXX-Rebirth 2196bdae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2196bdae0d0f9cd7fe93dad97efadda63eb5747b)
-
-special_check_line_to_face is active (NEW_FVI_STUFF is defined, disable_new_fvi_stuff = 0). check_line_to_line returns 0 without writing t1/t2 when cross_mag2 == 0, which happens for normalised vectors less than about 0.22 degrees apart (|cross| < 256), and when oflow_check rejects. The return value is ignored, so move_t and edge_t are read uninitialised for the range test and the hit point. Reached when p0 and p1 are both behind the face (within rad), p0 lies outside the face's first failing edge and the move is (nearly) parallel to that edge, e.g. flying straight along an axis-aligned corridor past a step in the wall. The result is a random hit or miss.
-
-Ours:
-```c
-fix edge_t,move_t,edge_t2,move_t2,closest_dist;
-...
-check_line_to_line(&edge_t,&move_t,edge_v0,&edge_vec,p0,&move_vec);
-
-//make sure t values are in valid range
-
-if (move_t<0 || move_t>move_len+rad)
-	return IT_NONE;
-```
-
-Proposed repair:
-```c
-if (!check_line_to_line(&edge_t,&move_t,edge_v0,&edge_vec,p0,&move_vec))
-	return IT_NONE;		//parallel or overflow
 ```
 
 ### C0288. Triggers skipped when the player crosses two segments and hits something in one frame
@@ -6193,6 +6169,14 @@ Station[] holds fuel centres, repair centres, the reactor segment and matcens in
 Fixed by the commit "Compute the face edge test without overflow".
 
 The 2D inside test multiplies coordinate differences with fixmul, whose asm (imul; shrd eax,edx,16) keeps only the low 32 bits of the shifted product. A product of 32768 square units or more wraps, and the difference of two products wraps from about 16384 square units each. Example: edge vector (200,0) units, check point 200 units along j from v0: fixmul gives 40000 units^2, which wraps and flips the sign of d. The edgemask is then wrong, so check_sphere_to_face/special_check_line_to_face report no hit inside the face (objects pass through the wall) or treat an outside point as inside. Needs faces with edges and distances of roughly 128-180 units or more; stock levels were not checked.
+
+### C0291. Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge
+
+`main/fvi.c` special_check_line_to_face, line 611 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth edbdec361](https://github.com/dxx-rebirth/dxx-rebirth/commit/edbdec361cf2fee16516a121db5d9b7860b53888), [DXX-Rebirth 2196bdae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2196bdae0d0f9cd7fe93dad97efadda63eb5747b)
+
+Fixed by the commit "Ignore face edges that run parallel to the move".
+
+special_check_line_to_face is active (NEW_FVI_STUFF is defined, disable_new_fvi_stuff = 0). check_line_to_line returns 0 without writing t1/t2 when cross_mag2 == 0, which happens for normalised vectors less than about 0.22 degrees apart (|cross| < 256), and when oflow_check rejects. The return value is ignored, so move_t and edge_t are read uninitialised for the range test and the hit point. Reached when p0 and p1 are both behind the face (within rad), p0 lies outside the face's first failing edge and the move is (nearly) parallel to that edge, e.g. flying straight along an axis-aligned corridor past a step in the wall. The result is a random hit or miss.
 
 ### C0284. Shots and ships hit an object one frame early, at the start of their move
 
