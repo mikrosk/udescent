@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-320 fixed, 24 open, 74 open and waiting for a decision.
+321 fixed, 23 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -80,7 +80,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0109 | `main/ai.c` do_ai_frame | Robots wandering near the dead player never path through segment 1 | DXX-Rebirth | fixed |
 | C0110 | `main/ai.c` do_ai_frame | Station robot on a reset path reads Point_segs[-2] | DXX-Rebirth, DXX-Retro | fixed |
 | C0116 | `main/ai.c` do_ai_frame | Damaged savegame: brain robot door side indexes side vertex table out of bounds | DXX-Rebirth | open |
-| C0106 | `main/ai.c` do_ai_frame | Damaged savegame AI states index the robot state table out of bounds | DXX-Rebirth | open |
+| C0106 | `main/ai.c` do_ai_frame | Damaged savegame AI states index the robot state table out of bounds | DXX-Rebirth | fixed |
 | C0140 | `main/ai.c` process_awareness_events | Awareness events of the old level wake robots in the next level |  | fixed |
 | C0141 | `main/ai.c` set_player_awareness_all | Dead robots read New_awareness[-1] every frame | DXX-Rebirth, DXX-Retro | fixed |
 | C0105 | `main/ai.c` ai_restore_state | Boss loses its looping presence sound after loading a savegame until it teleports | DXX-Rebirth | fixed |
@@ -805,32 +805,6 @@ Proposed repair:
 	compute_center_point_on_side(&center_point, &Segments[obj->segnum], aip->GOALSIDE);
 ```
 
-### C0106. Damaged savegame AI states index the robot state table out of bounds
-
-`main/ai.c` do_ai_frame, line 3389 · wrong game behaviour · damaged or hostile file · source: [DXX-Rebirth 703b15ec5](https://github.com/dxx-rebirth/dxx-rebirth/commit/703b15ec53f572c3ac1d020613993191641ba326), [DXX-Rebirth 37f3c10dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/37f3c10dd423870a27247bf408b1069427a1521c)
-
-ai_restore_state freads Ai_local_info (player_awareness_type is a signed byte) and Point_segs raw, and state_restore_all_sub freads the objects with ai_info.flags (CURRENT_STATE, GOAL_STATE, signed bytes) raw; nothing checks them, the Asserts before the lookup are compiled out. Ai_transition_table is [4][7][7] bytes, so e.g. GOAL_STATE 100 or player_awareness_type -5 in a damaged save reads up to a few KB outside the table and stores the byte as the new goal state, which is then used as index again (Mike_to_matt_xlate[GOAL_STATE] in do_silly_animation, anim states). Only reads were found on this path. Level files are not affected: init_ai_object resets the states and awareness for every robot at level start. State.c side of the same problem: REPORT.md C0708 (not in BUGS.md/MAP.md).
-
-Ours:
-```c
-Assert(ailp->player_awareness_type <= AIE_MAX);
-Assert(aip->CURRENT_STATE < AIS_MAX);
-Assert(aip->GOAL_STATE < AIS_MAX);
-
-if (ailp->player_awareness_type) {
-	new_goal_state = Ai_transition_table[ailp->player_awareness_type-1][aip->CURRENT_STATE][aip->GOAL_STATE];
-```
-
-Proposed repair:
-```c
-if (ailp->player_awareness_type) {
-	if (((ubyte)(ailp->player_awareness_type-1) < AI_MAX_EVENT) && ((ubyte)aip->CURRENT_STATE < AI_MAX_STATE) && ((ubyte)aip->GOAL_STATE < AI_MAX_STATE))
-		new_goal_state = Ai_transition_table[ailp->player_awareness_type-1][aip->CURRENT_STATE][aip->GOAL_STATE];
-	else
-		new_goal_state = AIS_REST;
-(better: clamp the three fields once after loading in state_restore_all_sub)
-```
-
 ### M01. The game clock overflows after 9.1 hours of play
 
 `main/game.c` GameLoop, line 3202 · source: descent-source mailing list, 1998
@@ -1398,6 +1372,14 @@ The third argument of create_n_segment_path is avoid_seg; every other caller pas
 Fixed by the commit "Do not read the end of an empty station path".
 
 ai_reset_all_paths sets hide_index = -1 and path_length = 0 for every AI object but leaves ailp->mode alone, so an AIB_STATION robot in AIM_FOLLOW_PATH then evaluates Point_segs[-1+0-1].segnum. In the current binary the 16 bytes before Point_segs belong to Ai_cloak_info, so the read cannot fault, and its only use is anger_level 64/65, which matters only in multiplayer (ai_multiplayer_awareness returns 1 in single player). Not settled: how often Point_segs runs full (ai_reset_all_paths is called only when the free pointer gets within 2*MAX_PATH_LENGTH of the end after garbage collection) in stock levels. Seen in the scripted play test: the address sanitizer reports the read of Point_segs[-2] during normal play of level 1.
+
+### C0106. Damaged savegame AI states index the robot state table out of bounds
+
+`main/ai.c` do_ai_frame, line 3389 · wrong game behaviour · damaged or hostile file · source: [DXX-Rebirth 703b15ec5](https://github.com/dxx-rebirth/dxx-rebirth/commit/703b15ec53f572c3ac1d020613993191641ba326), [DXX-Rebirth 37f3c10dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/37f3c10dd423870a27247bf408b1069427a1521c)
+
+Fixed by the commit "Clamp robot AI states read from a savegame".
+
+ai_restore_state freads Ai_local_info (player_awareness_type is a signed byte) and Point_segs raw, and state_restore_all_sub freads the objects with ai_info.flags (CURRENT_STATE, GOAL_STATE, signed bytes) raw; nothing checks them, the Asserts before the lookup are compiled out. Ai_transition_table is [4][7][7] bytes, so e.g. GOAL_STATE 100 or player_awareness_type -5 in a damaged save reads up to a few KB outside the table and stores the byte as the new goal state, which is then used as index again (Mike_to_matt_xlate[GOAL_STATE] in do_silly_animation, anim states). Only reads were found on this path. Level files are not affected: init_ai_object resets the states and awareness for every robot at level start. State.c side of the same problem: REPORT.md C0708 (not in BUGS.md/MAP.md).
 
 ### C0140. Awareness events of the old level wake robots in the next level
 
