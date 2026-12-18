@@ -1114,7 +1114,7 @@ int do_laser_firing_player(void)
 
 			rval += do_laser_firing(Players[Player_num].objnum, Primary_weapon, laser_level, flags, nfires);
 
-			plp->energy -= (energy_used * rval) / Weapon_info[weapon_index].fire_count;
+			plp->energy -= (energy_used * nfires) / Weapon_info[weapon_index].fire_count;
 			if (plp->energy < 0)
 				plp->energy = 0;
 
