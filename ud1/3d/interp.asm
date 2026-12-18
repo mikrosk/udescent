@@ -327,6 +327,8 @@ op_glow:	test	glow_values,-1
 	jz	skip_glow
 	xor	eax,eax
 	mov	ax,2[ebp]
+	or	eax,eax	;callers pass a single glow value
+	jnz	skip_glow
 	mov	glow_num,eax
 skip_glow:	add	ebp,4
 	next

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-333 fixed, 11 open, 74 open and waiting for a decision.
+334 fixed, 10 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -32,7 +32,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0005 | `3d/interp.asm` op_flatpoly | Model polygon with more than 25 vertices overruns point_list; 0 vertices loops 2^32 times | DXX-Rebirth, Chocolate Descent | fixed |
 | C0800 | `3d/interp.asm` op_flatpoly | Model polygon vertex number of 1000 or more reads and writes past robot_points | DXX-Rebirth | open |
 | C0804 | `3d/interp.asm` op_tmappoly | Model texture number past the model's texture count draws a stale, NULL or wild bitmap | DXX-Rebirth | open |
-| C0013 | `3d/interp.asm` op_tmappoly | Glow index other than 0 in a model reads light from past engine_glow_value | DXX-Rebirth | open |
+| C0013 | `3d/interp.asm` op_tmappoly | Glow index other than 0 in a model reads light from past engine_glow_value | DXX-Rebirth | fixed |
 | A10 | `3d/interp.asm` op_rodbm | Rod drawing: light value is whatever is left in ecx |  | fixed |
 | C0802 | `3d/interp.asm` op_subcall | SUBCALL submodel number of 10 or more reads rotation angles from outside the object | DXX-Rebirth | open |
 | C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | open |
@@ -503,33 +503,6 @@ In the model validator (polyobj.c model_list_ok on port-fixes), pass pm->n_textu
 and in polygon_model_ok: if (pm->n_textures > MAX_POLYOBJ_TEXTURES) return 0;
 ```
 
-### C0013. Glow index other than 0 in a model reads light from past engine_glow_value
-
-`3d/interp.asm` op_tmappoly, line 338 · wrong drawing · damaged or hostile file · source: [DXX-Rebirth 8208ab9e5](https://github.com/dxx-rebirth/dxx-rebirth/commit/8208ab9e53b0198f08ea033b8463e1c8b39ff0a7)
-
-op_glow stores the 16-bit glow number from the model, op_tmappoly reads glow_values[glow_num]. The only non-NULL glow_values passed are &engine_glow_value and &new_glow (object.c), single fix variables on the stack. Stock models have 6 GLOW records, all with index 0 (scan of DESCENT.PIG). A damaged pig with a larger index reads stack memory (up to 256 KB away) as the light value: wrong lighting, or a fault if the address is unmapped.
-
-Ours:
-```asm
-op_glow:	test	glow_values,-1
-	jz	skip_glow
-	xor	eax,eax
-	mov	ax,2[ebp]
-	mov	glow_num,eax
-...
-	mov	eax,glow_num
-	mov	esi,glow_values
-	mov	eax,[esi+eax*4]
-```
-
-Proposed repair:
-```asm
-Validate each model once after bm_read_all loads it (main/bm.c): walk the opcodes like g3_draw_polygon_model and
-Error() unless opcode < 9, every SORTNORM/SUBCALL offset and every record lies inside model_data_size,
-DEFPOINTS/DEFP_START have n > 0 and start+n <= MAX_POLYGON_VECS, FLATPOLY/TMAPPOLY have 3 <= nv <= 20
-(so clipping by 5 planes stays within MAX_TMAP_VERTS 25), GLOW index 0, SUBCALL nesting <= 4.
-```
-
 ### C0802. SUBCALL submodel number of 10 or more reads rotation angles from outside the object
 
 `3d/interp.asm` op_subcall, line 492 · wrong drawing · damaged or hostile file · source: DXX-Rebirth, current code
@@ -841,6 +814,14 @@ op_defpoints/op_defp_start (and morph_defpoints/morph_defp_start) rotate n point
 Fixed by the commit "Skip model polygons with a bad vertex count".
 
 op_flatpoly and op_tmappoly copy nv point pointers into point_list[25]; the bound check exists only without NDEBUG. nv > 25 writes past point_list into the following data. nv = 0 makes copy_loop (inc/cmp/jne) and l_loop (dec/jnz) run 2^32 times over memory, a crash. Stock models have at most 7 (flat) and 10 (textured) vertices per polygon (scan of DESCENT.PIG), so only a damaged or modified pig triggers it.
+
+### C0013. Glow index other than 0 in a model reads light from past engine_glow_value
+
+`3d/interp.asm` op_tmappoly, line 338 · wrong drawing · damaged or hostile file · source: [DXX-Rebirth 8208ab9e5](https://github.com/dxx-rebirth/dxx-rebirth/commit/8208ab9e53b0198f08ea033b8463e1c8b39ff0a7)
+
+Fixed by the commit "Ignore model glow records other than glow 0".
+
+op_glow stores the 16-bit glow number from the model, op_tmappoly reads glow_values[glow_num]. The only non-NULL glow_values passed are &engine_glow_value and &new_glow (object.c), single fix variables on the stack. Stock models have 6 GLOW records, all with index 0 (scan of DESCENT.PIG). A damaged pig with a larger index reads stack memory (up to 256 KB away) as the light value: wrong lighting, or a fault if the address is unmapped.
 
 ### A10. Rod drawing: light value is whatever is left in ecx
 
