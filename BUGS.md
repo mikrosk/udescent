@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-61 fixed, 274 open, 83 open and waiting for a decision.
+62 fixed, 273 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -151,7 +151,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | open |
 | C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | open |
 | B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | fixed |
-| C0819 | `main/game.c` ReadControls | Typing a cheat code reads one entry past cheat_enable_keys |  | open |
+| C0819 | `main/game.c` ReadControls | Typing a cheat code reads one entry past cheat_enable_keys |  | fixed |
 | C0306 | `main/game.c` init_game | Wall explosion of the previous level continues in the loaded level, writes before Segments | DXX-Rebirth | open |
 | W10 | `main/game.c` toggle_cockpit | new_mode unset for an unknown cockpit mode |  | fixed |
 | G13 | `main/game.c` calc_frame_time | Frame rate limited to 80 by default | D1X bugfix | open, see REVIEW.md |
@@ -2545,12 +2545,6 @@ Proposed repair:
 for (ii=0;ii<temp_n_segs && *n_segs<MAX_FVI_SEGS-1;)
 	seglist[(*n_segs)++] = temp_seglist[ii++];
 ```
-
-### C0819. Typing a cheat code reads one entry past cheat_enable_keys
-
-`main/game.c` ReadControls · minor · normal play, 1.5 data
-
-Seen in the scripted play test: after the cheat code gabbagabbahey is typed, the address sanitizer reports a read of cheat_enable_keys[13] in ReadControls, one past the end of the table. The fault is in the code before any fix commit. The exact line was not analysed yet.
 
 ### C0306. Wall explosion of the previous level continues in the loaded level, writes before Segments
 
@@ -7407,6 +7401,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Remove VR headset and 3D glasses support".
 
 BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game (main/game.c:3651): done". MAP.md B22 (Main loop, HUD, original main/game.c:3651, D1X main/game.c:3749, confidence high): These keys change the stereo separation, balance and head tracking settings without checking that a headset mode is active (Shift+F5 to F7 do check), so an ordinary player only sees a meaningless message. Cosmetic. D1X removed the whole stereo block rather than fixing the check. Our tree: the stereo key block is gone from game.c, removed with the headset support.
+
+### C0819. Typing a cheat code reads one entry past cheat_enable_keys
+
+`main/game.c` ReadControls · minor · normal play, 1.5 data
+
+Fixed by the commit "Stop reading past the cheat code after it is typed".
+
+Seen in the scripted play test: after the cheat code gabbagabbahey is typed, the address sanitizer reports a read of cheat_enable_keys[13] in ReadControls, one past the end of the table. The fault is in the code before any fix commit. The exact line was not analysed yet.
 
 ### W10. new_mode unset for an unknown cockpit mode
 
