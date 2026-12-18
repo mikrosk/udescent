@@ -1687,6 +1687,12 @@ multi_do_controlcen_fire(char *buf)
 	gun_num = buf[count];					count += 1;
 	objnum = *(short *)(buf+count);		count += 2;
 
+	if (((ubyte)gun_num >= N_controlcen_guns) || (objnum < 0) || (objnum > Highest_object_index))
+	{
+		Int3();
+		return;
+	}
+
  	Laser_create_new_easy(&to_target, &Gun_pos[(ubyte)gun_num], objnum, CONTROLCEN_WEAPON_NUM, 1);
 }
 

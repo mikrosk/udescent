@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-212 fixed, 123 open, 83 open and waiting for a decision.
+213 fixed, 122 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -280,7 +280,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0510 | `main/multi.c` multi_do_controlcen_destroy | Reactor-destroyed packet: unchecked object number and negative player index | DXX-Rebirth | fixed |
 | C0523 | `main/multi.c` multi_do_remobj | Remove-object packet with owner -1 indexes Objects[] with any number | DXX-Rebirth | fixed |
 | C0516 | `main/multi.c` multi_do_cloak | Player number byte of many messages used unchecked as Players[] index | DXX-Rebirth | fixed |
-| C0511 | `main/multi.c` multi_do_controlcen_fire | Reactor-fire packet: gun number and parent object used unchecked | DXX-Rebirth | open |
+| C0511 | `main/multi.c` multi_do_controlcen_fire | Reactor-fire packet: gun number and parent object used unchecked | DXX-Rebirth | fixed |
 | C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | open |
 | C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | open |
 | C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | open |
@@ -2179,28 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0511. Reactor-fire packet: gun number and parent object used unchecked
-
-`main/multi.c` multi_do_controlcen_fire, line 1659 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth c46a0ce27](https://github.com/dxx-rebirth/dxx-rebirth/commit/c46a0ce27cd1470475565c7beefaaa5b09d8e2c0)
-
-gun_num (0..255) indexes Gun_pos[MAX_CONTROLCEN_GUNS] and objnum (any short) becomes the parent of the new weapon in Laser_create_new_easy, which reads Objects[parent]. Neither is checked. Needs a damaged or hostile packet.
-
-Ours:
-```c
-gun_num = buf[count];					count += 1;
-objnum = *(short *)(buf+count);		count += 2;
-
- 	Laser_create_new_easy(&to_target, &Gun_pos[(ubyte)gun_num], objnum, CONTROLCEN_WEAPON_NUM, 1);
-```
-
-Proposed repair:
-```c
-if (((ubyte)gun_num >= N_controlcen_guns) || (objnum < 0) || (objnum > Highest_object_index))
-	return;
-
-Laser_create_new_easy(&to_target, &Gun_pos[(ubyte)gun_num], objnum, CONTROLCEN_WEAPON_NUM, 1);
 ```
 
 ### C0513. Create-powerup packet: powerup type used unchecked as table index
@@ -4697,6 +4675,14 @@ objnum_remote_to_local returns the remote number unchanged when the owner byte i
 Fixed by the commit "Ignore messages about players that do not exist".
 
 network_read_pdata_packet validates only the frame's sender (pd->playernum), not buf[1] of each message. multi_do_fire, multi_do_message, multi_do_escape, multi_do_quit, multi_do_cloak, multi_do_create_explosion, multi_do_create_powerup and multi_do_play_sound take buf[1] (0..255) as player number with at most an Assert. multi_do_cloak writes Players[pnum].flags and cloak_time outside the 8 entries, multi_do_create_powerup writes remote_to_local[pnum][..], the others read Players[] and Objects[Players[pnum].objnum] outside. multi_do_play_sound also passes sound_num 250..255 to digi_xlat_sound, which reads Sounds[MAX_SOUNDS=250] past its end. Needs a damaged or hostile packet.
+
+### C0511. Reactor-fire packet: gun number and parent object used unchecked
+
+`main/multi.c` multi_do_controlcen_fire, line 1659 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth c46a0ce27](https://github.com/dxx-rebirth/dxx-rebirth/commit/c46a0ce27cd1470475565c7beefaaa5b09d8e2c0)
+
+Fixed by the commit "Check the gun and object of reactor fire messages".
+
+gun_num (0..255) indexes Gun_pos[MAX_CONTROLCEN_GUNS] and objnum (any short) becomes the parent of the new weapon in Laser_create_new_easy, which reads Objects[parent]. Neither is checked. Needs a damaged or hostile packet.
 
 ### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
 
