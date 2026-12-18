@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-327 fixed, 17 open, 74 open and waiting for a decision.
+328 fixed, 16 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -172,7 +172,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0301 | `main/game.c` GameLoop | Fusion charging shakes the ship harder at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | C0307 | `main/game.c` mark_player_path_to_segment | Exit path cheat does nothing on the first secret level | DXX-Rebirth | fixed |
 | C0315 | `main/gamemine.c` load_mine_data_compiled_new | Level with more than 900 segments or 3600 vertices overwrites memory | DXX-Redux, Chocolate Descent | fixed |
-| C0319 | `main/gamemine.c` load_mine_data_compiled_new | Bad child or vertex numbers in a level file read outside Segments[] and Vertices[] | DXX-Rebirth | open |
+| C0319 | `main/gamemine.c` load_mine_data_compiled_new | Bad child or vertex numbers in a level file read outside Segments[] and Vertices[] | DXX-Rebirth | fixed |
 | C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | fixed |
 | C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | fixed |
 | C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | fixed |
@@ -795,36 +795,6 @@ Ours:
 Proposed repair:
 ```c
 Descent 2 sets the clock back 10 minutes before the limit.
-```
-
-### C0319. Bad child or vertex numbers in a level file read outside Segments[] and Vertices[]
-
-`main/gamemine.c` load_mine_data_compiled_new, line 324 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 57a993fbc](https://github.com/dxx-rebirth/dxx-rebirth/commit/57a993fbc4c3b99af9e5b6ae205fe59caf797cfe)
-
-children[] and verts[] are read as raw shorts with no range check. Right after the read, validate_segment_all -> validate_segment_side computes normals from Vertices[sp->verts[...]], so a vertex number >= Num_vertices or negative (up to +-32767*12 bytes away from the 43 KB array) reads garbage or faults. A child other than -1/-2 and >= Num_segments, or below -2, is later used as a Segments[] index by the renderer, physics, AI and path code. The special/matcen_num/value part of C0322 does not hold: special is checked by fuelcen_create's Error(), and matcen_num/value of special segments are overwritten by fuelcen_create/matcen_create.
-
-Ours:
-```c
-		if (bit_mask & (1 << bit))
-			cfread( &Segments[segnum].children[bit], sizeof(short), 1, LoadFile );
-		else
-			Segments[segnum].children[bit] = -1;
-	}
-
-	// Read short Segments[segnum].verts[MAX_VERTICES_PER_SEGMENT]
-	cfread( Segments[segnum].verts, sizeof(short), MAX_VERTICES_PER_SEGMENT, LoadFile );
-```
-
-Proposed repair:
-```c
-	for (bit=0; bit<MAX_SIDES_PER_SEGMENT; bit++) {
-		short c = Segments[segnum].children[bit];
-		if (c < -2 || c >= Num_segments)
-			Error("Segment %d has bad child %d", segnum, c);
-	}
-	for (i=0; i<MAX_VERTICES_PER_SEGMENT; i++)
-		if ((ushort)Segments[segnum].verts[i] >= Num_vertices)
-			Error("Segment %d has bad vertex %d", segnum, Segments[segnum].verts[i]);
 ```
 
 ### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
@@ -1788,6 +1758,14 @@ StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the chea
 Fixed by the commit "Refuse levels with too many vertices or segments".
 
 Num_vertices and Num_segments come from a ushort in the level file (0..65535) and are only checked by Assert, which compiles to nothing. cfread then fills Vertices[MAX_VERTICES=3600] with up to Num_vertices*12 bytes (cfread only refuses reads past the end of the file, so any level file longer than the array overflows), and the segment loop writes Segments[segnum].objects, children, wall_num, tmap_num etc. for every segnum < Num_segments even when cfread fails at end of file, so Num_segments > 900 writes past Segments[] in any case. The same counts as ints are in load_mine_data_compiled, but that path is dead: New_file_format_load is 1 and nothing changes it. Further: fuelcen_create/matcen_create only Assert Num_fuelcenters < MAX_NUM_FUELCENS (50) and never check Num_robot_centers < MAX_ROBOT_CENTERS (20), so a level with more than 50 special segments or more than 20 robot makers writes past Station[] / RobotCenters[].
+
+### C0319. Bad child or vertex numbers in a level file read outside Segments[] and Vertices[]
+
+`main/gamemine.c` load_mine_data_compiled_new, line 324 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 57a993fbc](https://github.com/dxx-rebirth/dxx-rebirth/commit/57a993fbc4c3b99af9e5b6ae205fe59caf797cfe)
+
+Fixed by the commit "Refuse levels with bad child or vertex numbers".
+
+children[] and verts[] are read as raw shorts with no range check. Right after the read, validate_segment_all -> validate_segment_side computes normals from Vertices[sp->verts[...]], so a vertex number >= Num_vertices or negative (up to +-32767*12 bytes away from the 43 KB array) reads garbage or faults. A child other than -1/-2 and >= Num_segments, or below -2, is later used as a Segments[] index by the renderer, physics, AI and path code. The special/matcen_num/value part of C0322 does not hold: special is checked by fuelcen_create's Error(), and matcen_num/value of special segments are overwritten by fuelcen_create/matcen_create.
 
 ### C0320. Texture number above 799 in a level file reads past Textures[], crash when drawn
 
