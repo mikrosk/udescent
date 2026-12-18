@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-265 fixed, 79 open, 74 open and waiting for a decision.
+266 fixed, 78 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -369,7 +369,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H17 | `main/songs.c` songs_play_level_song | Level music assumes the song list always holds 22 level songs | D1X bugfix | fixed |
 | C0707 | `main/state.c` state_get_save_file | Savegame description without terminator overruns the stack when that slot is saved over | DXX-Rebirth | fixed |
 | C0120 | `main/state.c` state_save_all_sub | Loading a game saved with the lunacy cheat on turns the difficulty into Insane |  | fixed |
-| C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | open |
+| C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | fixed |
 | C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | open |
 | C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | open |
 | C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | open |
@@ -2221,27 +2221,6 @@ Proposed repair:
 	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
 	for (i=0; i<MAX_HIGH_SCORES; i++)
 		Scores.stats[i].name[CALLSIGN_LEN] = 0;
-```
-
-### C0722. Mission name from a savegame read without terminator
-
-`main/state.c` state_restore_all_sub, line 860 · minor · damaged or hostile file · source: [DXX-Rebirth 1a2cfa35b](https://github.com/dxx-rebirth/dxx-rebirth/commit/1a2cfa35baeb71b3d6f6f140516a221cec51f74f)
-
-mission is an uninitialised char[16] and fread copies 9 bytes. Our own saves write Mission_list[].filename, a char[9] that holds its NUL, so stock files are fine. If byte 8 of a damaged file is not 0, stricmp in load_mission_by_name and the '%s' of the error message box read on into the uninitialised bytes 9..15 and beyond. The comparison then fails, so the effect is a garbled error message.
-
-Ours:
-```c
-char mission[16];
-...
-fread( mission, sizeof(char)*9, 1, fp );
-
-if (!load_mission_by_name( mission ))	{
-```
-
-Proposed repair:
-```c
-fread( mission, sizeof(char)*9, 1, fp );
-mission[8] = 0;
 ```
 
 ### C0712. Level number from a savegame indexes the level name tables out of bounds
@@ -4267,6 +4246,14 @@ desc[i] is an uninitialised char[36] on the stack and fread copies exactly 20 by
 Fixed by the commit "Save the chosen difficulty while lunacy is on".
 
 do_lunacy_on sets Difficulty_level = NDL-1 and keeps the real value in Diff_save; state_save_all_sub writes Difficulty_level, so a save made with lunacy stores Insane. state_restore_all reads that value and, if the Lunacy flag is set, calls do_lunacy_on, which takes Diff_save = NDL-1. Loaded from the main menu, game() then calls do_lunacy_on/do_lunacy_off and the game continues without lunacy on Insane; loaded in game, switching lunacy off later also leaves Insane. Restoring in game while lunacy is on never switches it off, so a later do_lunacy_off puts back the difficulty of the game played before the restore. Needs the lunacy cheat.
+
+### C0722. Mission name from a savegame read without terminator
+
+`main/state.c` state_restore_all_sub, line 860 · minor · damaged or hostile file · source: [DXX-Rebirth 1a2cfa35b](https://github.com/dxx-rebirth/dxx-rebirth/commit/1a2cfa35baeb71b3d6f6f140516a221cec51f74f)
+
+Fixed by the commit "Terminate the mission name read from a savegame".
+
+mission is an uninitialised char[16] and fread copies 9 bytes. Our own saves write Mission_list[].filename, a char[9] that holds its NUL, so stock files are fine. If byte 8 of a damaged file is not 0, stricmp in load_mission_by_name and the '%s' of the error message box read on into the uninitialised bytes 9..15 and beyond. The comparison then fails, so the effect is a garbled error message.
 
 ### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
 
