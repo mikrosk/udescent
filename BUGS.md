@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-226 fixed, 109 open, 83 open and waiting for a decision.
+227 fixed, 108 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -420,7 +420,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0031 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit transparent textures drawn linearly lose the rightmost pixel of each span | DXX-Rebirth, Chocolate Descent | fixed |
 | C0812 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256 | DXX-Rebirth | fixed |
 | C0813 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel | DXX-Rebirth, Chocolate Descent | fixed |
-| C0815 | `texmap/tmap_per.asm` asm_tmap_scanline_per_ | Lit transparent textures in perspective: light gradient stalls on every transparent pixel | Chocolate Descent | open |
+| C0815 | `texmap/tmap_per.asm` asm_tmap_scanline_per_ | Lit transparent textures in perspective: light gradient stalls on every transparent pixel | Chocolate Descent | fixed |
 | C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | fixed |
 | A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | fixed |
 | C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | fixed |
@@ -3172,39 +3172,6 @@ In draw_tmap, draw_tmap_flat and gr_upoly_tmap_ylr:
 and limit model polygons to 20 vertices when the models are loaded (see the model validation).
 ```
 
-### C0815. Lit transparent textures in perspective: light gradient stalls on every transparent pixel
-
-`texmap/tmap_per.asm` asm_tmap_scanline_per_, line 585 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 561e0be6c](https://github.com/InsanityBringer/ChocolateDescent/commit/561e0be6c56185b7845e020a544c8d4c6b26a8d1)
-
-In the 16-pixel blocks of the lit perspective mapper (TopOfLoop4 with _transparency_on), 'je skipa1' / 'je skipa2' jump over 'add ebx,ebp', so the light value advances only on opaque texels; at cont1 the lagging value is stored back to _fx_l and the following blocks and DoEndPixels continue from it. Every other path (NotDwordAligned1, tmap_loop, the opaque no_trans1 block, the end pixels) and the C scanline mappers of the other ports advance the light for every pixel. A lit transparent texture drawn in perspective (see-through grates, transparent robot parts, near the viewer) therefore ends its span at lleft + opaque_count*dl instead of lright, and the gradient restarts at the next scanline: a visible light mismatch in proportion to the share of transparent texels and the light slope.
-
-Ours:
-```asm
-	mov 	al, es:[eax]	; get pixel from source bitmap
-	cmp	al,255
-	je	skipa1
-	mov	ah, bh	; form lighting table lookup value
-	add	ebx, ebp	; update lighting value
-	mov	al, _gr_fade_table[eax]	; xlat thru lighting table into dest buffer
-	mov	[edi],al
-skipa1:
-	inc	edi
-```
-
-Proposed repair:
-```asm
-	mov 	al, es:[eax]	; get pixel from source bitmap
-	mov	ah, bh	; form lighting table lookup value
-	add	ebx, ebp	; update lighting value for every pixel
-	cmp	al,255
-	je	skipa1
-	mov	al, _gr_fade_table[eax]
-	mov	[edi],al
-skipa1:
-	inc	edi
-(same at skipa2)
-```
-
 ## Fixed
 
 ### C0048. Text ending in '&' runs past its terminator and draws leftover bytes
@@ -4958,6 +4925,14 @@ The light step is converted from 16.16 to 8.8 with 'sar _fx_dl_dx,8' and, for ne
 Fixed by the commit "Advance the light over transparent linear texels".
 
 In do_transparency_ll, 'je skip1a' / 'je skip2a' jump over 'add ebx,esi', so the light value advances only on opaque texels, while the opaque path (loop1) and the C scanline mappers advance it for every pixel. Each transparent texel shifts the light of the rest of the span back by one step: a span from light 2.0 to 30.0 over 100 pixels with 50 transparent texels ends near 16. This mapper is used for lit transparent bitmaps (see-through grates, transparent robot parts) whenever the linear path is taken: faces beyond Max_perspective_depth and polygon objects with Linear_tmap_polygon_objects. The error is largest on long spans with a steep light gradient.
+
+### C0815. Lit transparent textures in perspective: light gradient stalls on every transparent pixel
+
+`texmap/tmap_per.asm` asm_tmap_scanline_per_, line 585 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 561e0be6c](https://github.com/InsanityBringer/ChocolateDescent/commit/561e0be6c56185b7845e020a544c8d4c6b26a8d1)
+
+Fixed by the commit "Advance light over transparent perspective texels".
+
+In the 16-pixel blocks of the lit perspective mapper (TopOfLoop4 with _transparency_on), 'je skipa1' / 'je skipa2' jump over 'add ebx,ebp', so the light value advances only on opaque texels; at cont1 the lagging value is stored back to _fx_l and the following blocks and DoEndPixels continue from it. Every other path (NotDwordAligned1, tmap_loop, the opaque no_trans1 block, the end pixels) and the C scanline mappers of the other ports advance the light for every pixel. A lit transparent texture drawn in perspective (see-through grates, transparent robot parts, near the viewer) therefore ends its span at lleft + opaque_count*dl instead of lright, and the gradient restarts at the next scanline: a visible light mismatch in proportion to the share of transparent texels and the light slope.
 
 ### C0032. Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative
 

@@ -584,10 +584,10 @@ TopOfLoop4:
 	shld	ax,si,6	; shift in u, shifting up v
 	add	esi, edx	; inc u,v
 	mov 	al, es:[eax]	; get pixel from source bitmap
+	mov	ah, bh	; form lighting table lookup value
+	add	ebx, ebp	; update lighting value, also when transparent
 	cmp	al,255
 	je	skipa1
-	mov	ah, bh	; form lighting table lookup value
-	add	ebx, ebp	; update lighting value
 	mov	al, _gr_fade_table[eax]	; xlat thru lighting table into dest buffer
 	mov	[edi],al
 skipa1:
@@ -599,10 +599,10 @@ skipa1:
 	shld	ax,si,6	; shift in u, shifting up v
 	add	esi, edx	; inc u,v
 	mov 	al, es:[eax]	; get pixel from source bitmap
+	mov	ah, bh	; form lighting table lookup value
+	add	ebx, ebp	; update lighting value, also when transparent
 	cmp	al,255
 	je	skipa2
-	mov	ah, bh	; form lighting table lookup value
-	add	ebx, ebp	; update lighting value
 	mov	al, _gr_fade_table[eax]	; xlat thru lighting table into dest buffer
 	mov	[edi],al
 skipa2:
