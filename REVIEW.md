@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (61)
+## From the comparison with D1X and our own notes: bug or not, repair or not (60)
 
 ### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
 
@@ -978,12 +978,6 @@ Proposed repair:
 ```c
 Controls are now read during the death sequence, limited to rotation inside kconfig.c, and keys, joystick and mouse buttons assigned to rotation no longer trigger the respawn. Active by default, so holding a turn key no longer skips the death sequence as in the original. No effect on the network format.
 ```
-
-### H19. Score table and controls screens draw a background one pixel too large
-
-`main/kconfig.c` kconfig_sub, line 685 · source: D1X bugfix
-
-MAP.md H19 "Score table and controls screens draw a background one pixel too large" (Menus, controls, original main/kconfig.c:686, D1X main/kconfig.c:879, confidence high): both pass width and height where nm_draw_background() expects the last x and y. The original clips the size to 320x200, which hides it; D1X removed that clipping for higher resolutions and had to correct the callers. BUGS.md: "H03 and H19 were left as they are." Our tree: kconfig.c:685 (kconfig_sub) and, as far as I can tell the score table call, scores.c:570 (scores_view) still pass bm_w and bm_h.
 
 ### G18. Joystick is read 20 times a second on Linux instead of 10
 

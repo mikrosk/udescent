@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-237 fixed, 100 open, 81 open and waiting for a decision.
+238 fixed, 100 open, 80 open and waiting for a decision.
 
 ## Index
 
@@ -220,7 +220,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W06 | `main/iglasses.c` iglasses_init_tracking | Reads Iport->status while Iport is null |  | fixed |
 | W05 | `main/inferno.c` check_dos_version | DOS version text printed with "%d.d" instead of "%d.%d" |  | fixed |
 | C0417 | `main/inferno.c` main | '-socket' as last command line argument crashes at start-up | DXX-Rebirth | fixed |
-| H19 | `main/kconfig.c` kconfig_sub | Score table and controls screens draw a background one pixel too large | D1X bugfix | left as is, see REVIEW.md |
+| H19 | `main/kconfig.c` kconfig_sub | Score table and controls screens draw a background one pixel too large | D1X bugfix | fixed |
 | C0426 | `main/kconfig.c` kc_drawitem | Controls screen reads past label tables for bad pilot file bindings, may crash | DXX-Rebirth | open |
 | G18 | `main/kconfig.c` controls_read_all | Joystick is read 20 times a second on Linux instead of 10 | D1X bugfix | open, see REVIEW.md |
 | C0425 | `main/kconfig.c` controls_read_all | After 9.1 h uptime joystick input is applied although keyboard or mouse is selected | DXX-Rebirth | fixed |
@@ -3924,6 +3924,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Ignore value options given without a value", together with another entry.
 
 FindArg returns the index of '-socket'; when it is the last argument Args[t+1] is Args[Num_args], a NULL entry of the static char *Args[100], and atoi(NULL) segfaults in glibc. Reached unless -nonetwork is given. Trigger is a malformed command line, not a file. Same pattern: config.c '-volume' (atoi), piggy.c '-piggy' and text.c '-text' (NULL file name passed on).
+
+### H19. Score table and controls screens draw a background one pixel too large
+
+`main/kconfig.c` kconfig_sub, line 685 · source: D1X bugfix
+
+Fixed by the commit "Pass the last pixel to nm_draw_background".
+
+MAP.md H19 "Score table and controls screens draw a background one pixel too large" (Menus, controls, original main/kconfig.c:686, D1X main/kconfig.c:879, confidence high): both pass width and height where nm_draw_background() expects the last x and y. The original clips the size to 320x200, which hides it; D1X removed that clipping for higher resolutions and had to correct the callers. BUGS.md: "H03 and H19 were left as they are." Our tree: kconfig.c:685 (kconfig_sub) and, as far as I can tell the score table call, scores.c:570 (scores_view) still pass bm_w and bm_h.
 
 ### C0425. After 9.1 h uptime joystick input is applied although keyboard or mouse is selected
 
