@@ -454,7 +454,7 @@ multi_send_robot_position(int objnum, int force)
 
 	robot_send_pending[Objects[objnum].ctype.ai_info.REMOTE_SLOT_NUM] = 1+force;
 
-	if (force & (Game_mode & GM_NETWORK))
+	if (force && (Game_mode & GM_NETWORK))
 		PacketUrgent = 1;
 
 	return;
