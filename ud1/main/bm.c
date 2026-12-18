@@ -164,6 +164,8 @@ void bm_read_all(CFILE * fp)
 		if (Polygon_models[i].model_data == NULL)
 			Error("Not enough memory for polygon model %d\n", i);
 		cfread( Polygon_models[i].model_data, sizeof(ubyte), Polygon_models[i].model_data_size, fp );
+		if (!polygon_model_ok(&Polygon_models[i]))
+			Error("Polygon model %d in piggy file is damaged\n", i);
 	}
 
 	cfread( Gauges, sizeof(bitmap_index), MAX_GAUGE_BMS, fp );

@@ -616,6 +616,77 @@ void draw_polygon_model(vms_vector *pos,vms_matrix *orient,vms_angvec *anim_angl
 
 }
 
+//opcodes of the polygon model interpreter in 3d/interp.asm
+#define OP_EOF			0
+#define OP_DEFPOINTS		1
+#define OP_FLATPOLY		2
+#define OP_TMAPPOLY		3
+#define OP_SORTNORM		4
+#define OP_RODBM		5
+#define OP_SUBCALL		6
+#define OP_DEFP_START		7
+#define OP_GLOW			8
+
+//records walked per model; the stock models need fewer than 1000
+#define MODEL_RECORD_BUDGET	10000
+
+#define model_word(data,ofs) (*(ushort *)((data) + (ofs)))
+
+//returns true if every record the interpreter reads, from the list at ofs
+//to its end, lies inside the size bytes of data
+static int model_list_ok(ubyte *data,int size,int ofs,int *budget)
+{
+	int op,n,len;
+
+	for (;;) {
+		if (ofs < 0 || ofs > size-2 || --*budget < 0)
+			return 0;
+		op = model_word(data,ofs);
+		n = (ofs <= size-4) ? model_word(data,ofs+2) : 0;
+		switch (op) {
+			case OP_EOF:			return 1;
+			case OP_DEFPOINTS:	len = 4 + n*12;	break;
+			case OP_DEFP_START:	len = 8 + n*12;	break;
+			case OP_FLATPOLY:		len = 30 + ((n & ~1) + 1)*2;	break;
+			case OP_TMAPPOLY:		len = 30 + ((n & ~1) + 1)*2 + n*12;	break;
+			case OP_SORTNORM:		len = 32;	break;
+			case OP_RODBM:			len = 36;	break;
+			case OP_SUBCALL:		len = 20;	break;
+			case OP_GLOW:			len = 4;		break;
+			default:					return 1;	//the interpreter ends the list here
+		}
+		if (len > size-ofs)
+			return 0;
+		//an offset of 0 makes the interpreter call the same record forever
+		if (op == OP_SORTNORM)
+			if (!model_word(data,ofs+28) || !model_word(data,ofs+30) ||
+			    !model_list_ok(data,size,ofs+model_word(data,ofs+28),budget) ||
+			    !model_list_ok(data,size,ofs+model_word(data,ofs+30),budget))
+				return 0;
+		if (op == OP_SUBCALL)
+			if (!model_word(data,ofs+16) ||
+			    !model_list_ok(data,size,ofs+model_word(data,ofs+16),budget))
+				return 0;
+		ofs += len;
+	}
+}
+
+//returns true if drawing the model or any of its submodels keeps the
+//interpreter inside the model data
+int polygon_model_ok(polymodel *pm)
+{
+	int i,budget=MODEL_RECORD_BUDGET;
+
+	if (pm->n_models < 0 || pm->n_models > MAX_SUBMODELS)
+		return 0;
+	if (!model_list_ok(pm->model_data,pm->model_data_size,0,&budget))
+		return 0;
+	for (i=0;i<pm->n_models;i++)
+		if (!model_list_ok(pm->model_data,pm->model_data_size,pm->submodel_ptrs[i],&budget))
+			return 0;
+	return 1;
+}
+
 void free_polygon_models(void)
 {
 	int i;
