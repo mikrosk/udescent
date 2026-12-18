@@ -724,7 +724,7 @@ int piggy_is_needed(int soundnum)
 	if ( !digi_lomem ) return 1;
 
 	for (i=0; i<MAX_SOUNDS; i++ )	{
-		if ( (AltSounds[i] < 255) && (Sounds[AltSounds[i]] == soundnum) )
+		if ( (AltSounds[i] < MAX_SOUNDS) && (Sounds[AltSounds[i]] == soundnum) )
 			return 1;
 	}
 	return 0;
