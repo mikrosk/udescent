@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-144 fixed, 191 open, 83 open and waiting for a decision.
+145 fixed, 190 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -207,7 +207,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | fixed |
 | C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | fixed |
 | C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | fixed |
-| C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | open |
+| C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | fixed |
 | C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | fixed |
 | C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | open |
 | C0404 | `main/gauges.c` hud_show_lives | Demo playback shows the lives left from the last game played | DXX-Rebirth | fixed |
@@ -2425,24 +2425,6 @@ Proposed repair:
 /* gamemine.c, after reading tmap_num2 (both loaders) */
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0408. Homing warning beeps twice in demo playback
-
-`main/gauges.c` play_homing_warning, line 813 · wrong sound · demo file · source: [DXX-Redux 1de4e759a](https://github.com/dxx-redux/dxx-redux/commit/1de4e759a288dd3491c48f0543c0bcc557bb99a1)
-
-While recording, digi_play_sample records each warning beep as a sound event (arch/sdl/digi.c:518) and gauges.c:2144 records the homing distance. In playback the sound event is replayed and ND_EVENT_HOMING_DISTANCE sets homing_object_dist (newdemo.c:2469), so play_homing_warning, called from game_render_frame, starts its own beeps on top. digi_play_sample does not stop a running instance, so the beeps overlap.
-
-Ours:
-```c
-if (Endlevel_sequence || Player_is_dead)
-	return;
-```
-
-Proposed repair:
-```c
-if (Endlevel_sequence || Player_is_dead || Newdemo_state == ND_STATE_PLAYBACK)
-	return;
 ```
 
 ### C0405. Bad primary weapon number from a savegame prints an uninitialised string
@@ -5877,6 +5859,14 @@ In an anarchy game a random respawn picks rand() % NumNetPlayerPositions; NumNet
 Fixed by the commit "Keep shots and matcens on respawn in a net game".
 
 StartLevel runs at level start and at every respawn (DoPlayerDead -> StartLevel(1)). It calls disable_matcens and clear_transient_objects(0) also in multiplayer, so on the respawning player's machine only, all weapons in flight (except proximity bombs), fireballs, debris and exploding objects of other players and robots vanish and matcens stop, while the other machines keep them. Multiplayer only.
+
+### C0408. Homing warning beeps twice in demo playback
+
+`main/gauges.c` play_homing_warning, line 813 · wrong sound · demo file · source: [DXX-Redux 1de4e759a](https://github.com/dxx-redux/dxx-redux/commit/1de4e759a288dd3491c48f0543c0bcc557bb99a1)
+
+Fixed by the commit "Do not add homing warning beeps in demo playback".
+
+While recording, digi_play_sample records each warning beep as a sound event (arch/sdl/digi.c:518) and gauges.c:2144 records the homing distance. In playback the sound event is replayed and ND_EVENT_HOMING_DISTANCE sets homing_object_dist (newdemo.c:2469), so play_homing_warning, called from game_render_frame, starts its own beeps on top. digi_play_sample does not stop a running instance, so the beeps overlap.
 
 ### C0406. Homing missile warning beep stays silent after loading a game
 
