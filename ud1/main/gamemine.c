@@ -333,10 +333,15 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 		 		cfread( &Segments[segnum].children[bit], sizeof(short), 1, LoadFile );
 			else
 				Segments[segnum].children[bit] = -1;
+			if (Segments[segnum].children[bit] < -2 || Segments[segnum].children[bit] >= Num_segments)
+				Error( "Segment %d has bad child %d.", segnum, Segments[segnum].children[bit] );
 		}
 
 		// Read short Segments[segnum].verts[MAX_VERTICES_PER_SEGMENT]
 		cfread( Segments[segnum].verts, sizeof(short), MAX_VERTICES_PER_SEGMENT, LoadFile );
+		for (i=0; i<MAX_VERTICES_PER_SEGMENT; i++)
+			if ((ushort)Segments[segnum].verts[i] >= Num_vertices)
+				Error( "Segment %d has bad vertex %d.", segnum, Segments[segnum].verts[i] );
 		Segments[segnum].objects = -1;
 
 		if (bit_mask & (1 << MAX_SIDES_PER_SEGMENT)) {
