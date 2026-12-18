@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-57 fixed, 278 open, 83 open and waiting for a decision.
+58 fixed, 277 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -263,7 +263,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H06 | `main/modem.c` com_send_ptr | Serial link framing depends on 'char' being unsigned | D1X bugfix | left as is, see REVIEW.md |
 | C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | open |
 | C0501 | `main/morph.c` draw_morph_object | Level object with render type RT_MORPH crashes the renderer | DXX-Rebirth | open |
-| C0506 | `main/multi.c` map_objnum_local_to_remote | Remote object number from a packet writes outside remote_to_local |  | open |
+| C0506 | `main/multi.c` map_objnum_local_to_remote | Remote object number from a packet writes outside remote_to_local |  | fixed |
 | C0545 | `main/multi.c` multi_sort_kill_list | Demo with more than 8 players makes the kill list sort write past sorted_kills | DXX-Rebirth | open |
 | G09 | `main/multi.c` multi_do_frame | Game no longer returns to the menu after a lost opponent or consistency error | D1X bugfix | open, see REVIEW.md |
 | B16 | `main/multi.c` multi_leave_game | Shift-ESC (quit to DOS) only returns to the main menu in a multiplayer game | D1X bugfix | open, see REVIEW.md |
@@ -4504,32 +4504,6 @@ if (md == NULL) {		//not morphing: draw it whole
 }
 ```
 
-### C0506. Remote object number from a packet writes outside remote_to_local
-
-`main/multi.c` map_objnum_local_to_remote, line 326 · memory or data corruption · multiplayer (not reachable now)
-
-map_objnum_local_to_remote checks its arguments only with Assert, which NDEBUG removes. multi_do_create_powerup passes the short objnum from the packet without any check (line 1712), multi_do_player_explode only checks > 0 (line 1337). A value >= MAX_OBJECTS (or negative in create_powerup) writes remote_to_local[owner][remote_objnum] outside the row and the array. Needs a damaged or hostile packet; the IPX layer is a stub, so only the code was checked.
-
-Ours:
-```c
-Assert(remote_objnum < MAX_OBJECTS);
-
-object_owner[local_objnum] = owner;
-
-remote_to_local[owner][remote_objnum] = local_objnum;
-local_to_remote[local_objnum] = remote_objnum;
-```
-
-Proposed repair:
-```c
-if ((remote_objnum < 0) || (remote_objnum >= MAX_OBJECTS) ||
-    (owner < 0) || (owner >= MAX_NUM_NET_PLAYERS)) {
-	Int3();
-	return;
-}
-object_owner[local_objnum] = owner;
-```
-
 ### C0545. Demo with more than 8 players makes the kill list sort write past sorted_kills
 
 `main/multi.c` multi_sort_kill_list, line 583 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -7568,6 +7542,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H04: "Unset variable
 Fixed by the commit "Keep the full age of a muzzle flash".
 
 time_since_flash is a short, but current_time - create_time is a fix from the real-time timer (arch/sdl/timer.c). The flash is only switched off by a rendered frame that sees 0x5555 <= diff <= 0x7FFF (0.33 to 0.5 s). If no frame is rendered in that window (pause or menu right after a shot, level change right after a shot, frames slower than 0.17 s), the diff truncated to 16 bits is negative (0x8000..0xFFFF) or small again (wraps every second), passes the < FLASH_LEN test, and apply_light gets (0x5555 - t)*9 = up to 491517 (7.5) instead of at most 196605 (3.0). The flash stays lit until a later frame happens to land in the 0.17 s window. Muzzle_data is also never cleared at level start, so a stale entry lights a segment number of the previous level.
+
+### C0506. Remote object number from a packet writes outside remote_to_local
+
+`main/multi.c` map_objnum_local_to_remote, line 326 · memory or data corruption · multiplayer (not reachable now)
+
+Fixed by the commit "Check object numbers before mapping them".
+
+map_objnum_local_to_remote checks its arguments only with Assert, which NDEBUG removes. multi_do_create_powerup passes the short objnum from the packet without any check (line 1712), multi_do_player_explode only checks > 0 (line 1337). A value >= MAX_OBJECTS (or negative in create_powerup) writes remote_to_local[owner][remote_objnum] outside the row and the array. Needs a damaged or hostile packet; the IPX layer is a stub, so only the code was checked.
 
 ### W17. Loops over the players to search the two team names, reads past team_name
 

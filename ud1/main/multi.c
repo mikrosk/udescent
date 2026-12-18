@@ -321,6 +321,13 @@ map_objnum_local_to_remote(int local_objnum, int remote_objnum, int owner)
 	Assert(local_objnum < MAX_OBJECTS);
 	Assert(remote_objnum < MAX_OBJECTS);
 
+	if ((local_objnum < 0) || (local_objnum >= MAX_OBJECTS) ||
+	    (remote_objnum < 0) || (remote_objnum >= MAX_OBJECTS) ||
+	    (owner < 0) || (owner >= MAX_NUM_NET_PLAYERS)) {
+		Int3(); // Illegal!
+		return;
+	}
+
 	object_owner[local_objnum] = owner;
 
 	remote_to_local[owner][remote_objnum] = local_objnum;
