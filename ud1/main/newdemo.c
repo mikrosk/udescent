@@ -2977,10 +2977,10 @@ void newdemo_goto_end()
 #else
 void newdemo_goto_end()
 {
-	short frame_length, byte_count, bshort;
-	byte level, bbyte, laser_level;
-	ubyte energy, shield;
-	int i, loc, bint;
+	short frame_length = 0, byte_count = 0, bshort;
+	byte level = 0, bbyte, laser_level = 0;
+	ubyte energy = 0, shield = 0;
+	int i, loc = 0, bint;
 
 	fseek(infile, -2, SEEK_END);
 	nd_read_byte(&level);
@@ -3001,6 +3001,10 @@ void newdemo_goto_end()
 	}
 	fseek(infile, -4, SEEK_END);
 	nd_read_short(&byte_count);
+	if (nd_bad_read || byte_count <= 0) {
+		newdemo_stop_playback();
+		return;
+	}
 	fseek(infile, -2 - byte_count, SEEK_CUR);
 
 	nd_read_short(&frame_length);
@@ -3065,6 +3069,11 @@ void newdemo_goto_end()
 		}
 	} else {
 		nd_read_int(&(Players[Player_num].score));
+	}
+
+	if (nd_bad_read) {
+		newdemo_stop_playback();
+		return;
 	}
 
 	fseek(infile, loc, SEEK_SET);
