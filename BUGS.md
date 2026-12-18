@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-168 fixed, 167 open, 83 open and waiting for a decision.
+169 fixed, 166 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -223,7 +223,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H19 | `main/kconfig.c` kconfig_sub | Score table and controls screens draw a background one pixel too large | D1X bugfix | left as is, see REVIEW.md |
 | C0426 | `main/kconfig.c` kc_drawitem | Controls screen reads past label tables for bad pilot file bindings, may crash | DXX-Rebirth | open |
 | G18 | `main/kconfig.c` controls_read_all | Joystick is read 20 times a second on Linux instead of 10 | D1X bugfix | open, see REVIEW.md |
-| C0425 | `main/kconfig.c` controls_read_all | After 9.1 h uptime joystick input is applied although keyboard or mouse is selected | DXX-Rebirth | open |
+| C0425 | `main/kconfig.c` controls_read_all | After 9.1 h uptime joystick input is applied although keyboard or mouse is selected | DXX-Rebirth | fixed |
 | C0418 | `main/kconfig.c` controls_read_all | Mouse turning gets slower the higher the frame rate | DXX-Rebirth | fixed |
 | C0424 | `main/kconfig.c` controls_read_all | Keyboard turn and pitch ramp takes 8 frames, so its duration depends on fps | DXX-Rebirth | fixed |
 | C0421 | `main/kconfig.c` controls_read_all | Damaged pilot file control bindings index mouse and axis arrays out of range | DXX-Rebirth | open |
@@ -2393,27 +2393,6 @@ case BT_MOUSE_BUTTON:
 	else
 		sprintf( btext, "BTN%d", item->value );
 	break;
-```
-
-### C0425. After 9.1 h uptime joystick input is applied although keyboard or mouse is selected
-
-`main/kconfig.c` controls_read_all, line 1423 · minor · long session · source: [DXX-Rebirth e6b7867b2](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6b7867b27de0d7ee65dea3a55fa8b725618db10)
-
-The 10 Hz throttle branch sets use_joystick=1 without checking Config_control_type; only the reading branch checks 1..4. With keyboard (0) or mouse (5) selected, LastReadTime keeps its last value (0 if no joystick was read). timer_get_fixed_seconds() goes negative after 32768 s since start; with LastReadTime 0 the condition stays true for the next 9.1 h, so joystick buttons and the stale joy_axis[] values are used with the kc_joystick bindings left from an earlier joystick type. With LastReadTime > 0 the window is only 0.1 s after the wrap (and 0.1 s after a type switch, which a menu visit already covers).
-
-Ours:
-```c
-if ( (LastReadTime + JOYSTICK_READ_TIME > ctime) && (Config_control_type!=CONTROL_THRUSTMASTER_FCS) ) {
-	if ((ctime < 0) && (LastReadTime > 0))
-		LastReadTime = ctime;
-	use_joystick=1;
-} else if ((Config_control_type>0) && (Config_control_type<5) ) {
-```
-
-Proposed repair:
-```c
-if ( (Config_control_type>0) && (Config_control_type<5) &&
-     (LastReadTime + JOYSTICK_READ_TIME > ctime) && (Config_control_type!=CONTROL_THRUSTMASTER_FCS) ) {
 ```
 
 ### C0421. Damaged pilot file control bindings index mouse and axis arrays out of range
@@ -5428,6 +5407,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Ignore value options given without a value", together with another entry.
 
 FindArg returns the index of '-socket'; when it is the last argument Args[t+1] is Args[Num_args], a NULL entry of the static char *Args[100], and atoi(NULL) segfaults in glibc. Reached unless -nonetwork is given. Trigger is a malformed command line, not a file. Same pattern: config.c '-volume' (atoi), piggy.c '-piggy' and text.c '-text' (NULL file name passed on).
+
+### C0425. After 9.1 h uptime joystick input is applied although keyboard or mouse is selected
+
+`main/kconfig.c` controls_read_all, line 1423 · minor · long session · source: [DXX-Rebirth e6b7867b2](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6b7867b27de0d7ee65dea3a55fa8b725618db10)
+
+Fixed by the commit "Ignore the joystick unless it is selected".
+
+The 10 Hz throttle branch sets use_joystick=1 without checking Config_control_type; only the reading branch checks 1..4. With keyboard (0) or mouse (5) selected, LastReadTime keeps its last value (0 if no joystick was read). timer_get_fixed_seconds() goes negative after 32768 s since start; with LastReadTime 0 the condition stays true for the next 9.1 h, so joystick buttons and the stale joy_axis[] values are used with the kc_joystick bindings left from an earlier joystick type. With LastReadTime > 0 the window is only 0.1 s after the wrap (and 0.1 s after a type switch, which a menu visit already covers).
 
 ### C0418. Mouse turning gets slower the higher the frame rate
 

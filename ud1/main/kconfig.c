@@ -1420,7 +1420,7 @@ void controls_read_all()
 	ctime = timer_get_fixed_seconds();
 
 	//---------  Read Joystick -----------
-	if ( (LastReadTime + JOYSTICK_READ_TIME > ctime) && (Config_control_type!=CONTROL_THRUSTMASTER_FCS) ) {
+	if ( (Config_control_type>0) && (Config_control_type<5) && (LastReadTime + JOYSTICK_READ_TIME > ctime) && (Config_control_type!=CONTROL_THRUSTMASTER_FCS) ) {
 		if ((ctime < 0) && (LastReadTime > 0))
 			LastReadTime = ctime;
 		use_joystick=1;
