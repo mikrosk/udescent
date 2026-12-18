@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-172 fixed, 165 open, 81 open and waiting for a decision.
+173 fixed, 164 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -70,7 +70,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | open |
 | C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | open |
 | C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | open |
-| C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | open |
+| C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | fixed |
 | C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | open |
 | C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | open |
 | C0130 | `main/ai.c` init_boss_segments | Boss area over 99 segments writes past the boss teleport/gate segment lists | DXX-Rebirth | open |
@@ -1148,35 +1148,6 @@ scaled_delta_angle = fixmul(deltaangp->p * DELTA_ANG_SCALE, FrameTime);
 scaled_delta_angle = fixmul(deltaangp->b * DELTA_ANG_SCALE, FrameTime);
 ...
 scaled_delta_angle = fixmul(deltaangp->h * DELTA_ANG_SCALE, FrameTime);
-```
-
-### C0133. Robot evasion direction changes faster at high frame rates
-
-`main/ai.c` move_around_player, line 1472 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 8967ae77f](https://github.com/dxx-rebirth/dxx-rebirth/commit/8967ae77fefce9419500fc02ff8f14564ab9058f)
-
-move_around_player picks one of four evasion directions from FrameCount; dir_change and the shift scale the frame period with FrameTime only down to 1/32 s (count capped at 3), so above 32 fps the direction changes every 128 frames: 4 s at 32 fps, 0.85 s at 150 fps. move_away_from_player has no scaling at all: (FrameCount + 3*objnum) >> 5 changes every 32 frames, 1 s at 32 fps, 0.2 s at 150 fps. The velocity added per frame is scaled by FrameTime, so at high frame rates the sideways pushes alternate more often and robots circle and dodge less.
-
-Ours:
-```c
-dir = (FrameCount + (count+1) * (objnum*8 + objnum*4 + objnum)) & dir_change;
-dir >>= (4+count);
-...
-objref = ((objp-Objects) ^ ((FrameCount + 3*(objp-Objects)) >> 5)) & 3;
-```
-
-Proposed repair:
-```c
-Count 1/32 s steps of game time instead of frames:
-	int frame = FrameCount;
-	...
-	if (ft < F1_0/32) {
-		dir_change *= 8;
-		count += 3;
-		frame = GameTime >> 11;
-	} else ...
-	dir = (frame + (count+1) * (objnum*8 + objnum*4 + objnum)) & dir_change;
-In move_away_from_player:
-	objref = ((objp-Objects) ^ (((GameTime >> 11) + 3*(objp-Objects)) >> 5)) & 3;
 ```
 
 ### C0135. Robots keep full shot evasion while the player is cloaked
@@ -4795,6 +4766,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and heig
 Fixed by the commit "Clear the AI state of a robot when it is created".
 
 Ai_local_info[] is never cleared (only written by init_ai_object field by field and by ai_restore_state); obj_create clears only the object. init_ai_object leaves next_fire, rapidfire_count, retry_count, consecutive_retries, wait_time, goal_segment (for normal behaviour), goal_angles, delta_angles, goal_state and achieved_state of the slot's previous occupant. It runs for matcen robots (fuelcen.c create_morph_robot), boss gate robots and, from level 2 on, for level robots in reused slots. do_silly_animation only rewrites goal_angles of a joint whose target differs from the current angle, so a joint with target 0 keeps the stale goal and ai_frame_animation turns it towards it until the next state change; stale achieved_state/next_fire/rapidfire_count change when the robot can first fire.
+
+### C0133. Robot evasion direction changes faster at high frame rates
+
+`main/ai.c` move_around_player, line 1472 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 8967ae77f](https://github.com/dxx-rebirth/dxx-rebirth/commit/8967ae77fefce9419500fc02ff8f14564ab9058f)
+
+Fixed by the commit "Time robot evasion turns by game time, not frames".
+
+move_around_player picks one of four evasion directions from FrameCount; dir_change and the shift scale the frame period with FrameTime only down to 1/32 s (count capped at 3), so above 32 fps the direction changes every 128 frames: 4 s at 32 fps, 0.85 s at 150 fps. move_away_from_player has no scaling at all: (FrameCount + 3*objnum) >> 5 changes every 32 frames, 1 s at 32 fps, 0.2 s at 150 fps. The velocity added per frame is scaled by FrameTime, so at high frame rates the sideways pushes alternate more often and robots circle and dodge less.
 
 ### C0140. Awareness events of the old level wake robots in the next level
 

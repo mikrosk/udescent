@@ -1455,6 +1455,7 @@ void move_around_player(object *objp, vms_vector *vec_to_player, int fast_flag)
 	fix				ft;
 	vms_vector		evade_vector;
 	int				count=0;
+	int				frame = FrameCount;
 
 	if (fast_flag == 0)
 		return;
@@ -1464,6 +1465,7 @@ void move_around_player(object *objp, vms_vector *vec_to_player, int fast_flag)
 	if (ft < F1_0/32) {
 		dir_change *= 8;
 		count += 3;
+		frame = GameTime >> 11;		//	count 1/32 second steps, as a frame takes at 32 fps
 	} else
 		while (ft < F1_0/4) {
 			dir_change *= 2;
@@ -1471,7 +1473,7 @@ void move_around_player(object *objp, vms_vector *vec_to_player, int fast_flag)
 			count++;
 		}
 
-	dir = (FrameCount + (count+1) * (objnum*8 + objnum*4 + objnum)) & dir_change;
+	dir = (frame + (count+1) * (objnum*8 + objnum*4 + objnum)) & dir_change;
 	dir >>= (4+count);
 
 	Assert((dir >= 0) && (dir <= 3));
@@ -1547,7 +1549,7 @@ void move_away_from_player(object *objp, vms_vector *vec_to_player, int attack_t
 
 	if (attack_type) {
 		//	Get value in 0..3 to choose evasion direction.
-		objref = ((objp-Objects) ^ ((FrameCount + 3*(objp-Objects)) >> 5)) & 3;
+		objref = ((objp-Objects) ^ (((GameTime >> 11) + 3*(objp-Objects)) >> 5)) & 3;
 
 		switch (objref) {
 			case 0:	vm_vec_scale_add2(&pptr->velocity, &objp->orient.uvec, FrameTime << 5);	break;
