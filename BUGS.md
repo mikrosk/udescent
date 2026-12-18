@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-58 fixed, 277 open, 83 open and waiting for a decision.
+59 fixed, 276 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -274,7 +274,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0543 | `main/multi.c` multi_send_macro | Taunt macro without terminator from the pilot file overflows Network_message | DXX-Rebirth | open |
 | C0530 | `main/multi.c` multi_message_input_sub | Splitting an over-long chat line copies between overlapping parts with strcpy | DXX-Rebirth | open |
 | C0515 | `main/multi.c` multi_do_fire | Remote homing missiles chase the object with the sender's local number | DXX-Rebirth | open, see REVIEW.md |
-| C0518 | `main/multi.c` multi_do_message | Received chat text without terminator is read past its 35 byte field |  | open |
+| C0518 | `main/multi.c` multi_do_message | Received chat text without terminator is read past its 35 byte field |  | fixed |
 | C0520 | `main/multi.c` multi_do_position | Position message: segment number used unchecked, also accepted in network games | DXX-Rebirth | open |
 | C0521 | `main/multi.c` multi_do_reappear | Reappear packet: object number and object type not checked | DXX-Rebirth | open |
 | C0510 | `main/multi.c` multi_do_controlcen_destroy | Reactor-destroyed packet: unchecked object number and negative player index | DXX-Rebirth | open |
@@ -4593,29 +4593,6 @@ else
 	memmove( Network_message, ptext, strlen(ptext)+1 );
 ```
 
-### C0518. Received chat text without terminator is read past its 35 byte field
-
-`main/multi.c` multi_do_message, line 1220 · minor · multiplayer (not reachable now)
-
-multi_send_message terminates the field (multibuf[loc-1] = 0), but the receiver relies on it: strrchr and HUD_init_message('%s') run on buf+2 without a bound. A packet from another client or a damaged one without a NUL in the 35 bytes makes them read into the following messages of the frame and beyond. Needs a damaged or hostile packet.
-
-Ours:
-```c
-if (((colon = strrchr(buf+loc, ':')) == NULL) || (colon-(buf+loc) < 1) || (colon-(buf+loc) > CALLSIGN_LEN))
-{
-	digi_play_sample(SOUND_HUD_MESSAGE, F1_0);
-	HUD_init_message("%s %s '%s'", Players[(ubyte)buf[1]].callsign, TXT_SAYS, buf+loc);
-```
-
-Proposed repair:
-```c
-char msg[MAX_MESSAGE_LEN];
-
-memcpy(msg, buf+loc, MAX_MESSAGE_LEN);
-msg[MAX_MESSAGE_LEN-1] = 0;
-/* use msg instead of buf+loc below */
-```
-
 ### C0520. Position message: segment number used unchecked, also accepted in network games
 
 `main/multi.c` multi_do_position, line 1248 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
@@ -7566,6 +7543,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/multi.c:1004: player names are copied into the 200 byte feedback_result without a bound. The fix limits each name to CALLSIGN_LEN.
+
+### C0518. Received chat text without terminator is read past its 35 byte field
+
+`main/multi.c` multi_do_message, line 1220 · minor · multiplayer (not reachable now)
+
+Fixed by the commit "Terminate received chat text before using it".
+
+multi_send_message terminates the field (multibuf[loc-1] = 0), but the receiver relies on it: strrchr and HUD_init_message('%s') run on buf+2 without a bound. A packet from another client or a damaged one without a NUL in the 35 bytes makes them read into the following messages of the frame and beyond. Needs a damaged or hostile packet.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 

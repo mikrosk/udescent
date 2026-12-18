@@ -1217,6 +1217,7 @@ void
 multi_do_message(char *buf)
 {
 	char *colon;
+	char msg[MAX_MESSAGE_LEN];
 
 #ifdef SHAREWARE
 	int loc = 3;
@@ -1224,15 +1225,18 @@ multi_do_message(char *buf)
 	int loc = 2;
 #endif
 
-	if (((colon = strrchr(buf+loc, ':')) == NULL) || (colon-(buf+loc) < 1) || (colon-(buf+loc) > CALLSIGN_LEN))
+	memcpy(msg, buf+loc, MAX_MESSAGE_LEN);
+	msg[MAX_MESSAGE_LEN-1] = 0;
+
+	if (((colon = strrchr(msg, ':')) == NULL) || (colon-msg < 1) || (colon-msg > CALLSIGN_LEN))
 	{
 		digi_play_sample(SOUND_HUD_MESSAGE, F1_0);
-		HUD_init_message("%s %s '%s'", Players[(ubyte)buf[1]].callsign, TXT_SAYS, buf+loc);
+		HUD_init_message("%s %s '%s'", Players[(ubyte)buf[1]].callsign, TXT_SAYS, msg);
 	}
 	else
 	{
-		if ( (!strnicmp(Players[Player_num].callsign, buf+loc, colon-(buf+loc))) ||
-			  ((Game_mode & GM_TEAM) && ( (get_team(Player_num) == atoi(buf+loc)-1) || !strnicmp(Netgame.team_name[get_team(Player_num)], buf+loc, colon-(buf+loc)))) )
+		if ( (!strnicmp(Players[Player_num].callsign, msg, colon-msg)) ||
+			  ((Game_mode & GM_TEAM) && ( (get_team(Player_num) == atoi(msg)-1) || !strnicmp(Netgame.team_name[get_team(Player_num)], msg, colon-msg))) )
 		{
 			digi_play_sample(SOUND_HUD_MESSAGE, F1_0);	
 			HUD_init_message("%s %s '%s'", Players[(ubyte)buf[1]].callsign, TXT_TELLS_YOU, (colon+1));
