@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-129 fixed, 208 open, 81 open and waiting for a decision.
+130 fixed, 207 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -87,7 +87,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0151 | `main/aipath.c` create_path_points | Robot path search through a door on an unconnected side writes visited[-1/-2] | DXX-Rebirth | open |
 | C0147 | `main/aipath.c` create_path_points | Path search reads seg_queue[-1] from the stack when nothing was queued | DXX-Rebirth, Chocolate Descent | open |
 | C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | open |
-| C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | open |
+| C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | fixed |
 | C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | fixed |
 | C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | fixed |
 | H11 | `main/automap.c` do_automap | Automap view turns too slowly at very high frame rates | D1X bugfix | fixed |
@@ -1606,28 +1606,6 @@ Proposed repair:
 create_path_to_station(objp, 15);
 if ((aip->hide_index == -1) || (aip->path_length == 0) ||
     (aip->hide_segment != Point_segs[aip->hide_index+aip->path_length-1].segnum)) {
-```
-
-### C0146. Path-following robots turn their velocity faster at high frame rates
-
-`main/aipath.c` ai_path_set_orient_and_vel, line 1098 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 63d2c4a2c](https://github.com/dxx-rebirth/dxx-rebirth/commit/63d2c4a2cfc98000978943f85f0034c360be2bd1)
-
-Every frame half of the normalised goal direction is added to the normalised velocity and the sum is normalised again, with no FrameTime factor. The number of blending steps per second equals the frame rate, so at 150 fps the velocity swings to the goal direction about 5 times as fast as at 30 fps, and on a slow m68k much slower. ai_turn_towards_vector for the orientation is scaled by time; only this velocity blend is not.
-
-Ours:
-```c
-norm_cur_vel.x += norm_vec_to_goal.x/2;
-norm_cur_vel.y += norm_vec_to_goal.y/2;
-norm_cur_vel.z += norm_vec_to_goal.z/2;
-```
-
-Proposed repair:
-```c
-fix	scale = fixmul(FrameTime, F1_0*30)/2;	//	1/2 at 30 frames per second
-
-norm_cur_vel.x += fixmul(norm_vec_to_goal.x, scale);
-norm_cur_vel.y += fixmul(norm_vec_to_goal.y, scale);
-norm_cur_vel.z += fixmul(norm_vec_to_goal.z, scale);
 ```
 
 ### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
@@ -5801,6 +5779,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and heig
 Fixed by the commit "Drop pending awareness events at level start".
 
 Awareness events are queued during object_move_all (robots firing, weapon hits) and processed by do_ai_frame_all later in the same frame. When the level ends during the move (GameLoop returns when Endlevel_sequence starts, and an exit trigger ends the level in the move as well) or the game is left or restored, the queued events stay. Nothing clears Num_awareness_events at level start, so the first do_ai_frame_all of the next level runs pae_aux on the old segment numbers and alerts robots around those segment numbers in the new level (or walks stale segment data above Highest_segment_index).
+
+### C0146. Path-following robots turn their velocity faster at high frame rates
+
+`main/aipath.c` ai_path_set_orient_and_vel, line 1098 · wrong game behaviour · high frame rate · source: [DXX-Rebirth 63d2c4a2c](https://github.com/dxx-rebirth/dxx-rebirth/commit/63d2c4a2cfc98000978943f85f0034c360be2bd1)
+
+Fixed by the commit "Scale path robots' velocity blend by frame time".
+
+Every frame half of the normalised goal direction is added to the normalised velocity and the sum is normalised again, with no FrameTime factor. The number of blending steps per second equals the frame rate, so at 150 fps the velocity swings to the goal direction about 5 times as fast as at 30 fps, and on a slow m68k much slower. ai_turn_towards_vector for the orientation is scaled by time; only this velocity blend is not.
 
 ### C0145. Matcen robot follows other robots' path points after morphing, can teleport
 

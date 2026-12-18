@@ -1095,9 +1095,11 @@ void ai_path_set_orient_and_vel(object *objp, vms_vector *goal_point)
 		//mprintf((0, "Facing away from goal, abruptly turning\n"));
 		norm_cur_vel = norm_vec_to_goal;
 	} else {
-		norm_cur_vel.x += norm_vec_to_goal.x/2;
-		norm_cur_vel.y += norm_vec_to_goal.y/2;
-		norm_cur_vel.z += norm_vec_to_goal.z/2;
+		fix	scale = fixmul(FrameTime, F1_0*30)/2;	//	1/2 at 30 frames per second
+
+		norm_cur_vel.x += fixmul(norm_vec_to_goal.x, scale);
+		norm_cur_vel.y += fixmul(norm_vec_to_goal.y, scale);
+		norm_cur_vel.z += fixmul(norm_vec_to_goal.z, scale);
 	}
 
 	vm_vec_normalize_quick(&norm_cur_vel);
