@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-284 fixed, 60 open, 74 open and waiting for a decision.
+285 fixed, 59 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -212,7 +212,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | fixed |
 | C0404 | `main/gauges.c` hud_show_lives | Demo playback shows the lives left from the last game played | DXX-Rebirth | fixed |
 | C0398 | `main/gauges.c` add_points_to_score | Lives counter wraps from 255 to 0 | DXX-Redux | fixed |
-| C0403 | `main/gauges.c` hud_show_kill_list | Unterminated callsign from a damaged demo overflows the kill list name buffer | DXX-Rebirth | open |
+| C0403 | `main/gauges.c` hud_show_kill_list | Unterminated callsign from a damaged demo overflows the kill list name buffer | DXX-Rebirth | fixed |
 | C0400 | `main/gauges.c` draw_gauges | Cloak 'about to end' redraw test is not wrap safe | DXX-Rebirth | listed as BUGS.md section 3, row main/game.c, Game |
 | C0412 | `main/hud.c` HUD_render_message_frame | HUD message text containing '%' is re-used as printf format: garbage or crash | DXX-Rebirth | fixed |
 | C0414 | `main/hud.c` HUD_init_message | Repeated HUD message deletes the oldest of three shown messages | DXX-Rebirth | fixed |
@@ -1286,31 +1286,6 @@ for (j=0; j<ControlCenterTriggers.num_links; j++)
 		ControlCenterTriggers.num_links = j;
 		break;
 	}
-```
-
-### C0403. Unterminated callsign from a damaged demo overflows the kill list name buffer
-
-`main/gauges.c` hud_show_kill_list, line 2045 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 44d1924e9](https://github.com/dxx-rebirth/dxx-rebirth/commit/44d1924e96464f7f624c06467fbccaedbbf6304b)
-
-hud_show_kill_list copies Netgame.team_name[i] or Players[].callsign (9 bytes each) with strcpy into char name[9]. In demo playback of a multiplayer demo these come from nd_read_string (newdemo.c:1026), which reads a length byte and that many bytes without adding a terminator or checking the 9 byte size. A demo with length 9 and no NUL leaves the name unterminated and strcpy copies the following player fields into the stack buffer; a length above 9 already overflows Players[] in nd_read_string. Network packets are a second source (multiplayer).
-
-Ours:
-```c
-char name[9];
-...
-if (Show_kill_list == 2)
-	strcpy(name, Netgame.team_name[i]);
-else
-	strcpy(name,Players[player_num].callsign);	// Note link to above if!!
-```
-
-Proposed repair:
-```c
-if (Show_kill_list == 2)
-	strncpy(name, Netgame.team_name[i], sizeof(name)-1);
-else
-	strncpy(name, Players[player_num].callsign, sizeof(name)-1);
-name[sizeof(name)-1] = 0;
 ```
 
 ### C0426. Controls screen reads past label tables for bad pilot file bindings, may crash
@@ -3119,6 +3094,14 @@ Demos do not record the number of lives (newdemo.c has no lives handling) and pl
 Fixed by the commit "Stop the lives counter at 255".
 
 player.lives is a ubyte. add_points_to_score, add_bonus_points_to_score (line 1243) and the extra life powerup (powerup.c:351) add lives without a limit. At 256 lives the count becomes 0: the HUD shows no ships, the end level ship bonus and the 'finished the game' checks that test lives are skipped, and the next death makes lives-- = 255 again. Needs 252 extra lives in one game (12.6 million points or many extra life powerups), so a user mission, not the stock one.
+
+### C0403. Unterminated callsign from a damaged demo overflows the kill list name buffer
+
+`main/gauges.c` hud_show_kill_list, line 2045 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 44d1924e9](https://github.com/dxx-rebirth/dxx-rebirth/commit/44d1924e96464f7f624c06467fbccaedbbf6304b)
+
+Fixed by the commit "Bound the name copy in the HUD kill list".
+
+hud_show_kill_list copies Netgame.team_name[i] or Players[].callsign (9 bytes each) with strcpy into char name[9]. In demo playback of a multiplayer demo these come from nd_read_string (newdemo.c:1026), which reads a length byte and that many bytes without adding a terminator or checking the 9 byte size. A demo with length 9 and no NUL leaves the name unterminated and strcpy copies the following player fields into the stack buffer; a length above 9 already overflows Players[] in nd_read_string. Network packets are a second source (multiplayer).
 
 ### C0412. HUD message text containing '%' is re-used as printf format: garbage or crash
 
