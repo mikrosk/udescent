@@ -60,6 +60,8 @@ inlret	macro	value
 
 ; void gr_linear_rep_movsdm(ubyte * src, ubyte * dest, int num_pixels )
 	inl	gr_linear_rep_movsdm, esi, edi, ecx
+	test	ecx, ecx
+	jle	@gr_linear_rep_movsdm_done
 @gr_linear_rep_movsdm_nextpixel:
 	mov	al, [esi]
 	inc	esi
@@ -70,10 +72,13 @@ inlret	macro	value
 	inc	edi
 	dec	ecx
 	jne	@gr_linear_rep_movsdm_nextpixel
+@gr_linear_rep_movsdm_done:
 	inlret
 
 ; void gr_linear_rep_movsdm_faded(ubyte * src, ubyte * dest, int num_pixels, ubyte fade_value )
 	inl	gr_linear_rep_movsdm_faded, esi, edi, ecx, ebx
+	test	ecx, ecx
+	jle	@gr_linear_rep_movsdm_faded_done
 	xor	eax, eax
 	mov	ah, bl
 @gr_linear_rep_movsdm_faded_nextpixel:
@@ -87,12 +92,15 @@ inlret	macro	value
 	inc	edi
 	dec	ecx
 	jne	@gr_linear_rep_movsdm_faded_nextpixel
+@gr_linear_rep_movsdm_faded_done:
 	inlret
 
 ; 2d/bitmap.c
 
 ; void decode_data_asm(ubyte *data, int num_pixels, ubyte * colormap, int * count )
 	inl	decode_data_asm, esi, ecx, edi, ebx
+	test	ecx, ecx
+	jle	@decode_data_asm_done
 @decode_data_asm_again_ddn:
 	xor	eax, eax
 	mov	al, [esi]
@@ -102,6 +110,7 @@ inlret	macro	value
 	inc	esi
 	dec	ecx
 	jne	@decode_data_asm_again_ddn
+@decode_data_asm_done:
 	inlret
 
 ; 2d/ibitblt.c
