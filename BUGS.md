@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-139 fixed, 196 open, 83 open and waiting for a decision.
+140 fixed, 195 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -205,7 +205,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0396 | `main/gameseq.c` DoPlayerDead | Anarchy player dying in the mine on the last level enters the high score list | DXX-Rebirth | fixed |
 | C0691 | `main/gameseq.c` DoPlayerDead | Anarchy game ending after death in the mine enters the high score table | DXX-Rebirth | fixed |
 | C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | fixed |
-| C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | open |
+| C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | fixed |
 | C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | open |
 | C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | open |
 | C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | open |
@@ -2425,23 +2425,6 @@ Proposed repair:
 /* gamemine.c, after reading tmap_num2 (both loaders) */
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0392. Deathmatch respawn divides by zero on a level without player starts
-
-`main/gameseq.c` InitPlayerPosition, line 1481 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth fe360b18e](https://github.com/dxx-rebirth/dxx-rebirth/commit/fe360b18e3bc797b1ad16d69d436487377def431)
-
-In an anarchy game a random respawn picks rand() % NumNetPlayerPositions; NumNetPlayerPositions is the count of player objects found in gameseq_init_network_players and is 0 for a level without them. With fewer starts than players, players beyond the count keep the objnum of the previous level. Multiplayer only.
-
-Ours:
-```c
-NewPlayer = rand() % NumNetPlayerPositions;
-```
-
-Proposed repair:
-```c
-	else if (random == 1 && NumNetPlayerPositions > 0)
-	{
 ```
 
 ### C0395. Multiplayer respawn deletes all shots and explosions and disables matcens locally
@@ -5962,6 +5945,14 @@ Code as claimed. DoPlayerDead, after the reactor blew and the player died in the
 Fixed by the commit "Clear exploding walls when a level is loaded", together with another entry.
 
 expl_wall_list is cleared only by init_game at program start (game.c:520). An exploding wall lasts EXPL_WALL_TIME = 1 s of game time; blowing up a blastable wall and within that second aborting the game and starting a new one, or loading a savegame (Alt+F3), leaves the slot active. do_exploding_wall_frame then uses the old segnum/sidenum in the new level: Walls[seg->sides[sidenum].wall_num] with wall_num possibly -1, Segments[seg->children[sidenum]] with child possibly -1, and wall_set_tmap_num writes texture numbers into that side and into csegp->sides[cside] (cside -1 if not connected), plus damaging explosions at that side.
+
+### C0392. Deathmatch respawn divides by zero on a level without player starts
+
+`main/gameseq.c` InitPlayerPosition, line 1481 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth fe360b18e](https://github.com/dxx-rebirth/dxx-rebirth/commit/fe360b18e3bc797b1ad16d69d436487377def431)
+
+Fixed by the commit "Avoid division by zero on levels without starts".
+
+In an anarchy game a random respawn picks rand() % NumNetPlayerPositions; NumNetPlayerPositions is the count of player objects found in gameseq_init_network_players and is 0 for a level without them. With fewer starts than players, players beyond the count keep the objnum of the previous level. Multiplayer only.
 
 ### P03. Pointer to history[-1] in the i-glasses head tracking filter
 
