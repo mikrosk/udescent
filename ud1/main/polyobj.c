@@ -634,7 +634,7 @@ void draw_polygon_model(vms_vector *pos,vms_matrix *orient,vms_angvec *anim_angl
 
 //returns true if every record the interpreter reads, from the list at ofs
 //to its end, lies inside the size bytes of data
-static int model_list_ok(ubyte *data,int size,int ofs,int *budget)
+static int model_list_ok(ubyte *data,int size,int ofs,int n_textures,int *budget)
 {
 	int op,n,len,i;
 
@@ -662,18 +662,23 @@ static int model_list_ok(ubyte *data,int size,int ofs,int *budget)
 			for (i=0;i<n;i++)
 				if (model_word(data,ofs+30+i*2) >= MAX_POLYGON_VECS)
 					return 0;
+		//bitmap numbers index the n_textures bitmaps of the model
+		if (op == OP_TMAPPOLY && model_word(data,ofs+28) >= n_textures)
+			return 0;
+		if (op == OP_RODBM && model_word(data,ofs+2) >= n_textures)
+			return 0;
 		//submodel numbers index the animation angles of the object
 		if (op == OP_SUBCALL && model_word(data,ofs+2) >= MAX_SUBMODELS)
 			return 0;
 		//an offset of 0 makes the interpreter call the same record forever
 		if (op == OP_SORTNORM)
 			if (!model_word(data,ofs+28) || !model_word(data,ofs+30) ||
-			    !model_list_ok(data,size,ofs+model_word(data,ofs+28),budget) ||
-			    !model_list_ok(data,size,ofs+model_word(data,ofs+30),budget))
+			    !model_list_ok(data,size,ofs+model_word(data,ofs+28),n_textures,budget) ||
+			    !model_list_ok(data,size,ofs+model_word(data,ofs+30),n_textures,budget))
 				return 0;
 		if (op == OP_SUBCALL)
 			if (!model_word(data,ofs+16) ||
-			    !model_list_ok(data,size,ofs+model_word(data,ofs+16),budget))
+			    !model_list_ok(data,size,ofs+model_word(data,ofs+16),n_textures,budget))
 				return 0;
 		ofs += len;
 	}
@@ -687,10 +692,12 @@ int polygon_model_ok(polymodel *pm)
 
 	if (pm->n_models < 0 || pm->n_models > MAX_SUBMODELS)
 		return 0;
-	if (!model_list_ok(pm->model_data,pm->model_data_size,0,&budget))
+	if (pm->n_textures > MAX_POLYOBJ_TEXTURES)
+		return 0;
+	if (!model_list_ok(pm->model_data,pm->model_data_size,0,pm->n_textures,&budget))
 		return 0;
 	for (i=0;i<pm->n_models;i++)
-		if (!model_list_ok(pm->model_data,pm->model_data_size,pm->submodel_ptrs[i],&budget))
+		if (!model_list_ok(pm->model_data,pm->model_data_size,pm->submodel_ptrs[i],pm->n_textures,&budget))
 			return 0;
 	return 1;
 }
