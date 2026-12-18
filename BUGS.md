@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-246 fixed, 98 open, 74 open and waiting for a decision.
+247 fixed, 97 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -18,7 +18,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0065 | `2d/rle.c` rle_expand_texture | After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break | DXX-Rebirth | fixed |
 | C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | open |
 | C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | fixed |
-| C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | open |
+| C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | fixed |
 | A09 | `3d/3d.inc` divcheck | Projection overflow test negates only the upper half of the product, so it is inexact |  | fixed |
 | T01 | `3d/clipper.asm` clip_value | Clipping divides without an overflow check; faults only with out-of-range coordinates |  | open, see REVIEW.md |
 | T04 | `3d/clipper.asm` clip_plane | A clipped polygon gets one vertex twice |  | fixed |
@@ -489,28 +489,6 @@ Proposed repair:
 Give the decoder a destination end and stop there (C loop or an extra cmp edi,limit in the asm), e.g. in C:
 while (d < dend) { c = *s++; if ((c & 0xE0) != 0xE0) { *d++ = c; continue; }
 	if (!(c &= 31)) break; if (c > dend-d) c = dend-d; memset(d, *s++, c); d += c; }
-```
-
-### C0794. Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash
-
-`2d/scalea.asm` rls_do_cc_setup_asm_, line 200 · crash or hang · damaged or hostile file
-
-The compiled scanline in scale_do_cc_scanline_ holds 320 blocks (scale_cc_start plus REPT 319). rls_do_cc_setup_asm_ computes the entry as last_cc_instruction - scale_ydelta_minus_1 * block size with no limit and then patches scale_ydelta_minus_1 blocks from there. scale_bitmap sends a bitmap to this path when 0 < dtemp < visible width; with more than 321 visible texel columns (pig widths go up to 511 through DBM_FLAG_LARGE, a scaled-up blob needs a destination wider than that, i.e. -640x480) the entry lies before scale_cc_start: the 0x8b check fails and BigError executes int 3 (SIGTRAP ends the game), or, where the byte happens to be 0x8b, the setup first rewrites bytes of the preceding code. No stock D1 blob bitmap is that wide, so a modified pig is needed.
-
-Ours:
-```asm
-	mov	eax, _scale_ydelta_minus_1
-	imul	eax, ebx		; eax = sizeof 1 iteration * numiterations.
-	mov	edi, offset last_cc_instruction
-	sub	edi, eax
-...
-BigError:	int 3	; Stop, buddy!!
-```
-
-Proposed repair:
-```asm
-scale.c scale_bitmap, both branches:
-	if ( (dtemp < (f2i(clipped_x1)-f2i(clipped_x0))) && (dtemp>1) && (dtemp<=320) )
 ```
 
 ### C0001. Polygon model nested deeper than 4 submodels overwrites instance_depth, crash
@@ -2980,6 +2958,14 @@ rle_counter is a signed int that is never reset (not per level, game or flush); 
 Fixed by the commit "Draw scaled sprites with two visible columns".
 
 scale_bitmap takes the compiled-code scaler whenever 0 < dtemp < visible width, dtemp = f2i(clipped_u1)-f2i(clipped_u0). For dtemp == 1 scale_bitmap_cc_asm(_rle) calls rls_stretch_scanline_setup(width, 1), which sets scale_ydelta_minus_1 = 0, and the next line returns without drawing anything. scale_bitmap_asm(_rle) would have drawn the two columns. This happens for every blob (fireball, powerup, hostage, weapon vclip via g3_draw_bitmap) drawn larger than its bitmap whose visible part is clipped by the left or right screen border to texel columns n and n+1 (e.g. only columns 62-63 of a 64 wide sprite visible): the sliver vanishes and reappears when 1 or 3+ columns are visible.
+
+### C0794. Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash
+
+`2d/scalea.asm` rls_do_cc_setup_asm_, line 200 · crash or hang · damaged or hostile file
+
+Fixed by the commit "Keep wide sprites out of the compiled-code scaler".
+
+The compiled scanline in scale_do_cc_scanline_ holds 320 blocks (scale_cc_start plus REPT 319). rls_do_cc_setup_asm_ computes the entry as last_cc_instruction - scale_ydelta_minus_1 * block size with no limit and then patches scale_ydelta_minus_1 blocks from there. scale_bitmap sends a bitmap to this path when 0 < dtemp < visible width; with more than 321 visible texel columns (pig widths go up to 511 through DBM_FLAG_LARGE, a scaled-up blob needs a destination wider than that, i.e. -640x480) the entry lies before scale_cc_start: the 0x8b check fails and BigError executes int 3 (SIGTRAP ends the game), or, where the byte happens to be 0x8b, the setup first rewrites bytes of the preceding code. No stock D1 blob bitmap is that wide, so a modified pig is needed.
 
 ### A09. Projection overflow test negates only the upper half of the product, so it is inexact
 
