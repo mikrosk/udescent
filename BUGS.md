@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-144 fixed, 193 open, 81 open and waiting for a decision.
+145 fixed, 192 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -210,7 +210,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | open |
 | C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | open |
 | C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | open |
-| C0404 | `main/gauges.c` hud_show_lives | Demo playback shows the lives left from the last game played | DXX-Rebirth | open |
+| C0404 | `main/gauges.c` hud_show_lives | Demo playback shows the lives left from the last game played | DXX-Rebirth | fixed |
 | C0398 | `main/gauges.c` add_points_to_score | Lives counter wraps from 255 to 0 | DXX-Redux | fixed |
 | C0403 | `main/gauges.c` hud_show_kill_list | Unterminated callsign from a damaged demo overflows the kill list name buffer | DXX-Rebirth | open |
 | C0400 | `main/gauges.c` draw_gauges | Cloak 'about to end' redraw test is not wrap safe | DXX-Rebirth | listed as BUGS.md section 3, row main/game.c, Game |
@@ -2492,26 +2492,6 @@ if (Primary_weapon < 0 || Primary_weapon >= MAX_PRIMARY_WEAPONS)
 	default:
 		weapon_str[0] = 0;
 		break;
-```
-
-### C0404. Demo playback shows the lives left from the last game played
-
-`main/gauges.c` hud_show_lives, line 1080 · wrong drawing · demo file · source: [DXX-Rebirth 4504f3602](https://github.com/dxx-rebirth/dxx-rebirth/commit/4504f3602a4df16836736a87ebfb15fc19500f90)
-
-Demos do not record the number of lives (newdemo.c has no lives handling) and playback never sets Players[Player_num].lives. hud_show_lives and sb_show_lives draw that value, so a single player demo shows the lives of the last game played (none after program start, since the value is 0).
-
-Ours:
-```c
-else if (Players[Player_num].lives > 1)  {
-	...
-	gr_printf(22, 3, "x %d", Players[Player_num].lives-1);
-```
-
-Proposed repair:
-```c
-/* start of hud_show_lives() and sb_show_lives() */
-if (Newdemo_state == ND_STATE_PLAYBACK)
-	return;
 ```
 
 ### C0403. Unterminated callsign from a damaged demo overflows the kill list name buffer
@@ -5932,6 +5912,14 @@ In an anarchy game a random respawn picks rand() % NumNetPlayerPositions; NumNet
 Fixed by the commit "Keep shots and matcens on respawn in a net game".
 
 StartLevel runs at level start and at every respawn (DoPlayerDead -> StartLevel(1)). It calls disable_matcens and clear_transient_objects(0) also in multiplayer, so on the respawning player's machine only, all weapons in flight (except proximity bombs), fireballs, debris and exploding objects of other players and robots vanish and matcens stop, while the other machines keep them. Multiplayer only.
+
+### C0404. Demo playback shows the lives left from the last game played
+
+`main/gauges.c` hud_show_lives, line 1080 · wrong drawing · demo file · source: [DXX-Rebirth 4504f3602](https://github.com/dxx-rebirth/dxx-rebirth/commit/4504f3602a4df16836736a87ebfb15fc19500f90)
+
+Fixed by the commit "Hide spare ships in single player demo playback".
+
+Demos do not record the number of lives (newdemo.c has no lives handling) and playback never sets Players[Player_num].lives. hud_show_lives and sb_show_lives draw that value, so a single player demo shows the lives of the last game played (none after program start, since the value is 0).
 
 ### C0398. Lives counter wraps from 255 to 0
 

@@ -1077,7 +1077,7 @@ void hud_show_lives()
 		gr_set_fontcolor(gr_getcolor(0,31,0),-1 );
 		gr_printf(10, 3, "%s: %d", TXT_DEATHS, Players[Player_num].net_killed_total);
 	} 
-	else if (Players[Player_num].lives > 1)  {
+	else if (Newdemo_state != ND_STATE_PLAYBACK && Players[Player_num].lives > 1)  {
 		gr_set_curfont( GAME_FONT );
 		gr_set_fontcolor(gr_getcolor(0,20,0),-1 );
 		PIGGY_PAGE_IN(Gauges[GAUGE_LIVES]);
@@ -1128,7 +1128,7 @@ void sb_show_lives()
 		gr_setcolor(BM_XRGB(0,0,0));
 		gr_rect(x, y, x+32, y+bm->bm_h);
 
-		if (Players[Player_num].lives-1 > 0) {
+		if (Newdemo_state != ND_STATE_PLAYBACK && Players[Player_num].lives-1 > 0) {
 			gr_set_curfont( GAME_FONT );
 			gr_set_fontcolor(gr_getcolor(0,20,0),-1 );
 			PIGGY_PAGE_IN(Gauges[GAUGE_LIVES]);
