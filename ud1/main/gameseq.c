@@ -889,6 +889,8 @@ void LoadLevel(int level_num)
 	if (!load_level(level_name))
 		Current_level_num=level_num;
 
+	init_exploding_walls();
+
 	#ifdef NETWORK
 	my_segments_checksum = netmisc_calc_checksum(Segments, sizeof(segment)*(Highest_segment_index+1));
 	#endif
