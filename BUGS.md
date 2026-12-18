@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-264 fixed, 80 open, 74 open and waiting for a decision.
+265 fixed, 79 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -367,7 +367,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0695 | `main/songs.c` songs_init | descent.sng with more than 27 entries writes past Songs[] | Chocolate Descent, DXX-Rebirth | fixed |
 | H16 | `main/songs.c` songs_init | Unlimited string reads when parsing the song list | D1X bugfix | fixed |
 | H17 | `main/songs.c` songs_play_level_song | Level music assumes the song list always holds 22 level songs | D1X bugfix | fixed |
-| C0707 | `main/state.c` state_get_save_file | Savegame description without terminator overruns the stack when that slot is saved over | DXX-Rebirth | open |
+| C0707 | `main/state.c` state_get_save_file | Savegame description without terminator overruns the stack when that slot is saved over | DXX-Rebirth | fixed |
 | C0120 | `main/state.c` state_save_all_sub | Loading a game saved with the lunacy cheat on turns the difficulty into Insane |  | fixed |
 | C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | open |
 | C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | open |
@@ -2221,29 +2221,6 @@ Proposed repair:
 	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
 	for (i=0; i<MAX_HIGH_SCORES; i++)
 		Scores.stats[i].name[CALLSIGN_LEN] = 0;
-```
-
-### C0707. Savegame description without terminator overruns the stack when that slot is saved over
-
-`main/state.c` state_get_save_file, line 358 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 635ae0b59](https://github.com/dxx-rebirth/dxx-rebirth/commit/635ae0b5952e56c0f5671099271237d17d45adaf)
-
-desc[i] is an uninitialised char[36] on the stack and fread copies exactly 20 bytes from the file without adding a NUL. If those 20 bytes contain no 0, the string runs into the 16 uninitialised bytes and on into desc[i+1] (or past the array for slot 9). newmenu_do3 then does strcpy(item[i].saved_text, item[i].text) into a 51 byte buffer, and choosing the slot copies it with strcpy(dsc, desc[choice]) into the 21 byte desc of state_save_all: stack overflow. Enter on an INPUT_MENU item only strips trailing blanks, it does not cut the text to text_len. state_get_restore_file reads the same way and draws the unterminated text. Our own saves always hold a NUL (input limited to 19 chars); state_save_old_game copies the old pilot-file name with strncpy(desc, sg_name, 20) from a 26 byte name, so a converted old save with a 20-25 char name would also lack it (guess: depends on how long old versions let the name be).
-
-Ours:
-```c
-char desc[NUM_SAVES][DESC_LENGTH+16];
-...
-fread( desc[i], sizeof(char)*DESC_LENGTH, 1, fp );
-...
-strcpy( dsc, desc[choice] );
-```
-
-Proposed repair:
-```c
-fread( desc[i], sizeof(char)*DESC_LENGTH, 1, fp );
-desc[i][DESC_LENGTH-1] = 0;
-(the same line after the fread in state_get_restore_file;
- in state_save_old_game: desc[DESC_LENGTH-1] = 0; after the strncpy)
 ```
 
 ### C0722. Mission name from a savegame read without terminator
@@ -4274,6 +4251,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H16: "Unlimited stri
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H17: "Always expects 22 level songs". MAP.md H17 "Level music assumes the song list always holds 22 level songs" (Menus, controls, original main/songs.c:99, D1X main/songs.c:101, confidence low): The song number is taken modulo a fixed 22. With a shorter descent.sng the original asks for an empty file name and later levels have no music; D1X cycles through the songs actually listed. I could not check whether any registered data set ships a short list, so it may never occur with stock data. D1X divides by zero instead if the list has only the five non-level songs. Our fix cycles through the listed level songs and keeps 22 when the list has no level song, so it does not divide by zero.
+
+### C0707. Savegame description without terminator overruns the stack when that slot is saved over
+
+`main/state.c` state_get_save_file, line 358 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 635ae0b59](https://github.com/dxx-rebirth/dxx-rebirth/commit/635ae0b5952e56c0f5671099271237d17d45adaf)
+
+Fixed by the commit "Terminate savegame descriptions read from file".
+
+desc[i] is an uninitialised char[36] on the stack and fread copies exactly 20 bytes from the file without adding a NUL. If those 20 bytes contain no 0, the string runs into the 16 uninitialised bytes and on into desc[i+1] (or past the array for slot 9). newmenu_do3 then does strcpy(item[i].saved_text, item[i].text) into a 51 byte buffer, and choosing the slot copies it with strcpy(dsc, desc[choice]) into the 21 byte desc of state_save_all: stack overflow. Enter on an INPUT_MENU item only strips trailing blanks, it does not cut the text to text_len. state_get_restore_file reads the same way and draws the unterminated text. Our own saves always hold a NUL (input limited to 19 chars); state_save_old_game copies the old pilot-file name with strncpy(desc, sg_name, 20) from a 26 byte name, so a converted old save with a 20-25 char name would also lack it (guess: depends on how long old versions let the name be).
 
 ### C0120. Loading a game saved with the lunacy cheat on turns the difficulty into Insane
 

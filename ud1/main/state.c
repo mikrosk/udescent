@@ -358,6 +358,7 @@ int state_get_save_file(char * fname, char * dsc, int multi )
 				if (version >= STATE_COMPATIBLE_VERSION)	{
 					// Read description
 					fread( desc[i], sizeof(char)*DESC_LENGTH, 1, fp );
+					desc[i][DESC_LENGTH-1] = 0;
 					//rpad_string( desc[i], DESC_LENGTH-1 );
 					// Read thumbnail
 					//sc_bmp[i] = gr_create_bitmap(THUMBNAIL_W,THUMBNAIL_H );
@@ -420,6 +421,7 @@ int state_get_restore_file(char * fname, int multi )
 				if (version >= STATE_COMPATIBLE_VERSION)	{
 					// Read description
 					fread( desc[i], sizeof(char)*DESC_LENGTH, 1, fp );
+					desc[i][DESC_LENGTH-1] = 0;
 					//rpad_string( desc[i], DESC_LENGTH-1 );
 					m[i+1].type = NM_TYPE_MENU; m[i+1].text = desc[i];;
 					// Read thumbnail
@@ -484,6 +486,7 @@ int state_save_old_game(int slotnum, char * sg_name, player * sg_player,
 
 //Save description
 	strncpy( desc, sg_name, DESC_LENGTH );
+	desc[DESC_LENGTH-1] = 0;
 	fwrite( desc, sizeof(char)*DESC_LENGTH, 1, fp );
 	
 // Save the current screen shot...
