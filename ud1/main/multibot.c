@@ -940,7 +940,7 @@ multi_do_boss_actions(char *buf)
 	remote_objnum = *(short *)(buf+loc);loc += 2;
 	segnum = *(short *)(buf+loc);			loc += 2;
 	
-	if ((boss_objnum < 0) || (boss_objnum > Highest_object_index))
+	if ((boss_objnum < 0) || (boss_objnum > Highest_object_index) || (pnum < 0) || (pnum >= N_players))
 	{
 		Int3();  // See Rob
 		return;
@@ -1007,7 +1007,7 @@ multi_do_boss_actions(char *buf)
 		case 3: // Gate in robots!
 			{
 				// Do some validity checking
-				if ( (remote_objnum >= MAX_OBJECTS) || (remote_objnum < 0) || (segnum < 0) || (segnum > Highest_segment_index) )
+				if ( (remote_objnum >= MAX_OBJECTS) || (remote_objnum < 0) || (segnum < 0) || (segnum > Highest_segment_index) || (secondary >= N_robot_types) )
 				{
 					Int3(); // See Rob, bad data in boss gate action message
 					return;
