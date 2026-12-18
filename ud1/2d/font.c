@@ -666,13 +666,20 @@ grs_font * gr_init_font( char * fontname )
 	if (file_id != 'NFSP')
 		Error( "File %s is not a font file", fontname );
 
-	font = (grs_font *) malloc(datasize);
-
-	cfread(font,1,datasize,fontfile);
+	if ((datasize < (int) sizeof(grs_font)) || ((font = (grs_font *) malloc(datasize)) == NULL) ||
+	    (cfread(font,1,datasize,fontfile) != datasize))
+		Error( "Font file %s is damaged", fontname );
 
 	nchars = font->ft_maxchar-font->ft_minchar+1;
 
+	if ((nchars <= 0) || (font->ft_h < 0))
+		Error( "Font file %s is damaged", fontname );
+
 	if (font->ft_flags & FT_PROPORTIONAL) {
+
+		if (((int) font->ft_widths < 0) || ((int) font->ft_widths > datasize - nchars * (int) sizeof(short)) ||
+		    ((int) font->ft_data < 0) || ((int) font->ft_data > datasize))
+			Error( "Font file %s is damaged", fontname );
 
 		font->ft_widths = (short *) (((int) font->ft_widths) + ((ubyte *) font));
 
@@ -683,14 +690,23 @@ grs_font * gr_init_font( char * fontname )
 		ptr = font->ft_data;
 
 		for (i=0; i< nchars; i++ ) {
+			int size;
+
 			font->ft_chars[i] = ptr;
 			if (font->ft_flags & FT_COLOR)
-				ptr += font->ft_widths[i] * font->ft_h;
+				size = font->ft_widths[i] * font->ft_h;
 			else
-				ptr += BITS_TO_BYTES(font->ft_widths[i]) * font->ft_h;
+				size = BITS_TO_BYTES(font->ft_widths[i]) * font->ft_h;
+			if ((size < 0) || (size > ((ubyte *) font) + datasize - ptr))
+				Error( "Font file %s is damaged", fontname );
+			ptr += size;
 		}
 
 	} else  {
+
+		if ((font->ft_w < 0) || (((font->ft_flags & FT_COLOR) ? font->ft_w : BITS_TO_BYTES(font->ft_w)) * font->ft_h >
+		    (datasize - (int) sizeof(*font)) / nchars))
+			Error( "Font file %s is damaged", fontname );
 
 		font->ft_data = ((unsigned char *) font) + sizeof(*font);
 
@@ -700,8 +716,13 @@ grs_font * gr_init_font( char * fontname )
 		ptr = font->ft_data + (nchars * font->ft_w * font->ft_h);
 	}
 
-	if (font->ft_flags & FT_KERNED) 
+	if (font->ft_flags & FT_KERNED) {
+		for (i = (int) font->ft_kerndata; (i >= 0) && (i < datasize) && (((ubyte *) font)[i] != 255); i += 3)
+			;
+		if ((i < 0) || (i >= datasize))
+			Error( "Font file %s is damaged", fontname );
 		font->ft_kerndata = ((int) font->ft_kerndata) + ((ubyte *) font);
+	}
 
 
 	if (font->ft_flags & FT_COLOR) {		//remap palette

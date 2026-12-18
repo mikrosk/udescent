@@ -3,14 +3,14 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-328 fixed, 16 open, 74 open and waiting for a decision.
+329 fixed, 15 open, 74 open and waiting for a decision.
 
 ## Index
 
 | ID | Where | What | Source | Status |
 |---|---|---|---|---|
 | C0048 | `2d/font.c` gr_internal_string0 | Text ending in '&' runs past its terminator and draws leftover bytes | DXX-Rebirth | fixed |
-| C0045 | `2d/font.c` gr_init_font | Damaged font file corrupts memory: header size and offsets used unchecked | DXX-Rebirth | open |
+| C0045 | `2d/font.c` gr_init_font | Damaged font file corrupts memory: header size and offsets used unchecked | DXX-Rebirth | fixed |
 | A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | fixed |
 | C0063 | `2d/pcx.c` pcx_read_bitmap | Picture buffer leaks when a truncated PCX fails to load | DXX-Rebirth | open, see REVIEW.md |
 | C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | fixed |
@@ -435,39 +435,6 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 
 ## Open
 
-### C0045. Damaged font file corrupts memory: header size and offsets used unchecked
-
-`2d/font.c` gr_init_font, line 665 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 74290b515](https://github.com/dxx-rebirth/dxx-rebirth/commit/74290b5150cfb65ed905b9ae42cb1719274c38dd), [DXX-Rebirth 7dc9860a1](https://github.com/dxx-rebirth/dxx-rebirth/commit/7dc9860a139c56c882e709577fe322955bd17503), [DXX-Rebirth ab8f421dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/ab8f421dd65226f5ff55ce2debaf5596cf0d6b71)
-
-gr_init_font mallocs datasize bytes as read from the file and reads that many, without checking that datasize covers the grs_font header or that cfread got them all. ft_widths, ft_data and ft_kerndata are file offsets added to the block without a range check, and the per-character pointers advance by the (signed short) widths, so bad widths run before or past the block; find_kern_entry later scans for a 255 terminator that may be missing. cfopen takes a loose file in the game directory first and an active mission hog before descent.hog, and credits.c reloads font1-1/font2-2/font2-3 at every credits run, so a damaged or crafted font file reaches this. A datasize below the header size already reads ft_maxchar/ft_flags past the malloc block.
-
-Ours:
-```c
-cfread(&datasize,sizeof(datasize),1,fontfile);
-...
-font = (grs_font *) malloc(datasize);
-
-cfread(font,1,datasize,fontfile);
-
-nchars = font->ft_maxchar-font->ft_minchar+1;
-...
-font->ft_widths = (short *) (((int) font->ft_widths) + ((ubyte *) font));
-font->ft_data = ((int) font->ft_data) + ((ubyte *) font);
-```
-
-Proposed repair:
-```c
-if ((datasize < sizeof(grs_font)) || ((font = malloc(datasize)) == NULL) ||
-    (cfread(font,1,datasize,fontfile) != datasize))
-	Error( "Font file %s is damaged", fontname );
-nchars = font->ft_maxchar-font->ft_minchar+1;
-if ((nchars <= 0) || ((font->ft_flags & FT_PROPORTIONAL) &&
-    (((int)font->ft_widths < 0) || ((int)font->ft_widths + nchars*2 > datasize) ||
-     ((int)font->ft_data < 0) || ((int)font->ft_data >= datasize))))
-	Error( "Font file %s is damaged", fontname );
-/* and in the loop: if (ptr > (ubyte *)font + datasize) Error(...); */
-```
-
 ### C0066. Damaged RLE texture in the pig writes past the 64x64 cache bitmap
 
 `2d/rle.c` rle_expand_texture_sub, line 516 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -848,6 +815,14 @@ if (seg->sides[side].tmap_num >= MAX_TEXTURES || (seg->sides[side].tmap_num2 & 0
 Fixed by the commit "Stop text drawing at a trailing '&'".
 
 All four string routines (gr_internal_string0, gr_internal_string0m, gr_internal_string_clipped, gr_internal_string_clipped_m) skip '&' and then use the next byte without testing it. If '&' is the last character, text_ptr lands on the NUL, get_char_width reads one byte past it, the NUL is drawn as a space, text_ptr++ steps past the terminator and while(*text_ptr) draws whatever follows until the next zero. The savegame description box (state.c, NM_TYPE_INPUT_MENU, no allowed-character filter, Shift-7 gives '&') writes only one NUL after the typed text, so typing a shorter description ending in '&' over an old one draws the rest of the old text (desc[i] is 36 bytes, read 20 from the file, the rest is stack). gr_string sized the string with gr_get_string_size, which stops at the NUL, so it picks the unclipped routine and the extra characters can run past the right edge into the next screen rows. '&' followed by '\n' also swallows the line break.
+
+### C0045. Damaged font file corrupts memory: header size and offsets used unchecked
+
+`2d/font.c` gr_init_font, line 665 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 74290b515](https://github.com/dxx-rebirth/dxx-rebirth/commit/74290b5150cfb65ed905b9ae42cb1719274c38dd), [DXX-Rebirth 7dc9860a1](https://github.com/dxx-rebirth/dxx-rebirth/commit/7dc9860a139c56c882e709577fe322955bd17503), [DXX-Rebirth ab8f421dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/ab8f421dd65226f5ff55ce2debaf5596cf0d6b71)
+
+Fixed by the commit "Reject damaged font files".
+
+gr_init_font mallocs datasize bytes as read from the file and reads that many, without checking that datasize covers the grs_font header or that cfread got them all. ft_widths, ft_data and ft_kerndata are file offsets added to the block without a range check, and the per-character pointers advance by the (signed short) widths, so bad widths run before or past the block; find_kern_entry later scans for a 255 terminator that may be missing. cfopen takes a loose file in the game directory first and an active mission hog before descent.hog, and credits.c reloads font1-1/font2-2/font2-3 at every credits run, so a damaged or crafted font file reaches this. A datasize below the header size already reads ft_maxchar/ft_flags past the malloc block.
 
 ### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
 
