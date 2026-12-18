@@ -887,6 +887,7 @@ int iff_parse_bitmap(FFILE *ifile,grs_bitmap *bm,int bitmap_type,ubyte *palette,
 	long sig,form_len;
 	long form_type;
 
+	memset(&bmheader, 0, sizeof(bmheader));
 	bmheader.raw_data = bm->bm_data;
 
 	if (bmheader.raw_data) {

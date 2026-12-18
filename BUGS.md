@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-161 fixed, 174 open, 83 open and waiting for a decision.
+162 fixed, 173 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -64,7 +64,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | fixed |
 | C0085 | `iff/iff.c` parse_body | Damaged IFF picture reads past the file buffer and writes past the bitmap | DXX-Rebirth | open |
 | C0091 | `iff/iff.c` iff_parse_ilbm_pbm | IFF with a CMAP chunk over 768 bytes overwrites the stack | DXX-Rebirth | open |
-| C0090 | `iff/iff.c` iff_parse_bitmap | IFF picture without CMAP chunk gets random colours | Chocolate Descent | open |
+| C0090 | `iff/iff.c` iff_parse_bitmap | IFF picture without CMAP chunk gets random colours | Chocolate Descent | fixed |
 | H22 | `iff/iff.c` iff_parse_bitmap | IFF reader passes an uninitialised width and height to the parser | D1X bugfix | fixed |
 | C0123 | `main/ai.c` init_ai_object | Robots reusing an object slot inherit the previous robot's AI timers and joint goals | DXX-Rebirth | open |
 | C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | open |
@@ -1078,27 +1078,6 @@ Proposed repair:
 ```c
 	if (len < 0 || len > 768 || ifile->position + len > ifile->length)
 		return IFF_CORRUPT;
-```
-
-### C0090. IFF picture without CMAP chunk gets random colours
-
-`iff/iff.c` iff_parse_bitmap, line 878 · wrong drawing · third-party levels or missions · source: [Chocolate Descent 04ad2a4a2](https://github.com/InsanityBringer/ChocolateDescent/commit/04ad2a4a26111ff0769d2f01e55b97533cfcdb8f)
-
-bmheader is a stack local; only raw_data, w and h are set before parsing. If the file has no CMAP chunk, the uninitialised palette is copied to the caller, and endlevel.c remaps the exit terrain and satellite bitmaps with it (gr_remap_bitmap_good(terrain_bitmap, pal, ...)), giving random colours. nplanes, masking and compression are also unset if BODY comes before BMHD, but then w=h=0 and parse_body only returns IFF_CORRUPT. All stock pictures have a 768-byte CMAP.
-
-Ours:
-```c
-iff_bitmap_header bmheader;
-...
-bmheader.raw_data = bm->bm_data;
-...
-if (palette) memcpy(palette,&bmheader.palette,sizeof(bmheader.palette));
-```
-
-Proposed repair:
-```c
-	memset(&bmheader, 0, sizeof(bmheader));
-	bmheader.raw_data = bm->bm_data;
 ```
 
 ### C0123. Robots reusing an object slot inherit the previous robot's AI timers and joint goals
@@ -4970,6 +4949,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Allocate ILBM pixel data in the layout it is read".
 
 raw_data is allocated w*h bytes, but for ILBM parse_body stores ((w+7)/8)*nplanes bytes per row and data_end allows that many. With 8 planes that exceeds w for any w not divisible by 8 (w=100: 104 bytes per row), and for nplanes > 8 always, so a valid ILBM file of such width writes past the heap block (uncompressed loop unchecked, RLE loop up to data_end). convert_ilbm_to_pbm then reads rows with a stride of 2*((w+15)/16) per plane, which differs from the (w+7)/8 bytes parse_body stored when (w+7)/8 is odd, so the picture is also garbled. Stock pictures are all PBM.
+
+### C0090. IFF picture without CMAP chunk gets random colours
+
+`iff/iff.c` iff_parse_bitmap, line 878 · wrong drawing · third-party levels or missions · source: [Chocolate Descent 04ad2a4a2](https://github.com/InsanityBringer/ChocolateDescent/commit/04ad2a4a26111ff0769d2f01e55b97533cfcdb8f)
+
+Fixed by the commit "Clear the IFF header before parsing a picture".
+
+bmheader is a stack local; only raw_data, w and h are set before parsing. If the file has no CMAP chunk, the uninitialised palette is copied to the caller, and endlevel.c remaps the exit terrain and satellite bitmaps with it (gr_remap_bitmap_good(terrain_bitmap, pal, ...)), giving random colours. nplanes, masking and compression are also unset if BODY comes before BMHD, but then w=h=0 and parse_body only returns IFF_CORRUPT. All stock pictures have a 768-byte CMAP.
 
 ### H22. IFF reader passes an uninitialised width and height to the parser
 
