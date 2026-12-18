@@ -183,6 +183,8 @@ void bm_read_all(CFILE * fp)
 	cfread( &First_multi_bitmap_num, sizeof(int), 1, fp );
 
 	cfread( &N_controlcen_guns, sizeof(int), 1, fp );
+	if (N_controlcen_guns < 0 || N_controlcen_guns > MAX_CONTROLCEN_GUNS)
+		Error("Too many control center guns in piggy file: %d\n", N_controlcen_guns);
 	cfread( controlcen_gun_points, sizeof(vms_vector), MAX_CONTROLCEN_GUNS, fp );
 	cfread( controlcen_gun_dirs, sizeof(vms_vector), MAX_CONTROLCEN_GUNS, fp );
 	cfread( &exit_modelnum, sizeof(int), 1, fp );
