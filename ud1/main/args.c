@@ -83,7 +83,7 @@ void InitArgs( int argc,char **argv )	{
 
 	Num_args=0;
 
-	for (i=0; i<argc; i++ )	{
+	for (i=0; i<argc && Num_args<100; i++ )	{
 		Args[Num_args++] = strdup( argv[i] );
 	}
 

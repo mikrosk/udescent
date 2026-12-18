@@ -608,7 +608,7 @@ int piggy_init()
 	if (piggy_low_memory)
 		digi_lomem = 1;
 
-	if ( (i=FindArg( "-piggy" )) )	{
+	if ( (i=FindArg( "-piggy" )) && i+1 < Num_args )	{
 		filename	= Args[i+1];
 		mprintf( (0, "Using alternate pigfile, '%s'\n", filename ));
 	}

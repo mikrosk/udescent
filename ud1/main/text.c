@@ -111,7 +111,7 @@ void load_text()
 	char *tptr;
 	char *filename="descent.tex";
 
-	if ((i=FindArg("-text"))!=0)
+	if ((i=FindArg("-text"))!=0 && i+1 < Num_args)
 		filename = Args[i+1];
 
 	if ((tfile = cfopen(filename,"rb")) == NULL) {

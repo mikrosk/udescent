@@ -214,7 +214,7 @@ int ReadConfigFile()
 
 	i = FindArg( "-volume" );
 	
-	if ( i > 0 )	{
+	if ( i > 0 && i+1 < Num_args )	{
 		i = atoi( Args[i+1] );
 		if ( i < 0 ) i = 0;
 		if ( i > 100 ) i = 100;
