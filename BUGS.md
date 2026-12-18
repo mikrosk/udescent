@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-280 fixed, 64 open, 74 open and waiting for a decision.
+281 fixed, 63 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -95,7 +95,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B06 | `main/bm.c` bm_init | No stars in the sky of the mine exit sequence | D1X bugfix | fixed |
 | C0163 | `main/bm.c` bm_read_all | Robot table indices from the pig are used unchecked | DXX-Rebirth | open, see REVIEW.md |
 | C0161 | `main/bm.c` bm_read_all | Damaged pig with too many polygon models overflows Polygon_models[85] | Chocolate Descent | fixed |
-| C0162 | `main/bm.c` bm_read_all | Reactor gun count from the pig not limited to the 4 gun arrays | DXX-Rebirth | open |
+| C0162 | `main/bm.c` bm_read_all | Reactor gun count from the pig not limited to the 4 gun arrays | DXX-Rebirth | fixed |
 | H01 | `main/bmread.c` bm_init_use_tbl | Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models) | D1X bugfix | fixed |
 | H02 | `main/bmread.c` | Average texture colour read pixels as signed characters | D1X bugfix | left as is, see REVIEW.md |
 | C0168 | `main/cntrlcen.c` init_controlcen_for_level | Level without reactor and boss writes shields into Objects[-1] | Chocolate Descent | fixed |
@@ -996,25 +996,6 @@ if (ailp->player_awareness_type) {
 	else
 		new_goal_state = AIS_REST;
 (better: clamp the three fields once after loading in state_restore_all_sub)
-```
-
-### C0162. Reactor gun count from the pig not limited to the 4 gun arrays
-
-`main/bm.c` bm_read_all, line 182 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 6c37041a4](https://github.com/dxx-rebirth/dxx-rebirth/commit/6c37041a4866a5080107ed72f4108bc547ce7e2d)
-
-N_controlcen_guns is read as a raw int; the arrays it indexes (controlcen_gun_points/dirs, Gun_pos, Gun_dir in cntrlcen.c) have MAX_CONTROLCEN_GUNS = 4 entries. A larger value makes init_controlcen_for_level() write Gun_pos/Gun_dir past their end and calc_best_gun() read past them.
-
-Ours:
-```c
-cfread( &N_controlcen_guns, sizeof(int), 1, fp );
-cfread( controlcen_gun_points, sizeof(vms_vector), MAX_CONTROLCEN_GUNS, fp );
-```
-
-Proposed repair:
-```c
-cfread( &N_controlcen_guns, sizeof(int), 1, fp );
-if (N_controlcen_guns < 0 || N_controlcen_guns > MAX_CONTROLCEN_GUNS)
-	N_controlcen_guns = MAX_CONTROLCEN_GUNS;
 ```
 
 ### C0186. Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds
@@ -2513,6 +2494,14 @@ The other ports: Still open in our code: the only call of init_endlevel is comme
 Fixed by the commit "Refuse polygon model counts the arrays cannot hold".
 
 N_polygon_models is read from descent.pig and used as the element count of the cfread into Polygon_models[MAX_POLYGON_MODELS] (85) and as loop bound for the model data. A value above 85 writes past the array. model_data_size also comes from the file; a failed malloc is only checked by an Assert that is compiled out, so cfread writes through NULL. The other counts and indices read here are not checked either.
+
+### C0162. Reactor gun count from the pig not limited to the 4 gun arrays
+
+`main/bm.c` bm_read_all, line 182 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 6c37041a4](https://github.com/dxx-rebirth/dxx-rebirth/commit/6c37041a4866a5080107ed72f4108bc547ce7e2d)
+
+Fixed by the commit "Refuse more reactor guns than the arrays hold".
+
+N_controlcen_guns is read as a raw int; the arrays it indexes (controlcen_gun_points/dirs, Gun_pos, Gun_dir in cntrlcen.c) have MAX_CONTROLCEN_GUNS = 4 entries. A larger value makes init_controlcen_for_level() write Gun_pos/Gun_dir past their end and calc_best_gun() read past them.
 
 ### H01. Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models)
 
