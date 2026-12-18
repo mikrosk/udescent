@@ -2322,6 +2322,7 @@ void init_boss_segments(short segptr[], int *num_segs, int size_check)
 							if (*num_segs >= MAX_BOSS_TELEPORT_SEGS) {
 								mprintf((1, "Warning: Too many boss teleport segments.  Found %i after searching %i/%i segments.\n", MAX_BOSS_TELEPORT_SEGS, segp->children[sidenum], Highest_segment_index+1));
 								tail = head;
+								break;
 							}
 						}
 					}
