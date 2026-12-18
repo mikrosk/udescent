@@ -103,6 +103,12 @@ int pcx_read_bitmap( char * filename, grs_bitmap * bmp,int bitmap_type ,ubyte * 
 	xsize = header.Xmax - header.Xmin + 1;
 	ysize = header.Ymax - header.Ymin + 1;
 
+	if ( (xsize < 1) || (ysize < 1) ||
+	     (bmp->bm_data && ((xsize > bmp->bm_w) || (ysize > bmp->bm_h))) )	{
+		cfclose( PCXfile );
+		return PCX_ERROR_WRONG_VERSION;
+	}
+
 	if ( bitmap_type == BM_LINEAR )	{
 		if ( bmp->bm_data == NULL )	{
 			memset( bmp, 0, sizeof( grs_bitmap ) );
@@ -131,6 +137,8 @@ int pcx_read_bitmap( char * filename, grs_bitmap * bmp,int bitmap_type ,ubyte * 
 						cfclose( PCXfile );	
 						return PCX_ERROR_READING;
 					}
+					if ( count > xsize - col )
+						count = xsize - col;
 					memset( pixdata, data, count );
 					pixdata += count;
 					col += count;

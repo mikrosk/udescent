@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-189 fixed, 146 open, 83 open and waiting for a decision.
+191 fixed, 144 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -13,7 +13,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0045 | `2d/font.c` gr_init_font | Damaged font file corrupts memory: header size and offsets used unchecked | DXX-Rebirth | open |
 | A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | open, see REVIEW.md |
 | C0063 | `2d/pcx.c` pcx_read_bitmap | Picture buffer leaks when a truncated PCX fails to load | DXX-Rebirth | open, see REVIEW.md |
-| C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | open |
+| C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | fixed |
 | C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | open |
 | C0065 | `2d/rle.c` rle_expand_texture | After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break | DXX-Rebirth | open |
 | C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | open |
@@ -50,7 +50,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | A12 | `arch/x86/inline.asm` gr_linear_movsd | Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy | D1X bugfix | fixed |
 | C0018 | `arch/x86/inline.asm` gr_linear_rep_movsdm | Zero-width font character or empty picture makes the copy loops run 2^32 times | DXX-Rebirth | open |
 | C0019 | `arch/x86/inline.asm` gr_rle_decode_asm | RLE row without end code in a damaged pig writes past the decode buffer | DXX-Rebirth | open |
-| C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | open |
+| C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | fixed |
 | C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | open |
 | C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | open |
 | C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | fixed |
@@ -468,39 +468,6 @@ if ((nchars <= 0) || ((font->ft_flags & FT_PROPORTIONAL) &&
 /* and in the loop: if (ptr > (ubyte *)font + datasize) Error(...); */
 ```
 
-### C0060. Oversized or badly encoded PCX writes past the screen or bitmap buffer
-
-`2d/pcx.c` pcx_read_bitmap, line 134 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 3a0cca001](https://github.com/dxx-rebirth/dxx-rebirth/commit/3a0cca001f572a733a2264f171a9d144748cbb18)
-
-The image size comes from the header and is never compared with a bitmap the caller passes with bm_data set: load_briefing_screen (titles.c), inferno.c title/exit screens, gameseq.c and kmatrix.c STARS.PCX decode straight into the current 320x200 canvas, so a briefing picture of e.g. 640x480 writes rows far past the canvas. cfopen searches the mission's alternate hog before descent.hog, so a custom mission hog that carries its own brief*.pcx or stars.pcx in another size reaches it. RLE runs are not clipped at the row end either (count up to 63), so a run that crosses the end of the last row writes up to 62 bytes past a buffer that was malloc'd as exactly xsize*ysize.
-
-Ours:
-```c
-xsize = header.Xmax - header.Xmin + 1;
-ysize = header.Ymax - header.Ymin + 1;
-...
-	pixdata = &bmp->bm_data[bmp->bm_rowsize*row];
-...
-		count =  data & 0x3F;
-...
-		memset( pixdata, data, count );
-		pixdata += count;
-		col += count;
-```
-
-Proposed repair:
-```c
-ysize = header.Ymax - header.Ymin + 1;
-if ( (xsize < 1) || (ysize < 1) ||
-     (bmp->bm_data && ((xsize > bmp->bm_w) || (ysize > bmp->bm_h))) )	{
-	cfclose( PCXfile );
-	return PCX_ERROR_WRONG_VERSION;
-}
-...
-		count =  data & 0x3F;
-		if ( count > xsize - col ) count = xsize - col;
-```
-
 ### C0064. PCX without 256 colour palette returns success with the palette unset
 
 `2d/pcx.c` pcx_read_bitmap, line 170 · wrong drawing · third-party levels or missions · source: [DXX-Rebirth 311487471](https://github.com/dxx-rebirth/dxx-rebirth/commit/3114874713fb8f9fa8ca1ae966a7a5825950437a)
@@ -890,26 +857,6 @@ Proposed repair:
 Give gr_rle_decode an end pointer for the destination (dest + row width) and stop the run there:
 int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
-```
-
-### C0809. Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture
-
-`arch/x86/inline.asm` scale_row_asm_transparent, line 162 · wrong drawing · damaged or hostile file
-
-pcx_read_bitmap accepts Xmax = Xmin-1 (xsize 0, malloc(0), bm_w 0). state.c scales the briefing picture of the next level into the thumbnail with scale_bitmap; with bm_w 0, u1 = i2f(-1), so the clipped u0/u1 are negative (about -0.06 and -0.99 for the -6..100 thumbnail box) and dtemp is 0, which selects scale_bitmap_asm. scale_row_asm_transparent takes the texel index with 'shr eax,16', so every pixel reads sbits[65535], 64 KB past the malloc(0) block (rowsize 0, so every row reads the same place): garbage thumbnail, or a fault if the heap ends there (guess). The C versions use the signed f2i and would read sbits[-1], also outside. Reaching it needs a custom mission hog with such a brief0N.pcx and no briefing text for that level (otherwise the briefing screen draws it first and stops in the known zero-count copy loop, C0018).
-
-Ours:
-```asm
-@scale_row_asm_transparent_newpixel:
-	mov	eax, ebx
-	shr	eax, 16
-	mov	al, [esi+eax]
-```
-
-Proposed repair:
-```asm
-scale.c scale_bitmap, at the start:
-	if ( bp->bm_w < 1 || bp->bm_h < 1 ) return;
 ```
 
 ### C0808. Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash
@@ -4159,6 +4106,14 @@ Fixed by the commit "Stop text drawing at a trailing '&'".
 
 All four string routines (gr_internal_string0, gr_internal_string0m, gr_internal_string_clipped, gr_internal_string_clipped_m) skip '&' and then use the next byte without testing it. If '&' is the last character, text_ptr lands on the NUL, get_char_width reads one byte past it, the NUL is drawn as a space, text_ptr++ steps past the terminator and while(*text_ptr) draws whatever follows until the next zero. The savegame description box (state.c, NM_TYPE_INPUT_MENU, no allowed-character filter, Shift-7 gives '&') writes only one NUL after the typed text, so typing a shorter description ending in '&' over an old one draws the rest of the old text (desc[i] is 36 bytes, read 20 from the file, the rest is stack). gr_string sized the string with gr_get_string_size, which stops at the NUL, so it picks the unclipped routine and the extra characters can run past the right edge into the next screen rows. '&' followed by '\n' also swallows the line break.
 
+### C0060. Oversized or badly encoded PCX writes past the screen or bitmap buffer
+
+`2d/pcx.c` pcx_read_bitmap, line 134 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 3a0cca001](https://github.com/dxx-rebirth/dxx-rebirth/commit/3a0cca001f572a733a2264f171a9d144748cbb18)
+
+Fixed by the commit "Keep PCX decoding inside the target bitmap".
+
+The image size comes from the header and is never compared with a bitmap the caller passes with bm_data set: load_briefing_screen (titles.c), inferno.c title/exit screens, gameseq.c and kmatrix.c STARS.PCX decode straight into the current 320x200 canvas, so a briefing picture of e.g. 640x480 writes rows far past the canvas. cfopen searches the mission's alternate hog before descent.hog, so a custom mission hog that carries its own brief*.pcx or stars.pcx in another size reaches it. RLE runs are not clipped at the row end either (count up to 63), so a run that crosses the end of the last row writes up to 62 bytes past a buffer that was malloc'd as exactly xsize*ysize.
+
 ### C0793. Scaled-up sprite showing only two texel columns at the screen edge is not drawn
 
 `2d/scale.c` scale_bitmap, line 239 · wrong drawing · normal play, 1.5 data
@@ -4246,6 +4201,14 @@ divcheck only guarantees that the 2D half width w = size*Canv_w2/z (and half hei
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the same bug as MAP.md B23 "Copying a strip under 4 pixels wide to an unaligned address overruns memory" (original 2d/bitblt.c:128, D1X 2d/bitblt.c:169, confidence medium, checked); BUGS.md: "B23 is A12". MAP.md B23: the inline assembly block copy first copies 1-3 bytes to align the destination and subtracts them from the count without checking that the count is that large. With 1 or 2 pixels left the count goes negative and REP MOVSD runs over about 4 GB, so the game crashes. It needs an opaque bitmap clipped to a 1-3 pixel strip, which is rare. D1X only avoids it in its C build and in the cockpit copy (both use memcpy); its assembly version in 2d/linear.h still has the fault. The fix copies counts below 4 byte by byte without aligning.
+
+### C0809. Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture
+
+`arch/x86/inline.asm` scale_row_asm_transparent, line 162 · wrong drawing · damaged or hostile file
+
+Fixed by the commit "Keep PCX decoding inside the target bitmap", together with another entry.
+
+pcx_read_bitmap accepts Xmax = Xmin-1 (xsize 0, malloc(0), bm_w 0). state.c scales the briefing picture of the next level into the thumbnail with scale_bitmap; with bm_w 0, u1 = i2f(-1), so the clipped u0/u1 are negative (about -0.06 and -0.99 for the -6..100 thumbnail box) and dtemp is 0, which selects scale_bitmap_asm. scale_row_asm_transparent takes the texel index with 'shr eax,16', so every pixel reads sbits[65535], 64 KB past the malloc(0) block (rowsize 0, so every row reads the same place): garbage thumbnail, or a fault if the heap ends there (guess). The C versions use the signed f2i and would read sbits[-1], also outside. Reaching it needs a custom mission hog with such a brief0N.pcx and no briefing text for that level (otherwise the briefing screen draws it first and stops in the known zero-count copy loop, C0018).
 
 ### C0077. Last line of a text file without final newline is lost
 
