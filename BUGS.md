@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-313 fixed, 31 open, 74 open and waiting for a decision.
+316 fixed, 28 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -100,7 +100,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H02 | `main/bmread.c` | Average texture colour read pixels as signed characters | D1X bugfix | left as is, see REVIEW.md |
 | C0168 | `main/cntrlcen.c` init_controlcen_for_level | Level without reactor and boss writes shields into Objects[-1] | Chocolate Descent | fixed |
 | C0207 | `main/collide.c` scrape_object_on_wall | Lava scrape push and kicks applied per call, stronger at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
-| C0186 | `main/collide.c` check_effect_blowup | Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds | DXX-Rebirth | open |
+| C0186 | `main/collide.c` check_effect_blowup | Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds | DXX-Rebirth | fixed |
 | C0185 | `main/collide.c` check_effect_blowup | Damaged descent.pig: texture effect number indexes Effects[] out of bounds | DXX-Rebirth | open |
 | C0193 | `main/collide.c` collide_robot_and_controlcen | Robots fly through the reactor | DXX-Rebirth | open, see REVIEW.md |
 | P02 | `main/collide.c` apply_damage_to_controlcen | SHAREWARE does not compile: netgame_info has no control_invul_time |  | open, see REVIEW.md |
@@ -173,7 +173,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0307 | `main/game.c` mark_player_path_to_segment | Exit path cheat does nothing on the first secret level | DXX-Rebirth | fixed |
 | C0315 | `main/gamemine.c` load_mine_data_compiled_new | Level with more than 900 segments or 3600 vertices overwrites memory | DXX-Redux, Chocolate Descent | open |
 | C0319 | `main/gamemine.c` load_mine_data_compiled_new | Bad child or vertex numbers in a level file read outside Segments[] and Vertices[] | DXX-Rebirth | open |
-| C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | open |
+| C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | fixed |
 | C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | fixed |
 | C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | fixed |
 | C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | fixed |
@@ -342,7 +342,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0610 | `main/object.c` create_small_fireball_on_object | Small explosions on the dying boss make no sound | DXX-Rebirth | fixed |
 | C0618 | `main/object.c` free_object_slots | Object table near full: fewer debris, fireballs and shots freed than needed | DXX-Rebirth | fixed |
 | G06 | `main/object.c` object_move_all | Destroyed objects still move for one frame while the player is dead | D1X bugfix | open, see REVIEW.md |
-| C0633 | `main/paging.c` paging_touch_side | Level texture number above 799 read past Textures[] already while paging | DXX-Rebirth | open |
+| C0633 | `main/paging.c` paging_touch_side | Level texture number above 799 read past Textures[] already while paging | DXX-Rebirth | fixed |
 | W12 | `main/physics.c` do_physics_align_object | best_side unset with broken level data |  | fixed |
 | W19 | `main/piggy.c` piggy_register_sound | strncpy leaves the name of a sound unterminated when it fills 12 bytes |  | fixed |
 | C0654 | `main/piggy.c` piggy_init | Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later | DXX-Rebirth | fixed |
@@ -876,29 +876,6 @@ if (ailp->player_awareness_type) {
 (better: clamp the three fields once after loading in state_restore_all_sub)
 ```
 
-### C0186. Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds
-
-`main/collide.c` check_effect_blowup, line 768 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
-
-gamemine.c:376-382 stores tmap_num (up to 0x7fff) and tmap_num2 (any short) from the level file without a range check. check_effect_blowup uses tmap_num2&0x3fff (up to 16383) as index into TmapInfo[800] and Textures[800]; collide_player_and_wall, scrape_object_on_wall and collide_weapon_and_wall index TmapInfo with tmap_num. The renderer reads the same values first (see the render_face and check_transparency findings), so a check at load covers all of them. Trigger: an RDL with a side texture number >= 800.
-
-Ours:
-```c
-if ((tm=seg->sides[side].tmap_num2) != 0)
-	if ((ec=TmapInfo[tm&0x3fff].eclip_num)!=-1)
-...
-		grs_bitmap *bm = &GameBitmaps[Textures[tm&0x3fff].index];
-```
-
-Proposed repair:
-```c
-in gamemine.c after reading the side:
-if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
-	Segments[segnum].sides[sidenum].tmap_num = 0;
-if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
-	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
 ### C0185. Damaged descent.pig: texture effect number indexes Effects[] out of bounds
 
 `main/collide.c` check_effect_blowup, line 769 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 07afa9fcd](https://github.com/dxx-rebirth/dxx-rebirth/commit/07afa9fcd735f0077e9e35437ff610e80b61765e)
@@ -999,37 +976,6 @@ Proposed repair:
 			Error("Segment %d has bad vertex %d", segnum, Segments[segnum].verts[i]);
 ```
 
-### C0320. Texture number above 799 in a level file reads past Textures[], crash when drawn
-
-`main/gamemine.c` load_mine_data_compiled_new, line 376 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
-
-tmap_num is stored as temp_ushort & 0x7fff (0..32767) and tmap_num2 raw (its low 14 bits are the texture), with no check against NumTextures or MAX_TEXTURES (800). render.c uses them as GameBitmaps[Textures[tmap1].index] and PIGGY_PAGE_IN(Textures[tmap1]); TmapInfo[] (also 800 entries) is indexed with them in collision, lighting and sound code. A value >= 800 reads past both arrays and yields a garbage bitmap index; values between NumTextures and 799 get an empty entry (bitmap 0). Stock 1.5 levels do not contain such values (not checked level by level; the original game would fail the same way).
-
-Ours:
-```c
-cfread( &temp_ushort, sizeof(ushort), 1, LoadFile );
-
-Segments[segnum].sides[sidenum].tmap_num = temp_ushort & 0x7fff;
-
-if (!(temp_ushort & 0x8000))
-	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-else {
-	// Read short Segments[segnum].sides[sidenum].tmap_num2;
-	cfread( &Segments[segnum].sides[sidenum].tmap_num2, sizeof(short), 1, LoadFile );
-}
-```
-
-Proposed repair:
-```c
-	if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
-		Segments[segnum].sides[sidenum].tmap_num %= NumTextures;
-	/* after reading tmap_num2: */
-	if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
-		Segments[segnum].sides[sidenum].tmap_num2 =
-			((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) % NumTextures) |
-			(Segments[segnum].sides[sidenum].tmap_num2 & 0xc000);
-```
-
 ### C0451. Weapon flash_vclip above 69 in descent.pig indexes past Vclip
 
 `main/laser.c` Laser_create_new, line 331 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b78dde7dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/b78dde7dd0ee4a19472a68c553edda2c166402fd)
@@ -1128,34 +1074,6 @@ if (obj->type == OBJ_WEAPON && (Weapon_info[obj->id].model_num_inner > -1 )) {
 Proposed repair:
 ```c
 if (obj->type == OBJ_WEAPON && obj->id < N_weapon_types && (Weapon_info[obj->id].model_num_inner > -1 )) {
-```
-
-### C0633. Level texture number above 799 read past Textures[] already while paging
-
-`main/paging.c` paging_touch_side, line 325 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-load_mine_data_compiled stores tmap_num as temp_ushort & 0x7fff (gamemine.c:376), so a level can hold 0..32767, and tmap_num2 likewise. paging_touch_side, run for every segment at level start, uses Textures[tmap1] and texmerge_get_cached_bitmap(tmap1, tmap2) without a range check, so a damaged or hostile level reads far past Textures[800] before the first frame. WallAnims frames and vclip frame counts come from the pig and are valid with stock data. The repair belongs in the loader, as in verified vg-11 C0320/C0323.
-
-Ours:
-```c
-tmap1 = segp->sides[sidenum].tmap_num;
-paging_touch_wall_effects(tmap1);
-tmap2 = segp->sides[sidenum].tmap_num2;
-if (tmap2 != 0)	{
-	texmerge_get_cached_bitmap( tmap1, tmap2 );
-	paging_touch_wall_effects( tmap2 & 0x3FFF );
-} else	{
-	PIGGY_PAGE_IN( Textures[tmap1] );
-}
-```
-
-Proposed repair:
-```c
-/* gamemine.c load_mine_data_compiled, after reading tmap_num / tmap_num2 */
-if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
-	Segments[segnum].sides[sidenum].tmap_num = 0;
-if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
-	Segments[segnum].sides[sidenum].tmap_num2 = 0;
 ```
 
 ### C0708. Damaged savegame object fields index AI, model and vclip tables out of bounds
@@ -1681,6 +1599,14 @@ Fixed by the commit "Handle levels without a reactor object".
 
 The early return for a missing reactor is inside #ifndef NDEBUG and our build defines NDEBUG. With cntrlcen_objnum == -1 and no boss (or a boss in a multiplayer game without robots) the else branch runs: gun points are computed from Objects[-1], Objects[-1].shields is written (4 bytes of the global before Objects) and Control_center_present becomes 1. Trigger: a custom level without reactor object, e.g. one left through an exit trigger. Also, a boss level without reactor object leaves Control_center_present at the previous level's value (first branch does nothing).
 
+### C0186. Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds
+
+`main/collide.c` check_effect_blowup, line 768 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
+
+Fixed by the commit "Replace out of range wall textures in levels".
+
+gamemine.c:376-382 stores tmap_num (up to 0x7fff) and tmap_num2 (any short) from the level file without a range check. check_effect_blowup uses tmap_num2&0x3fff (up to 16383) as index into TmapInfo[800] and Textures[800]; collide_player_and_wall, scrape_object_on_wall and collide_weapon_and_wall index TmapInfo with tmap_num. The renderer reads the same values first (see the render_face and check_transparency findings), so a check at load covers all of them. Trigger: an RDL with a side texture number >= 800.
+
 ### C0210. descent.cfg line without value or made only of '=' crashes the game at start
 
 `main/config.c` ReadConfigFile, line 160 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 681a6b3a9](https://github.com/dxx-rebirth/dxx-rebirth/commit/681a6b3a9dd38cf8a2c5cdfdd72f63f16617244b)
@@ -2090,6 +2016,14 @@ The damage sound of an overcharged fusion cannon is now also sent to the other p
 Fixed by the commit "Allow the exit path cheat on the first secret level".
 
 StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the cheat once per level. Secret level 1 has Current_level_num == -1, so the test treats the cheat as already used and returns 0; the 'flash' cheat silently does nothing there. SHOW_EXIT_PATH and FINAL_CHEATS are defined in game.c.
+
+### C0320. Texture number above 799 in a level file reads past Textures[], crash when drawn
+
+`main/gamemine.c` load_mine_data_compiled_new, line 376 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
+
+Fixed by the commit "Replace out of range wall textures in levels", together with another entry.
+
+tmap_num is stored as temp_ushort & 0x7fff (0..32767) and tmap_num2 raw (its low 14 bits are the texture), with no check against NumTextures or MAX_TEXTURES (800). render.c uses them as GameBitmaps[Textures[tmap1].index] and PIGGY_PAGE_IN(Textures[tmap1]); TmapInfo[] (also 800 entries) is indexed with them in collision, lighting and sound code. A value >= 800 reads past both arrays and yields a garbage bitmap index; values between NumTextures and 799 get an empty entry (bitmap 0). Stock 1.5 levels do not contain such values (not checked level by level; the original game would fail the same way).
 
 ### C0362. Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops
 
@@ -3158,6 +3092,14 @@ The sound call is in the else branch of the robot test, so for robots the volume
 Fixed by the commit "Scan all candidates when freeing object slots".
 
 free_object_slots runs every frame while Highest_object_index > 330. Each of the four passes decrements num_to_free inside a loop bounded by i < num_to_free, and also scans only the first num_to_free entries of obj_list instead of all olind entries. Example: num_to_free 4, obj_list = debris, debris, weapon, debris: after two debris num_to_free is 2 and the loop stops at i == 2, the third debris is skipped, and the later passes look only at the first two entries (already marked). Fewer slots are freed, so obj_create keeps failing (missing shots, explosions, debris) for more frames in very busy scenes; the next frames free more, so it recovers.
+
+### C0633. Level texture number above 799 read past Textures[] already while paging
+
+`main/paging.c` paging_touch_side, line 325 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Replace out of range wall textures in levels", together with another entry.
+
+load_mine_data_compiled stores tmap_num as temp_ushort & 0x7fff (gamemine.c:376), so a level can hold 0..32767, and tmap_num2 likewise. paging_touch_side, run for every segment at level start, uses Textures[tmap1] and texmerge_get_cached_bitmap(tmap1, tmap2) without a range check, so a damaged or hostile level reads far past Textures[800] before the first frame. WallAnims frames and vclip frame counts come from the pig and are valid with stock data. The repair belongs in the loader, as in verified vg-11 C0320/C0323.
 
 ### W12. best_side unset with broken level data
 
