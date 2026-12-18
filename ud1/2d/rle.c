@@ -112,7 +112,7 @@ static char rcsid[] = "$Id: rle.c 1.19 1995/01/14 19:18:31 john Exp $";
 #define RLE_CODE 			0xE0
 #define NOT_RLE_CODE		31
 
-int gr_rle_decode_asm( ubyte * src, ubyte * dest );
+int gr_rle_decode_asm( ubyte * src, ubyte * dest, ubyte * dest_end );
 #pragma aux gr_rle_decode_asm parm [esi] [edi] value [edi] modify exact [eax ebx ecx edx esi edi] = \
 "  cld					"\
 "	xor	ecx, ecx		"\
@@ -149,9 +149,9 @@ int gr_rle_decode_asm( ubyte * src, ubyte * dest );
 "							"\
 "done:					";
 
-void gr_rle_decode( ubyte * src, ubyte * dest )
+void gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end )
 {
-	gr_rle_decode_asm( src, dest );
+	gr_rle_decode_asm( src, dest, dest_end );
 }
 
 void rle_stosb(char *dest, int len, int color);
@@ -514,7 +514,7 @@ void rle_expand_texture_sub( grs_bitmap * bmp, grs_bitmap * rle_temp_bitmap_1 )
 	rle_temp_bitmap_1->bm_flags = bmp->bm_flags & (~BM_FLAG_RLE);
 
 	for (i=0; i < 64; i++ )    {
-		dbits1=(unsigned char *)gr_rle_decode_asm( sbits, dbits );
+		dbits1=(unsigned char *)gr_rle_decode_asm( sbits, dbits, dbits+64 );
 		sbits += (int)bmp->bm_data[4+i];
 		dbits += 64;
 		Assert( dbits == dbits1 );		// Get John, bogus rle data!

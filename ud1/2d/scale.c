@@ -292,7 +292,7 @@ void decode_row( grs_bitmap * bmp, int y )
 	
 	for (i=0; i<y; i++ )
 		offset += bmp->bm_data[4+i];
-	gr_rle_decode( &bmp->bm_data[offset], scale_rle_data );
+	gr_rle_decode( &bmp->bm_data[offset], scale_rle_data, scale_rle_data+sizeof(scale_rle_data) );
 }
 
 void scale_bitmap_asm_rle(grs_bitmap *source_bmp, grs_bitmap *dest_bmp, int x0, int y0, int x1, int y1, fix u0, fix v0,  fix u1, fix v1  )

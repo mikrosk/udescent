@@ -125,8 +125,8 @@ inlret	macro	value
 
 ; 2d/rle.c
 
-; int gr_rle_decode_asm( ubyte * src, ubyte * dest )
-	inl	gr_rle_decode_asm, esi, edi
+; int gr_rle_decode_asm( ubyte * src, ubyte * dest, ubyte * dest_end )
+	inl	gr_rle_decode_asm, esi, edi, edx
 	cld
 	xor	ecx, ecx
 	cld
@@ -135,6 +135,8 @@ inlret	macro	value
 	mov	[edi], al
 	inc	edi
 @gr_rle_decode_asm_NextByte:
+	cmp	edi, edx		; destination full?
+	jae	@gr_rle_decode_asm_done
 	mov	al, [esi]
 	inc	esi
 	mov	ah, al
@@ -144,6 +146,12 @@ inlret	macro	value
 	mov	cl, al
 	and	cl, 31
 	je	@gr_rle_decode_asm_done
+	mov	ebx, edx		; no longer than the space left
+	sub	ebx, edi
+	cmp	ecx, ebx
+	jbe	@gr_rle_decode_asm_fits
+	mov	ecx, ebx
+@gr_rle_decode_asm_fits:
 	mov	al, [esi]
 	inc	esi
 	mov	ah, al
