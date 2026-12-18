@@ -174,12 +174,17 @@ int ReadConfigFile()
 			}
 			else if (!strcmp(token, detail_level_str)) {
 				Detail_level = strtol(value, NULL, 10);
+				if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
+					Detail_level = NUM_DETAIL_LEVELS-2;
 				if (Detail_level == NUM_DETAIL_LEVELS-1) {
 					int count,dummy,oc,od,wd,wrd,da,sc;
 
 					count = sscanf (value, "%d,%d,%d,%d,%d,%d,%d\n",&dummy,&oc,&od,&wd,&wrd,&da,&sc);
 
-					if (count == 7) {
+					if (count == 7 &&
+						 oc >= 0 && oc < NUM_DETAIL_LEVELS-1 && od >= 0 && od < NUM_DETAIL_LEVELS-1 &&
+						 wd >= 0 && wd < NUM_DETAIL_LEVELS-1 && wrd >= 0 && wrd < NUM_DETAIL_LEVELS-1 &&
+						 da >= 0 && da < NUM_DETAIL_LEVELS-1 && sc >= 0 && sc < NUM_DETAIL_LEVELS-1) {
 						Object_complexity = oc;
 						Object_detail = od;
 						Wall_detail = wd;

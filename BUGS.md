@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-244 fixed, 100 open, 74 open and waiting for a decision.
+246 fixed, 98 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -109,7 +109,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G04 | `main/collide.c` drop_player_eggs | Multiplayer: a dead player's vulcan ammunition is spread over the cannon and ammo packs | D1X bugfix | open, see REVIEW.md |
 | C0188 | `main/collide.c` collide_object_with_wall | Level with a moving reactor or clutter object ends the game with an error | DXX-Rebirth | open, see REVIEW.md |
 | C0210 | `main/config.c` ReadConfigFile | descent.cfg line without value or made only of '=' crashes the game at start | DXX-Rebirth | open |
-| C0212 | `main/config.c` ReadConfigFile | Out of range detail values in descent.cfg index the detail tables out of bounds | DXX-Rebirth | open |
+| C0212 | `main/config.c` ReadConfigFile | Out of range detail values in descent.cfg index the detail tables out of bounds | DXX-Rebirth | fixed |
 | C0213 | `main/config.c` ReadConfigFile | CRLF descent.cfg from the DOS game: last pilot and mission are not preselected | DXX-Rebirth | fixed |
 | C0214 | `main/config.c` ReadConfigFile | Option -volume, -text, -piggy or -socket given last on the command line crashes | DXX-Rebirth | fixed |
 | G17 | `main/controls.c` read_flying_controls | Player can turn the view while dead; weapon and thrust input is ignored | D1X bugfix | open, see REVIEW.md |
@@ -250,7 +250,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0468 | `main/lighting.c` cast_muzzle_flash_light | Muzzle flash lights up again, up to 2.5x brighter, after a pause or long frame |  | fixed |
 | C0470 | `main/lighting.c` set_dynamic_light | Fireball object with a bad id reads light values past the Vclip table | DXX-Rebirth | open |
 | C0469 | `main/lighting.c` compute_object_light | Object light ramps from a stale value after viewer change or slot reuse | DXX-Rebirth | open, see REVIEW.md |
-| C0477 | `main/menu.c` set_custom_detail_vars | Out-of-range detail values in descent.cfg index the detail tables out of bounds |  | open |
+| C0477 | `main/menu.c` set_custom_detail_vars | Out-of-range detail values in descent.cfg index the detail tables out of bounds |  | fixed |
 | C0474 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp writes past a stack buffer | Chocolate Descent | fixed |
 | C0605 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp cheat writes past a stack buffer | DXX-Rebirth | fixed |
 | C0478 | `main/mission.c` mfgets | DOS line ends of mission files stay in mission name and hog file name | DXX-Rebirth, Chocolate Descent | fixed |
@@ -1174,33 +1174,6 @@ if (token == NULL || value == NULL)
 	continue;
 ```
 
-### C0212. Out of range detail values in descent.cfg index the detail tables out of bounds
-
-`main/config.c` ReadConfigFile, line 172 · minor · damaged or hostile file · source: DXX-Rebirth, current code
-
-DetailLevel and the six custom values are taken from descent.cfg without a range check. A negative DetailLevel goes to set_detail_level_parameters (inferno.c) and reads Render_depths[] and the other 5-entry byte tables before their start; DetailLevel=5 with custom values above 4 makes set_custom_detail_vars read past them. The values read are neighbouring static bytes, so render depth, debris and model detail limits become garbage; digi_set_max_channels clamps its value and newmenu clamps the default item, so no crash was found.
-
-Ours:
-```c
-Detail_level = strtol(value, NULL, 10);
-if (Detail_level == NUM_DETAIL_LEVELS-1) {
-...
-	Wall_render_depth = wrd;
-	Debris_amount = da;
-	SoundChannels = sc;
-	set_custom_detail_vars();
-```
-
-Proposed repair:
-```c
-Detail_level = strtol(value, NULL, 10);
-if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
-	Detail_level = NUM_DETAIL_LEVELS-2;
-...
-if (count == 7 && oc>=0 && oc<NDL && od>=0 && od<NDL && wd>=0 && wd<NDL
-    && wrd>=0 && wrd<NDL && da>=0 && da<NDL && sc>=0 && sc<NDL) {
-```
-
 ### C0222. A '%' in a credits line is used as printf format: garbage text or crash
 
 `main/credits.c` credits_show, line 308 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b5b72b3ae](https://github.com/dxx-rebirth/dxx-rebirth/commit/b5b72b3ae32a7105e5645fdbcbe802893b8b5da2)
@@ -1913,33 +1886,6 @@ if (obj->id < Num_vclips && Vclip[obj->id].play_time) {
 	...
 } else
 	obj_intensity = 0;
-```
-
-### C0477. Out-of-range detail values in descent.cfg index the detail tables out of bounds
-
-`main/menu.c` set_custom_detail_vars, line 500 · wrong drawing · damaged or hostile file
-
-config.c stores DetailLevel with strtol and the six custom values with sscanf straight into signed byte globals and calls set_custom_detail_vars. Values outside 0..4 (e.g. 'DetailLevel=5,9,2,2,2,2,2' or a negative one) index the 5-entry byte tables Render_depths, Max_linear_depths, Smts_list etc. out of bounds, so Render_depth, Max_linear_depth, Simple_model_threshhold_scale get whatever bytes lie there. A negative DetailLevel passes the < NUM_DETAIL_LEVELS-1 test of set_detail_level_parameters (called from inferno.c) and reads before the tables; a value above 5 sets nothing, leaving Max_debris_objects and Max_objects_onscreen_detailed at 0. Sound channels are clamped in digi_set_max_channels, the menu clamps citem, so the effect is wrong render depth and detail, not a crash as far as read.
-
-Ours:
-```c
-Detail_level = strtol(value, NULL, 10);
-if (Detail_level == NUM_DETAIL_LEVELS-1) {
-	...
-	Object_complexity = oc;
-	...
-	set_custom_detail_vars();
-
-menu.c:
-Render_depth = Render_depths[Wall_render_depth];
-```
-
-Proposed repair:
-```c
-config.c, after parsing:
-if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
-	Detail_level = NUM_DETAIL_LEVELS-2;
-and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
 ```
 
 ### C0501. Level object with render type RT_MORPH crashes the renderer
@@ -3359,6 +3305,14 @@ Fixed by the commit "Handle levels without a reactor object".
 
 The early return for a missing reactor is inside #ifndef NDEBUG and our build defines NDEBUG. With cntrlcen_objnum == -1 and no boss (or a boss in a multiplayer game without robots) the else branch runs: gun points are computed from Objects[-1], Objects[-1].shields is written (4 bytes of the global before Objects) and Control_center_present becomes 1. Trigger: a custom level without reactor object, e.g. one left through an exit trigger. Also, a boss level without reactor object leaves Control_center_present at the previous level's value (first branch does nothing).
 
+### C0212. Out of range detail values in descent.cfg index the detail tables out of bounds
+
+`main/config.c` ReadConfigFile, line 172 · minor · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Reject out-of-range detail levels in descent.cfg", together with another entry.
+
+DetailLevel and the six custom values are taken from descent.cfg without a range check. A negative DetailLevel goes to set_detail_level_parameters (inferno.c) and reads Render_depths[] and the other 5-entry byte tables before their start; DetailLevel=5 with custom values above 4 makes set_custom_detail_vars read past them. The values read are neighbouring static bytes, so render depth, debris and model detail limits become garbage; digi_set_max_channels clamps its value and newmenu clamps the default item, so no crash was found.
+
 ### C0213. CRLF descent.cfg from the DOS game: last pilot and mission are not preselected
 
 `main/config.c` ReadConfigFile, line 200 · minor · older or shareware data · source: [DXX-Rebirth 3bf16e57d](https://github.com/dxx-rebirth/dxx-rebirth/commit/3bf16e57dc6c263db8c2f197b5abdecf016766ea)
@@ -4092,6 +4046,14 @@ Muzzle_data is never cleared, and an entry is only switched off by a frame drawn
 Fixed by the commit "Keep the full age of a muzzle flash".
 
 time_since_flash is a short, but current_time - create_time is a fix from the real-time timer (arch/sdl/timer.c). The flash is only switched off by a rendered frame that sees 0x5555 <= diff <= 0x7FFF (0.33 to 0.5 s). If no frame is rendered in that window (pause or menu right after a shot, level change right after a shot, frames slower than 0.17 s), the diff truncated to 16 bits is negative (0x8000..0xFFFF) or small again (wraps every second), passes the < FLASH_LEN test, and apply_light gets (0x5555 - t)*9 = up to 491517 (7.5) instead of at most 196605 (3.0). The flash stays lit until a later frame happens to land in the 0.17 s window. Muzzle_data is also never cleared at level start, so a stale entry lights a segment number of the previous level.
+
+### C0477. Out-of-range detail values in descent.cfg index the detail tables out of bounds
+
+`main/menu.c` set_custom_detail_vars, line 500 · wrong drawing · damaged or hostile file
+
+Fixed by the commit "Reject out-of-range detail levels in descent.cfg".
+
+config.c stores DetailLevel with strtol and the six custom values with sscanf straight into signed byte globals and calls set_custom_detail_vars. Values outside 0..4 (e.g. 'DetailLevel=5,9,2,2,2,2,2' or a negative one) index the 5-entry byte tables Render_depths, Max_linear_depths, Smts_list etc. out of bounds, so Render_depth, Max_linear_depth, Simple_model_threshhold_scale get whatever bytes lie there. A negative DetailLevel passes the < NUM_DETAIL_LEVELS-1 test of set_detail_level_parameters (called from inferno.c) and reads before the tables; a value above 5 sets nothing, leaving Max_debris_objects and Max_objects_onscreen_detailed at 0. Sound channels are clamped in digi_set_max_channels, the menu clamps citem, so the effect is wrong render depth and detail, not a crash as far as read.
 
 ### C0474. Typing 10 digits for start level or level warp writes past a stack buffer
 
