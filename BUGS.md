@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-219 fixed, 118 open, 81 open and waiting for a decision.
+220 fixed, 117 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -286,7 +286,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | fixed |
 | C0541 | `main/multi.c` multi_send_destroy_controlcen | Reactor kill by player 0 shows the generic message instead of his name | DXX-Redux | fixed |
 | C0537 | `main/multi.c` multi_prep_level | Level with more than 8 player starts makes multi_prep_level write past Players[] | DXX-Rebirth | fixed |
-| C0536 | `main/multi.c` multi_prep_level | Powerups changed into shield orbs keep the old type's size | DXX-Rebirth | open |
+| C0536 | `main/multi.c` multi_prep_level | Powerups changed into shield orbs keep the old type's size | DXX-Rebirth | fixed |
 | C0558 | `main/multibot.c` multi_send_robot_position | Forced robot position never marks the packet urgent (bitwise & instead of &&) |  | fixed |
 | C0553 | `main/multibot.c` multi_do_robot_position | Robot position packet with bad segment number corrupts segment links | DXX-Rebirth | fixed |
 | C0552 | `main/multibot.c` multi_do_robot_fire | Robot fire packet with negative gun number reads gun tables out of bounds | DXX-Rebirth | fixed |
@@ -2179,28 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0536. Powerups changed into shield orbs keep the old type's size
-
-`main/multi.c` multi_prep_level, line 2637 · wrong drawing · multiplayer (not reachable now) · source: [DXX-Rebirth ddd9d7163](https://github.com/dxx-rebirth/dxx-rebirth/commit/ddd9d71633d8819b09d28714c20ed8b51c8be446)
-
-verify_object sets obj->size = Powerup_info[id].size when the level is loaded (gamesave.c:491). multi_prep_level then changes extra lives to invulnerability, and keys, the 4th+ invulnerability and the 4th+ cloak to shield boosts, changing only id and vclip. In the 1.5 descent.pig the sizes are: extra life 2.5, shield boost 2.5, keys 3.0, cloak 2.0, invulnerability 2.6 (read from the Powerup_info table in the pig). So an anarchy shield orb made from a key is drawn and picked up 20% larger, one made from a cloak 20% smaller.
-
-Ours:
-```c
-if ((Objects[i].id >= POW_KEY_BLUE) && (Objects[i].id <= POW_KEY_GOLD))
-{
-	Objects[i].id = POW_SHIELD_BOOST;
-	Objects[i].rtype.vclip_info.vclip_num = Powerup_info[Objects[i].id].vclip_num;
-	Objects[i].rtype.vclip_info.frametime = Vclip[Objects[i].rtype.vclip_info.vclip_num].frame_time;
-}
-```
-
-Proposed repair:
-```c
-/* in each of the four bash blocks, after setting the new id: */
-Objects[i].size = Powerup_info[Objects[i].id].size;
 ```
 
 ### C0564. Damaged demo: segment and side numbers index Segments/Walls without any check
@@ -4661,6 +4639,14 @@ collide.c:1129 calls it on the machine where the reactor dies with Objects[who].
 Fixed by the commit "Delete player starts beyond MAX_PLAYERS", together with another entry.
 
 NumNetPlayerPositions is the uncapped count of player objects from gameseq_init_network_players (gameseq.c:428), already confirmed as C0383 (custom level with 9+ player starts writes past Player_init and Players). multi_prep_level loops to that count over Players[MAX_PLAYERS] and LastPacketTime[MAX_PLAYERS], so it reads Players[8..].objnum and writes LastPacketTime[8..] and objects at those numbers. Only with a custom level; capping the count in gameseq_init_network_players repairs both places.
+
+### C0536. Powerups changed into shield orbs keep the old type's size
+
+`main/multi.c` multi_prep_level, line 2637 · wrong drawing · multiplayer (not reachable now) · source: [DXX-Rebirth ddd9d7163](https://github.com/dxx-rebirth/dxx-rebirth/commit/ddd9d71633d8819b09d28714c20ed8b51c8be446)
+
+Fixed by the commit "Give converted multiplayer powerups their new size".
+
+verify_object sets obj->size = Powerup_info[id].size when the level is loaded (gamesave.c:491). multi_prep_level then changes extra lives to invulnerability, and keys, the 4th+ invulnerability and the 4th+ cloak to shield boosts, changing only id and vclip. In the 1.5 descent.pig the sizes are: extra life 2.5, shield boost 2.5, keys 3.0, cloak 2.0, invulnerability 2.6 (read from the Powerup_info table in the pig). So an anarchy shield orb made from a key is drawn and picked up 20% larger, one made from a cloak 20% smaller.
 
 ### C0558. Forced robot position never marks the packet urgent (bitwise & instead of &&)
 

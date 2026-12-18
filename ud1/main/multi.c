@@ -2685,6 +2685,7 @@ multi_prep_level(void)
 				Objects[i].id = POW_INVULNERABILITY;
 				Objects[i].rtype.vclip_info.vclip_num = Powerup_info[Objects[i].id].vclip_num;
 				Objects[i].rtype.vclip_info.frametime = Vclip[Objects[i].rtype.vclip_info.vclip_num].frame_time;
+				Objects[i].size = Powerup_info[Objects[i].id].size;
 			}
 
 			if (Game_mode & GM_MULTI_COOP)
@@ -2695,6 +2696,7 @@ multi_prep_level(void)
 				Objects[i].id = POW_SHIELD_BOOST;
 				Objects[i].rtype.vclip_info.vclip_num = Powerup_info[Objects[i].id].vclip_num;
 				Objects[i].rtype.vclip_info.frametime = Vclip[Objects[i].rtype.vclip_info.vclip_num].frame_time;
+				Objects[i].size = Powerup_info[Objects[i].id].size;
 			}
 
 			if (Objects[i].id == POW_INVULNERABILITY) {
@@ -2703,6 +2705,7 @@ multi_prep_level(void)
 					Objects[i].id = POW_SHIELD_BOOST;
 					Objects[i].rtype.vclip_info.vclip_num = Powerup_info[Objects[i].id].vclip_num;
 					Objects[i].rtype.vclip_info.frametime = Vclip[Objects[i].rtype.vclip_info.vclip_num].frame_time;
+					Objects[i].size = Powerup_info[Objects[i].id].size;
 				} else
 					inv_count++;
 			}
@@ -2713,6 +2716,7 @@ multi_prep_level(void)
 					Objects[i].id = POW_SHIELD_BOOST;
 					Objects[i].rtype.vclip_info.vclip_num = Powerup_info[Objects[i].id].vclip_num;
 					Objects[i].rtype.vclip_info.frametime = Vclip[Objects[i].rtype.vclip_info.vclip_num].frame_time;
+					Objects[i].size = Powerup_info[Objects[i].id].size;
 				} else
 					cloak_count++;
 			}
