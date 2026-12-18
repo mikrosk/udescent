@@ -2095,6 +2095,8 @@ void newdemo_pop_ctrlcen_triggers()
 	for (i = 0; i < ControlCenterTriggers.num_links; i++)	{
 		seg = &Segments[ControlCenterTriggers.seg[i]];
 		side = ControlCenterTriggers.side[i];
+		if (seg->children[side] < 0 || seg->sides[side].wall_num == -1)
+			continue;
 		csegp = &Segments[seg->children[side]];
 		cside = find_connect_side(seg, csegp);
 		anim_num = Walls[seg->sides[side].wall_num].clip_num;

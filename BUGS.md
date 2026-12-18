@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-155 fixed, 182 open, 81 open and waiting for a decision.
+156 fixed, 181 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -319,7 +319,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B19 | `main/newdemo.c` newdemo_record_start_frame | Recording a demo until the disk is nearly full throws the player out | D1X bugfix | open, see REVIEW.md |
 | C0583 | `main/newdemo.c` newdemo_read_demo_start | Multiplayer demo with bad player count or player number writes outside Players[] | DXX-Rebirth | open |
 | C0596 | `main/newdemo.c` newdemo_read_demo_start | Weapon numbers from a demo index ammo arrays and weapon tables unchecked | DXX-Rebirth | open |
-| C0580 | `main/newdemo.c` newdemo_pop_ctrlcen_triggers | Reactor trigger on a side without wall or child corrupts memory in demo playback | DXX-Rebirth | open |
+| C0580 | `main/newdemo.c` newdemo_pop_ctrlcen_triggers | Reactor trigger on a side without wall or child corrupts memory in demo playback | DXX-Rebirth | fixed |
 | C0624 | `main/newdemo.c` newdemo_read_frame_information | Damaged demo with two viewer records in a frame makes a segment list loop forever | DXX-Redux | open |
 | C0586 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD message text overflows a 60 byte stack buffer and is used as printf format | DXX-Rebirth | open |
 | C0585 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD messages shown a frame early and re-posted on every interpolated frame | DXX-Rebirth | fixed |
@@ -3709,30 +3709,6 @@ Proposed repair:
 				break;		// both maxima are 5
 ```
 
-### C0580. Reactor trigger on a side without wall or child corrupts memory in demo playback
-
-`main/newdemo.c` newdemo_pop_ctrlcen_triggers, line 2086 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 8ae4ef9eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/8ae4ef9eb54ad9adae183486dd666ec2e2ea91cf)
-
-Normal play tolerates a reactor trigger on a side without a wall (wall_toggle returns on wall_num == -1), so such levels play fine; Rebirth found them in released levels (Counterstrike 9 and 11, D2). When the reactor is destroyed in demo playback, or a rewind crosses a level change, newdemo_pop_ctrlcen_triggers indexes Segments[-1] for a side without child and Walls[-1].clip_num for a side without wall, then WallAnims[garbage].frames[n-1], and writes the result into tmap_num/tmap_num2 of the side and of csegp->sides[cside], which for Segments[-1] lies before the Segments array.
-
-Ours:
-```c
-seg = &Segments[ControlCenterTriggers.seg[i]];
-side = ControlCenterTriggers.side[i];
-csegp = &Segments[seg->children[side]];
-cside = find_connect_side(seg, csegp);
-anim_num = Walls[seg->sides[side].wall_num].clip_num;
-n = WallAnims[anim_num].num_frames;
-```
-
-Proposed repair:
-```c
-side = ControlCenterTriggers.side[i];
-if (seg->children[side] < 0 || seg->sides[side].wall_num == -1)
-	continue;
-csegp = &Segments[seg->children[side]];
-```
-
 ### C0624. Damaged demo with two viewer records in a frame makes a segment list loop forever
 
 `main/newdemo.c` newdemo_read_frame_information, line 2154 · crash or hang · damaged or hostile file · source: [DXX-Redux d84f358ff](https://github.com/dxx-redux/dxx-redux/commit/d84f358ff75ef6542b5e9c0bf4473ea0b92dc7a0)
@@ -5917,6 +5893,14 @@ When fwrite returns fewer elements (disk filled by something else, quota, I/O er
 Fixed by the commit "Record wall textures and rear view at demo start".
 
 Playback reloads the level from the level file (LoadLevel in the NEW_LEVEL event), and wall textures change in a demo only through the WALL_SET_TMAP events recorded while a door animates or a wall is blown up. newdemo_record_start_demo records header, ammo, energy, flags and the level number, but not the current wall textures, so doors opened and walls blasted before F5 appear in their level-file state while the recorded ship flies through them. A rear view that is active when recording starts is not recorded either, so playback looks forward until the next rear view event. The claim that a new level does not record the rear view end is wrong: StartLevel calls reset_rear_view, which records RESTORE_REARVIEW. Whether the renderer then also treats the opened door as passable depends on Walls[].flags, which no event carries (not checked).
+
+### C0580. Reactor trigger on a side without wall or child corrupts memory in demo playback
+
+`main/newdemo.c` newdemo_pop_ctrlcen_triggers, line 2086 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 8ae4ef9eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/8ae4ef9eb54ad9adae183486dd666ec2e2ea91cf)
+
+Fixed by the commit "Skip reactor triggers on sides without a wall".
+
+Normal play tolerates a reactor trigger on a side without a wall (wall_toggle returns on wall_num == -1), so such levels play fine; Rebirth found them in released levels (Counterstrike 9 and 11, D2). When the reactor is destroyed in demo playback, or a rewind crosses a level change, newdemo_pop_ctrlcen_triggers indexes Segments[-1] for a side without child and Walls[-1].clip_num for a side without wall, then WallAnims[garbage].frames[n-1], and writes the result into tmap_num/tmap_num2 of the side and of csegp->sides[cside], which for Segments[-1] lies before the Segments array.
 
 ### C0585. Demo HUD messages shown a frame early and re-posted on every interpolated frame
 
