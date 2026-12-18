@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-92 fixed, 245 open, 81 open and waiting for a decision.
+93 fixed, 244 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -141,7 +141,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | fixed |
 | C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | open |
 | C0278 | `main/fuelcen.c` trigger_matcen | Matcen trigger aimed at a non-matcen segment writes a random Station entry | DXX-Rebirth | open |
-| C0266 | `main/fuelcen.c` create_morph_robot | Failed matcen robot creation still counts a robot | DXX-Rebirth | open |
+| C0266 | `main/fuelcen.c` create_morph_robot | Failed matcen robot creation still counts a robot | DXX-Rebirth | fixed |
 | C0275 | `main/fuelcen.c` robotmaker_proc | Per-matcen limit of Difficulty+3 living robots never applies | Chocolate Descent | open |
 | C0265 | `main/fuelcen.c` controlcen_proc | Ship rocks harder after reactor destruction at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | B04 | `main/fuelcen.c` fuelcen_give_fuel | Energy centre started its sound, and sent a network packet, on every frame | D1X bugfix | open, see REVIEW.md |
@@ -2239,25 +2239,6 @@ Proposed repair:
 ```c
 if ((segp->special != SEGMENT_IS_ROBOTMAKER) || (segp->matcen_num < 0) || (segp->matcen_num >= Num_robot_centers))
 	return;
-```
-
-### C0266. Failed matcen robot creation still counts a robot
-
-`main/fuelcen.c` create_morph_robot, line 484 · minor · normal play, 1.5 data · source: [DXX-Rebirth 600dac43d](https://github.com/dxx-rebirth/dxx-rebirth/commit/600dac43d89da145ce554a2336e56062fb11d9b6)
-
-num_robots_level/num_robots_total are raised before obj_create. When obj_create fails (all 350 object slots used, obj_allocate returns -1) the function returns NULL but the counts stay raised. robotmaker_proc then believes one more robot is alive (num_robots_level - num_kills_level) and stops producing earlier. Needs a full object table, which is rare.
-
-Ours:
-```c
-Players[Player_num].num_robots_level++;
-Players[Player_num].num_robots_total++;
-
-objnum = obj_create(OBJ_ROBOT, object_id, segp-Segments, object_pos,
-```
-
-Proposed repair:
-```c
-Move the two increments after the 'if ( objnum < 0 ) { ... return NULL; }' block.
 ```
 
 ### C0275. Per-matcen limit of Difficulty+3 living robots never applies
@@ -6793,6 +6774,14 @@ The OBJ_ROBOT case stores into Net_create_objnums[Net_create_loc++] (20 entries,
 Fixed by the commit "Clear exploding walls when a level is loaded".
 
 expl_wall_list is cleared only in init_game (game.c:520). An exploding wall lasts 1 s (EXPL_WALL_TIME). GameLoop returns before do_exploding_wall_frame while Endlevel_sequence runs (game.c:3206-3214), so a wall blown up less than a second before flying into the exit keeps its entry; the same happens on loading a savegame or aborting and starting a new game within that second. On the next level the old segnum/sidenum are used: Walls[seg->sides[sidenum].wall_num] with wall_num possibly -1, WallAnims[garbage], Segments[children] possibly -1, wall_set_tmap_num changes textures of an unrelated side, and badass fireballs appear there. Stock 1.5 data has exploding wall clips (wall01 and door24 have WCF_EXPLODES).
+
+### C0266. Failed matcen robot creation still counts a robot
+
+`main/fuelcen.c` create_morph_robot, line 484 · minor · normal play, 1.5 data · source: [DXX-Rebirth 600dac43d](https://github.com/dxx-rebirth/dxx-rebirth/commit/600dac43d89da145ce554a2336e56062fb11d9b6)
+
+Fixed by the commit "Count a matcen robot only once it is created".
+
+num_robots_level/num_robots_total are raised before obj_create. When obj_create fails (all 350 object slots used, obj_allocate returns -1) the function returns NULL but the counts stay raised. robotmaker_proc then believes one more robot is alive (num_robots_level - num_kills_level) and stops producing earlier. Needs a full object table, which is rare.
 
 ### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
 

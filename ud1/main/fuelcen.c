@@ -481,9 +481,6 @@ object * create_morph_robot( segment *segp, vms_vector *object_pos, int object_i
 	object	*obj;
 	int		default_behavior;
 
-	Players[Player_num].num_robots_level++;
-	Players[Player_num].num_robots_total++;
-
 	objnum = obj_create(OBJ_ROBOT, object_id, segp-Segments, object_pos,
 				&vmd_identity_matrix, Polygon_models[Robot_info[object_id].model_num].rad,
 				CT_AI, MT_PHYSICS, RT_POLYOBJ);
@@ -493,6 +490,9 @@ object * create_morph_robot( segment *segp, vms_vector *object_pos, int object_i
 		Int3();
 		return NULL;
 	}
+
+	Players[Player_num].num_robots_level++;
+	Players[Player_num].num_robots_total++;
 
 	obj = &Objects[objnum];
 
