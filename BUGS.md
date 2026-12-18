@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-93 fixed, 242 open, 83 open and waiting for a decision.
+94 fixed, 241 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -140,7 +140,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | open |
 | C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | fixed |
 | C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | fixed |
-| C0278 | `main/fuelcen.c` trigger_matcen | Matcen trigger aimed at a non-matcen segment writes a random Station entry | DXX-Rebirth | open |
+| C0278 | `main/fuelcen.c` trigger_matcen | Matcen trigger aimed at a non-matcen segment writes a random Station entry | DXX-Rebirth | fixed |
 | C0266 | `main/fuelcen.c` create_morph_robot | Failed matcen robot creation still counts a robot | DXX-Rebirth | fixed |
 | C0275 | `main/fuelcen.c` robotmaker_proc | Per-matcen limit of Difficulty+3 living robots never applies | Chocolate Descent | open |
 | C0265 | `main/fuelcen.c` controlcen_proc | Ship rocks harder after reactor destruction at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
@@ -2188,27 +2188,6 @@ Ai_local_info[objnum].player_awareness_time = F1_0*3;
 obj->ctype.ai_info.CURRENT_STATE = AIS_LOCK;
 obj->ctype.ai_info.GOAL_STATE = AIS_LOCK;
 (init_ai_object zeroes the velocity: set phys_info.velocity after it)
-```
-
-### C0278. Matcen trigger aimed at a non-matcen segment writes a random Station entry
-
-`main/fuelcen.c` trigger_matcen, line 447 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 9916406d8](https://github.com/dxx-rebirth/dxx-rebirth/commit/9916406d8f999ae7193d86c8fecbd28eb9766bfe)
-
-The only check that the triggered segment is a robot maker is an Assert (compiled out). For another segment matcen_num is -1 (gamemine.c:342) or whatever the file holds, so RobotCenters[-1].fuelcen_num (memory before the array) or a stale entry selects a Station; trigger_matcen then writes Lives, Timer, Enabled, Capacity, Disable_time there, possibly out of range, and creates a light object. Needs a level whose TRIGGER_MATCEN links a wrong segment.
-
-Ours:
-```c
-Assert(segp->special == SEGMENT_IS_ROBOTMAKER);
-Assert(segp->matcen_num < Num_fuelcenters);
-Assert((segp->matcen_num >= 0) && (segp->matcen_num <= Highest_segment_index));
-
-robotcen = &Station[RobotCenters[segp->matcen_num].fuelcen_num];
-```
-
-Proposed repair:
-```c
-if ((segp->special != SEGMENT_IS_ROBOTMAKER) || (segp->matcen_num < 0) || (segp->matcen_num >= Num_robot_centers))
-	return;
 ```
 
 ### C0275. Per-matcen limit of Difficulty+3 living robots never applies
@@ -6713,6 +6692,14 @@ expl_wall_list is cleared only in init_game (game.c:520). An exploding wall last
 Fixed by the commit "Refuse levels with too many special segments".
 
 fuelcen_activate is called for every segment at load (gamemine.c:280, 414). fuelcen_create and matcen_create bound Num_fuelcenters only by Assert, which NDEBUG removes, so the 51st special segment writes past Station[50]; matcen_create also writes RobotCenters[Num_robot_centers] past 20 entries. load_game_data reads game_fileinfo.matcen_howmany entries into RobotCenters[20] with no bound (gamesave.c:1086-1088). Stock levels stay within the limits; levels by others may not.
+
+### C0278. Matcen trigger aimed at a non-matcen segment writes a random Station entry
+
+`main/fuelcen.c` trigger_matcen, line 447 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 9916406d8](https://github.com/dxx-rebirth/dxx-rebirth/commit/9916406d8f999ae7193d86c8fecbd28eb9766bfe)
+
+Fixed by the commit "Ignore matcen triggers aimed at other segments".
+
+The only check that the triggered segment is a robot maker is an Assert (compiled out). For another segment matcen_num is -1 (gamemine.c:342) or whatever the file holds, so RobotCenters[-1].fuelcen_num (memory before the array) or a stale entry selects a Station; trigger_matcen then writes Lives, Timer, Enabled, Capacity, Disable_time there, possibly out of range, and creates a light object. Needs a level whose TRIGGER_MATCEN links a wrong segment.
 
 ### C0266. Failed matcen robot creation still counts a robot
 
