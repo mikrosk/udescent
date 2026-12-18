@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (57)
+## From the comparison with D1X and our own notes: bug or not, repair or not (56)
 
 ### T01. Clipping divides without an overflow check; faults only with out-of-range coordinates
 
@@ -1049,25 +1049,6 @@ Ours:
 Proposed repair:
 ```c
 D1X's maximum turn angle never applies (wrong units). A real fix has to be written anew: make the per-frame steering independent of the frame rate, for example steer at a fixed 25 updates a second as DXX-Redux does in single player.
-```
-
-### B02. Holding fire without energy gave a burst of shots on entering an energy centre
-
-`main/laser.c` do_laser_firing_player, line 1067 · source: D1X bugfix
-
-BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Holding fire without energy gave a burst of shots on entering an energy centre (main/laser.c:1065)". MAP.md B02 (Gameplay, original main/laser.c:1065, D1X main/laser.c:1175, confidence high, checked): The last-shot time is updated even when no shot could be fired, so the next-shot time stays in the past and the firing loop catches up on all missed shots. A player with empty lasers who holds fire and enters an energy centre (or takes an energy boost) fires with no rate limit.
-
-The other ports: The symptom is B02, but the mechanism given is wrong for our code: do_laser_firing_player sets Global_laser_firing_count = 0 at its end, and our gcc build reads the count after the call (obj/main/game.o: call, then load, sub, cmovs clamp), so the += never accumulates over frames. The burst comes from Next_laser_fire_time staying in the past (B02). ([DXX-Rebirth c5e0bf60e](https://github.com/dxx-rebirth/dxx-rebirth/commit/c5e0bf60e7a055945fa0b71301b9be8efd3cc54e))
-
-Ours:
-```c
-	if (Last_laser_fired_time + 2*FrameTime < GameTime)
-		Next_laser_fire_time = GameTime;
-
-	Last_laser_fired_time = GameTime;
-
-	while (Next_laser_fire_time <= GameTime) {
-		if	((plp->energy >= energy_used) || ((Primary_weapon == VULCAN_INDEX) && (plp->primary_ammo[Primary_weapon] >= ammo_used)) ) {
 ```
 
 ### H06. Serial link framing depends on 'char' being unsigned

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-241 fixed, 100 open, 77 open and waiting for a decision.
+242 fixed, 100 open, 76 open and waiting for a decision.
 
 ## Index
 
@@ -241,7 +241,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B05 | `main/laser.c` Laser_do_weapon_sequence | Homing missiles turn faster at higher frame rates (D1X's fix has no effect) | D1X bugfix | open, see REVIEW.md |
 | B10 | `main/laser.c` do_laser_firing_player | Dying while charging the fusion cannon fired a shot after respawn | D1X bugfix | fixed |
 | C0431 | `main/laser.c` do_laser_firing_player | After the GameTime wrap the first held trigger press does not fire | DXX-Rebirth | listed as BUGS.md section 3: main/game.c, GameTime |
-| B02 | `main/laser.c` do_laser_firing_player | Holding fire without energy gave a burst of shots on entering an energy centre | D1X bugfix | open, see REVIEW.md |
+| B02 | `main/laser.c` do_laser_firing_player | Holding fire without energy gave a burst of shots on entering an energy centre | D1X bugfix | fixed |
 | C0434 | `main/laser.c` do_laser_firing_player | Several primary shots in one frame charge energy for 1+2+...+N shots | DXX-Rebirth | fixed |
 | C0429 | `main/laser.c` create_smart_children | Smart missile children are aimed at cloaked players | DXX-Rebirth | fixed |
 | C0437 | `main/laser.c` do_missile_firing | Proximity bomb counter for net powerup drops carries over between games | DXX-Redux | open, see REVIEW.md |
@@ -4030,6 +4030,16 @@ Fixed by the commit "Clear the pending laser shot when a new ship starts".
 BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Dying while charging the fusion cannon fired a shot after respawn (main/laser.c:1047)". MAP.md B10 (Gameplay, original main/laser.c:1047, D1X main/gameseq.c:664, confidence high, partly): The delayed fusion shot becomes due while the player is dead. The firing function returns at once for a dead player without clearing the request, so one laser shot goes off as soon as the new ship appears. Our tree: the delayed shot sets Global_laser_firing_count = 1 in GameLoop (game.c:3292-3294).
 
 The other ports: Same mechanism as B10: the delayed fusion shot sets Global_laser_firing_count = 1 while the player is dead, do_laser_firing_player returns 0 at once for a dead player without clearing it. The candidate adds the fix site: clear the count in allowed_to_fire_laser next to Global_missile_firing_count, or when the new ship is set up.
+
+### B02. Holding fire without energy gave a burst of shots on entering an energy centre
+
+`main/laser.c` do_laser_firing_player, line 1067 · source: D1X bugfix
+
+Fixed by the commit "Set the last laser fire time only when a shot goes off".
+
+BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Holding fire without energy gave a burst of shots on entering an energy centre (main/laser.c:1065)". MAP.md B02 (Gameplay, original main/laser.c:1065, D1X main/laser.c:1175, confidence high, checked): The last-shot time is updated even when no shot could be fired, so the next-shot time stays in the past and the firing loop catches up on all missed shots. A player with empty lasers who holds fire and enters an energy centre (or takes an energy boost) fires with no rate limit.
+
+The other ports: The symptom is B02, but the mechanism given is wrong for our code: do_laser_firing_player sets Global_laser_firing_count = 0 at its end, and our gcc build reads the count after the call (obj/main/game.o: call, then load, sub, cmovs clamp), so the += never accumulates over frames. The burst comes from Next_laser_fire_time staying in the past (B02). ([DXX-Rebirth c5e0bf60e](https://github.com/dxx-rebirth/dxx-rebirth/commit/c5e0bf60e7a055945fa0b71301b9be8efd3cc54e))
 
 ### C0434. Several primary shots in one frame charge energy for 1+2+...+N shots
 

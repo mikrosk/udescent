@@ -1087,13 +1087,13 @@ int do_laser_firing_player(void)
 	if (Last_laser_fired_time + 2*FrameTime < GameTime)
 		Next_laser_fire_time = GameTime;
 
-	Last_laser_fired_time = GameTime;
-
 	while (Next_laser_fire_time <= GameTime) {
 		if	((plp->energy >= energy_used) || ((Primary_weapon == VULCAN_INDEX) && (plp->primary_ammo[Primary_weapon] >= ammo_used)) ) {
 			int	laser_level, flags;
 
 //mprintf(0, ".");
+			Last_laser_fired_time = GameTime;
+
 			if (Laser_rapid_fire!=0xBADA55)
 				Next_laser_fire_time += Weapon_info[weapon_index].fire_wait;
 			else
