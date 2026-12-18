@@ -948,6 +948,8 @@ int state_restore_all_sub(char *filename, int multi)
 	
 		//Read objects, and pop 'em into their respective segments.
 		fread( &i, sizeof(int), 1, fp );
+		if ( i < 1 || i > MAX_OBJECTS )
+			Error( "Bad object count %d in saved game", i );
 		Highest_object_index = i-1;
 		fread( Objects, sizeof(object)*i, 1, fp );
 	
