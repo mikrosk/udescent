@@ -1435,11 +1435,17 @@ multi_do_kill(char *buf)
 // which means not a controlcen object, but contained in another object
 void multi_do_controlcen_destroy(char *buf)
 {
-	byte who;
+	ubyte who;
 	short objnum;
 
 	objnum = *(short *)(buf+1);
 	who = buf[3];
+
+	if ((objnum < -1) || (objnum > Highest_object_index))
+	{
+		Int3();
+		return;
+	}
 
 	if (Fuelcen_control_center_destroyed != 1) 
 	{
