@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-121 fixed, 214 open, 83 open and waiting for a decision.
+122 fixed, 213 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -160,7 +160,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W03 | `main/game.c` game_draw_hud_stuff | "CRUISE 0%" is drawn also when not cruising |  | fixed |
 | B21 | `main/game.c` save_screen_shot | Screenshots overwrite those taken in an earlier session | D1X bugfix | open, see REVIEW.md |
 | C0298 | `main/game.c` do_invulnerable_stuff | Demo playback ends invulnerability 15 s early with an extra 'off' sound | DXX-Redux | open, see REVIEW.md |
-| C0297 | `main/game.c` check_rear_view | Demo rear view switched off at once after the viewer once held the rear-view key | DXX-Rebirth | open |
+| C0297 | `main/game.c` check_rear_view | Demo rear view switched off at once after the viewer once held the rear-view key | DXX-Rebirth | fixed |
 | G14 | `main/game.c` ReadControls | Camera can be rotated while the player is dead | D1X bugfix | open, see REVIEW.md |
 | B20 | `main/game.c` ReadControls | Typing a multiplayer message while dead ends the death sequence at once | D1X bugfix | open, see REVIEW.md |
 | C0314 | `main/game.c` ReadControls | Demo fast forward and rewind speed scales with the frame rate | DXX-Rebirth | open, see REVIEW.md |
@@ -1985,30 +1985,6 @@ Proposed repair:
 ```c
 if ((ubyte)Objects[i].matcen_creator == (my_station_num | 0x80))
 	count++;
-```
-
-### C0297. Demo rear view switched off at once after the viewer once held the rear-view key
-
-`main/game.c` check_rear_view, line 2009 · wrong drawing · demo file · source: [DXX-Rebirth 127af323e](https://github.com/dxx-rebirth/dxx-rebirth/commit/127af323e067e671be280e5d0872d3e29c6a6fbc)
-
-check_rear_view runs during playback with Controls zeroed. The static leave_mode stays 1 after the player has held the rear-view key longer than LEAVE_TIME once in this session; nothing resets it. When the demo's ND_EVENT_REARVIEW sets Rear_view = 1, the next frame takes the release branch, clears Rear_view and restores the cockpit, so the demo's rear view is not shown. old_cockpit_mode is -1 if rear view was never used in full cockpit mode; then select_cockpit(-1) leaves Cockpit_mode = -1, for which init_cockpit sets up no window (what follows was not traced).
-
-Ours:
-```c
-if (leave_mode==1 && Rear_view) {
-	Rear_view = 0;
-	if (Cockpit_mode==CM_REAR_VIEW) {
-		select_cockpit(old_cockpit_mode); 
-	}
-```
-
-Proposed repair:
-```c
-void check_rear_view()
-{
-	...
-	if (Newdemo_state == ND_STATE_PLAYBACK)
-		return;		//the demo controls the rear view
 ```
 
 ### C0310. After the turbo cheat the next key is compared with a byte past new_cheats
@@ -6220,6 +6196,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H07: "Game runs too 
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/game.c:1532: "CRUISE 0%" is drawn also when not cruising (only the position code was under "if (Cruise_speed > 0)"). The fix puts the gr_printf under the condition too.
+
+### C0297. Demo rear view switched off at once after the viewer once held the rear-view key
+
+`main/game.c` check_rear_view, line 2009 · wrong drawing · demo file · source: [DXX-Rebirth 127af323e](https://github.com/dxx-rebirth/dxx-rebirth/commit/127af323e067e671be280e5d0872d3e29c6a6fbc)
+
+Fixed by the commit "Leave the rear view to the demo during playback".
+
+check_rear_view runs during playback with Controls zeroed. The static leave_mode stays 1 after the player has held the rear-view key longer than LEAVE_TIME once in this session; nothing resets it. When the demo's ND_EVENT_REARVIEW sets Rear_view = 1, the next frame takes the release branch, clears Rear_view and restores the cockpit, so the demo's rear view is not shown. old_cockpit_mode is -1 if rear view was never used in full cockpit mode; then select_cockpit(-1) leaves Cockpit_mode = -1, for which init_cockpit sets up no window (what follows was not traced).
 
 ### C0311. Typing 10 characters into the level warp cheat writes past the stack buffer
 
