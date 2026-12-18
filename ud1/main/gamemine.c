@@ -316,6 +316,11 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 	Num_segments = temp_ushort;
 	Assert( Num_segments <= MAX_SEGMENTS );
 
+	if (Num_vertices > MAX_VERTICES)
+		Error( "Level has %d vertices (maximum is %d).", Num_vertices, MAX_VERTICES );
+	if (Num_segments > MAX_SEGMENTS)
+		Error( "Level has %d segments (maximum is %d).", Num_segments, MAX_SEGMENTS );
+
 	cfread( Vertices, sizeof(vms_vector), Num_vertices, LoadFile );
 
 	for (segnum=0; segnum<Num_segments; segnum++ )	{

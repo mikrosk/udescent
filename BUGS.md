@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-326 fixed, 18 open, 74 open and waiting for a decision.
+327 fixed, 17 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -171,7 +171,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G16 | `main/game.c` GameLoop | Other players hear a fusion cannon being overcharged | D1X bugfix | fixed |
 | C0301 | `main/game.c` GameLoop | Fusion charging shakes the ship harder at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | C0307 | `main/game.c` mark_player_path_to_segment | Exit path cheat does nothing on the first secret level | DXX-Rebirth | fixed |
-| C0315 | `main/gamemine.c` load_mine_data_compiled_new | Level with more than 900 segments or 3600 vertices overwrites memory | DXX-Redux, Chocolate Descent | open |
+| C0315 | `main/gamemine.c` load_mine_data_compiled_new | Level with more than 900 segments or 3600 vertices overwrites memory | DXX-Redux, Chocolate Descent | fixed |
 | C0319 | `main/gamemine.c` load_mine_data_compiled_new | Bad child or vertex numbers in a level file read outside Segments[] and Vertices[] | DXX-Rebirth | open |
 | C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | fixed |
 | C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | fixed |
@@ -795,39 +795,6 @@ Ours:
 Proposed repair:
 ```c
 Descent 2 sets the clock back 10 minutes before the limit.
-```
-
-### C0315. Level with more than 900 segments or 3600 vertices overwrites memory
-
-`main/gamemine.c` load_mine_data_compiled_new, line 309 · crash or hang · damaged or hostile file · source: [DXX-Redux e52ad2d34](https://github.com/dxx-redux/dxx-redux/commit/e52ad2d346ed35ae1f7a4e7b3cf666e9671fe8a1), [Chocolate Descent 71de2495c](https://github.com/InsanityBringer/ChocolateDescent/commit/71de2495c57e1818688af8383a3749156834228e)
-
-Num_vertices and Num_segments come from a ushort in the level file (0..65535) and are only checked by Assert, which compiles to nothing. cfread then fills Vertices[MAX_VERTICES=3600] with up to Num_vertices*12 bytes (cfread only refuses reads past the end of the file, so any level file longer than the array overflows), and the segment loop writes Segments[segnum].objects, children, wall_num, tmap_num etc. for every segnum < Num_segments even when cfread fails at end of file, so Num_segments > 900 writes past Segments[] in any case. The same counts as ints are in load_mine_data_compiled, but that path is dead: New_file_format_load is 1 and nothing changes it. Further: fuelcen_create/matcen_create only Assert Num_fuelcenters < MAX_NUM_FUELCENS (50) and never check Num_robot_centers < MAX_ROBOT_CENTERS (20), so a level with more than 50 special segments or more than 20 robot makers writes past Station[] / RobotCenters[].
-
-Ours:
-```c
-cfread( &temp_ushort, sizeof(ushort), 1, LoadFile );					// 2 bytes = Num_vertices
-Num_vertices = temp_ushort;
-Assert( Num_vertices <= MAX_VERTICES );
-
-cfread( &temp_ushort, sizeof(ushort), 1, LoadFile );					// 2 bytes = Num_segments
-Num_segments = temp_ushort;
-Assert( Num_segments <= MAX_SEGMENTS );
-
-cfread( Vertices, sizeof(vms_vector), Num_vertices, LoadFile );
-```
-
-Proposed repair:
-```c
-	if (Num_vertices > MAX_VERTICES)
-		Error("Level has %d vertices, maximum is %d", Num_vertices, MAX_VERTICES);
-	if (Num_segments > MAX_SEGMENTS)
-		Error("Level has %d segments, maximum is %d", Num_segments, MAX_SEGMENTS);
-/* fuelcen.c, fuelcen_create and matcen_create, before using Station[]: */
-	if (Num_fuelcenters >= MAX_NUM_FUELCENS)
-		Error("Too many special segments");
-/* matcen_create: */
-	if (Num_robot_centers >= MAX_ROBOT_CENTERS)
-		Error("Too many robot makers");
 ```
 
 ### C0319. Bad child or vertex numbers in a level file read outside Segments[] and Vertices[]
@@ -1813,6 +1780,14 @@ The damage sound of an overcharged fusion cannon is now also sent to the other p
 Fixed by the commit "Allow the exit path cheat on the first secret level".
 
 StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the cheat once per level. Secret level 1 has Current_level_num == -1, so the test treats the cheat as already used and returns 0; the 'flash' cheat silently does nothing there. SHOW_EXIT_PATH and FINAL_CHEATS are defined in game.c.
+
+### C0315. Level with more than 900 segments or 3600 vertices overwrites memory
+
+`main/gamemine.c` load_mine_data_compiled_new, line 309 · crash or hang · damaged or hostile file · source: [DXX-Redux e52ad2d34](https://github.com/dxx-redux/dxx-redux/commit/e52ad2d346ed35ae1f7a4e7b3cf666e9671fe8a1), [Chocolate Descent 71de2495c](https://github.com/InsanityBringer/ChocolateDescent/commit/71de2495c57e1818688af8383a3749156834228e)
+
+Fixed by the commit "Refuse levels with too many vertices or segments".
+
+Num_vertices and Num_segments come from a ushort in the level file (0..65535) and are only checked by Assert, which compiles to nothing. cfread then fills Vertices[MAX_VERTICES=3600] with up to Num_vertices*12 bytes (cfread only refuses reads past the end of the file, so any level file longer than the array overflows), and the segment loop writes Segments[segnum].objects, children, wall_num, tmap_num etc. for every segnum < Num_segments even when cfread fails at end of file, so Num_segments > 900 writes past Segments[] in any case. The same counts as ints are in load_mine_data_compiled, but that path is dead: New_file_format_load is 1 and nothing changes it. Further: fuelcen_create/matcen_create only Assert Num_fuelcenters < MAX_NUM_FUELCENS (50) and never check Num_robot_centers < MAX_ROBOT_CENTERS (20), so a level with more than 50 special segments or more than 20 robot makers writes past Station[] / RobotCenters[].
 
 ### C0320. Texture number above 799 in a level file reads past Textures[], crash when drawn
 
