@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-132 fixed, 203 open, 83 open and waiting for a decision.
+134 fixed, 201 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -202,8 +202,8 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0385 | `main/gameseq.c` init_player_stats_level | After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time | DXX-Rebirth | fixed |
 | C0394 | `main/gameseq.c` set_sound_sources | Overlay texture number from the level file indexes TmapInfo out of bounds | DXX-Rebirth | open |
 | W14 | `main/gameseq.c` | strncpy leaves a text unterminated when it fills the buffer |  | fixed |
-| C0396 | `main/gameseq.c` DoPlayerDead | Anarchy player dying in the mine on the last level enters the high score list | DXX-Rebirth | open |
-| C0691 | `main/gameseq.c` DoPlayerDead | Anarchy game ending after death in the mine enters the high score table | DXX-Rebirth | open |
+| C0396 | `main/gameseq.c` DoPlayerDead | Anarchy player dying in the mine on the last level enters the high score list | DXX-Rebirth | fixed |
+| C0691 | `main/gameseq.c` DoPlayerDead | Anarchy game ending after death in the mine enters the high score table | DXX-Rebirth | fixed |
 | C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | fixed |
 | C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | open |
 | C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | open |
@@ -2498,50 +2498,6 @@ Proposed repair:
 /* gamemine.c, after reading tmap_num2 (both loaders) */
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0396. Anarchy player dying in the mine on the last level enters the high score list
-
-`main/gameseq.c` DoPlayerDead, line 1310 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 7c083d083](https://github.com/dxx-rebirth/dxx-rebirth/commit/7c083d0834140c75d766a1dc0d99b50301335597)
-
-PlayerFinishedLevel guards the high score call with was_multi, but DoPlayerDead does not: in an anarchy game on the last level with the reactor destroyed, a player who dies in the mine gets rval = AdvanceLevel(0) = 1 and scores_maybe_add_player(0) puts his anarchy score into the single player table of the built-in mission. scores_maybe_add_player has no multiplayer check. Multiplayer only.
-
-Ours:
-```c
-if (rval) {
-	if (Current_mission_num == 0)
-		scores_maybe_add_player(0);
-	longjmp( LeaveGame, 0 );		// Exit out of game loop
-}
-```
-
-Proposed repair:
-```c
-/* scores.c, start of scores_maybe_add_player() */
-if ((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_COOP))
-	return;
-```
-
-### C0691. Anarchy game ending after death in the mine enters the high score table
-
-`main/gameseq.c` DoPlayerDead, line 1310 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth, since its first commit](https://github.com/dxx-rebirth/dxx-rebirth/blob/5bdea2b5a41e71a9e5315ed559f1b2021e1c0a98/main/scores.c)
-
-Code as claimed. DoPlayerDead, after the reactor blew and the player died in the mine, calls scores_maybe_add_player when AdvanceLevel reports the end of the game, without the !was_multi test that the normal end-of-level path in PlayerFinishedLevel has (line 1140). scores_maybe_add_player itself has no GM_MULTI check, so a multiplayer score is put into the single-player table and the blocking high score menus run.
-
-Ours:
-```c
-		if (rval) {
-			if (Current_mission_num == 0)
-				scores_maybe_add_player(0);
-			longjmp( LeaveGame, 0 );		// Exit out of game loop
-		}
-```
-
-Proposed repair:
-```c
-scores_maybe_add_player, at the top:
-	if ((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_COOP))
-		return;
 ```
 
 ### C0392. Deathmatch respawn divides by zero on a level without player starts
@@ -6080,6 +6036,22 @@ Fusion_next_sound_time is reset only in state.c:1040 (restoring a savegame). Dem
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): gameseq, mission, newdemo: strncpy leaves a text unterminated when it fills the buffer (also scores.c, kconfig.c). Fixed in main/gameseq.c (callsign copies at lines 801, 830 and in RegisterPlayer), main/mission.c (build_mission_list, names that do not fit are skipped), main/newdemo.c (newdemo_stop_playback), main/scores.c (scores_maybe_add_player) and main/kconfig.c (kc_drawitem).
+
+### C0396. Anarchy player dying in the mine on the last level enters the high score list
+
+`main/gameseq.c` DoPlayerDead, line 1310 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 7c083d083](https://github.com/dxx-rebirth/dxx-rebirth/commit/7c083d0834140c75d766a1dc0d99b50301335597)
+
+Fixed by the commit "Keep anarchy games out of the high score table", together with another entry.
+
+PlayerFinishedLevel guards the high score call with was_multi, but DoPlayerDead does not: in an anarchy game on the last level with the reactor destroyed, a player who dies in the mine gets rval = AdvanceLevel(0) = 1 and scores_maybe_add_player(0) puts his anarchy score into the single player table of the built-in mission. scores_maybe_add_player has no multiplayer check. Multiplayer only.
+
+### C0691. Anarchy game ending after death in the mine enters the high score table
+
+`main/gameseq.c` DoPlayerDead, line 1310 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth, since its first commit](https://github.com/dxx-rebirth/dxx-rebirth/blob/5bdea2b5a41e71a9e5315ed559f1b2021e1c0a98/main/scores.c)
+
+Fixed by the commit "Keep anarchy games out of the high score table".
+
+Code as claimed. DoPlayerDead, after the reactor blew and the player died in the mine, calls scores_maybe_add_player when AdvanceLevel reports the end of the game, without the !was_multi test that the normal end-of-level path in PlayerFinishedLevel has (line 1140). scores_maybe_add_player itself has no GM_MULTI check, so a multiplayer score is put into the single-player table and the blocking high score menus run.
 
 ### C0397. Wall explosion still running when the level changes continues on the new level
 
