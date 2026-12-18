@@ -353,6 +353,9 @@ void fuelcen_create( segment * segp)
 	Assert( Num_fuelcenters < MAX_NUM_FUELCENS );
 	Assert( Num_fuelcenters > -1 );
 
+	if (Num_fuelcenters >= MAX_NUM_FUELCENS)
+		Error("Too many special segments (maximum is %d).", MAX_NUM_FUELCENS);
+
 	segp->value = Num_fuelcenters;
 	Station[Num_fuelcenters].Type = station_type;
 	Station[Num_fuelcenters].MaxCapacity = Fuelcen_max_amount;
@@ -385,6 +388,11 @@ void matcen_create( segment * segp)
 
 	Assert( Num_fuelcenters < MAX_NUM_FUELCENS );
 	Assert( Num_fuelcenters > -1 );
+
+	if (Num_fuelcenters >= MAX_NUM_FUELCENS)
+		Error("Too many special segments (maximum is %d).", MAX_NUM_FUELCENS);
+	if (Num_robot_centers >= MAX_ROBOT_CENTERS)
+		Error("Too many robot makers (maximum is %d).", MAX_ROBOT_CENTERS);
 
 	segp->value = Num_fuelcenters;
 	Station[Num_fuelcenters].Type = station_type;

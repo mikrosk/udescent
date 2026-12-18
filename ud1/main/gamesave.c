@@ -1089,6 +1089,8 @@ int load_game_data(CFILE *LoadFile)
 
 		if (!cfseek( LoadFile, game_fileinfo.matcen_offset,SEEK_SET ))	{
 			// mprintf((0, "Reading %i materialization centers.\n", game_fileinfo.matcen_howmany));
+			if (game_fileinfo.matcen_howmany > MAX_ROBOT_CENTERS)
+				Error( "Too many robot makers (maximum is %d).", MAX_ROBOT_CENTERS );
 			for (i=0;i<game_fileinfo.matcen_howmany;i++) {
 				Assert( sizeof(RobotCenters[i]) == game_fileinfo.matcen_sizeof );
 				if (cfread(&RobotCenters[i], game_fileinfo.matcen_sizeof,1,LoadFile)!=1)
