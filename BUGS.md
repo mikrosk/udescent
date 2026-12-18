@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-54 fixed, 281 open, 83 open and waiting for a decision.
+55 fixed, 280 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -61,7 +61,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G23 | `fix/fix.asm` long_sqrt | C square roots are one unit smaller for values just below a perfect square | D1X bugfix | open, see REVIEW.md |
 | C0088 | `iff/iff.c` get_word | IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow | DXX-Rebirth | open |
 | W13 | `iff/iff.c` parse_body | Size unset for a picture that is neither PBM nor ILBM |  | fixed |
-| C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | open |
+| C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | fixed |
 | C0085 | `iff/iff.c` parse_body | Damaged IFF picture reads past the file buffer and writes past the bitmap | DXX-Rebirth | open |
 | C0091 | `iff/iff.c` iff_parse_ilbm_pbm | IFF with a CMAP chunk over 768 bytes overwrites the stack | DXX-Rebirth | open |
 | C0090 | `iff/iff.c` iff_parse_bitmap | IFF picture without CMAP chunk gets random colours | Chocolate Descent | open |
@@ -1125,34 +1125,6 @@ Proposed repair:
 
 	return(((int)c1<<8) + c0);
 /* parse_bmhd: if (bmheader->w <= 0 || bmheader->h <= 0) return IFF_CORRUPT; */
-```
-
-### C0093. ILBM picture with a width not divisible by 8 overflows the bitmap buffer
-
-`iff/iff.c` parse_body, line 433 · memory or data corruption · third-party levels or missions
-
-raw_data is allocated w*h bytes, but for ILBM parse_body stores ((w+7)/8)*nplanes bytes per row and data_end allows that many. With 8 planes that exceeds w for any w not divisible by 8 (w=100: 104 bytes per row), and for nplanes > 8 always, so a valid ILBM file of such width writes past the heap block (uncompressed loop unchecked, RLE loop up to data_end). convert_ilbm_to_pbm then reads rows with a stride of 2*((w+15)/16) per plane, which differs from the (w+7)/8 bytes parse_body stored when (w+7)/8 is odd, so the picture is also garbled. Stock pictures are all PBM.
-
-Ours:
-```c
-bmheader->raw_data=(ubyte *)malloc((bmheader->w * bmheader->h)*sizeof(ubyte));
-...
-} else if (bmheader->type == TYPE_ILBM) {
-	width = (bmheader->w+7)/8;
-	depth=bmheader->nplanes;
-...
-data_end = p + width*bmheader->h*depth;
-```
-
-Proposed repair:
-```c
-/* iff_parse_ilbm_pbm, BMHD case: allocate what parse_body stores */
-int size = bmheader->type == TYPE_ILBM ?
-	(bmheader->w+7)/8 * bmheader->nplanes * bmheader->h : bmheader->w * bmheader->h;
-if (bmheader->type == TYPE_ILBM && (bmheader->nplanes < 1 || bmheader->nplanes > 8))
-	return IFF_CORRUPT;
-bmheader->raw_data=(ubyte *)malloc(size);
-/* convert_ilbm_to_pbm: bytes_per_row = (bmheader->w+7)/8; */
 ```
 
 ### C0085. Damaged IFF picture reads past the file buffer and writes past the bitmap
@@ -7479,6 +7451,14 @@ BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): iff/iff.c:410: size unset for a picture that is neither PBM nor ILBM. The fix returns IFF_CORRUPT for other types.
+
+### C0093. ILBM picture with a width not divisible by 8 overflows the bitmap buffer
+
+`iff/iff.c` parse_body, line 433 · memory or data corruption · third-party levels or missions
+
+Fixed by the commit "Allocate ILBM pixel data in the layout it is read".
+
+raw_data is allocated w*h bytes, but for ILBM parse_body stores ((w+7)/8)*nplanes bytes per row and data_end allows that many. With 8 planes that exceeds w for any w not divisible by 8 (w=100: 104 bytes per row), and for nplanes > 8 always, so a valid ILBM file of such width writes past the heap block (uncompressed loop unchecked, RLE loop up to data_end). convert_ilbm_to_pbm then reads rows with a stride of 2*((w+15)/16) per plane, which differs from the (w+7)/8 bytes parse_body stored when (w+7)/8 is odd, so the picture is also garbled. Stock pictures are all PBM.
 
 ### H22. IFF reader passes an uninitialised width and height to the parser
 
