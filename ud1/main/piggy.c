@@ -636,6 +636,8 @@ int piggy_init()
 #if !(defined(NDEBUG) || defined(NMONO))
 	size -= sizeof(int);
 #endif
+	if ( N_bitmaps < 0 || N_bitmaps >= MAX_BITMAP_FILES || N_sounds < 0 || N_sounds > MAX_SOUND_FILES )
+		Error( "Invalid %s: %d bitmaps, %d sounds\n", filename, N_bitmaps, N_sounds );
 
 	header_size = (N_bitmaps*sizeof(DiskBitmapHeader)) + (N_sounds*sizeof(DiskSoundHeader));
 
