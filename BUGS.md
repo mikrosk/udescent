@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-178 fixed, 157 open, 83 open and waiting for a decision.
+179 fixed, 156 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -236,7 +236,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B01 | `main/laser.c` Laser_create_new | Shots could start on the far side of a closed door | D1X bugfix | open, see REVIEW.md |
 | G03 | `main/laser.c` Laser_create_new | Proximity bombs are dropped 3 units further back | D1X bugfix | open, see REVIEW.md |
 | C0462 | `main/laser.c` object_is_trackable | Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored | DXX-Rebirth | fixed |
-| C0467 | `main/laser.c` track_track_goal | Re-search of a missile follows the current occupant of reused parent and goal slots | DXX-Rebirth | open |
+| C0467 | `main/laser.c` track_track_goal | Re-search of a missile follows the current occupant of reused parent and goal slots | DXX-Rebirth | fixed |
 | C0458 | `main/laser.c` Laser_do_weapon_sequence | A homing target found by the re-search is forgotten after one frame | DXX-Rebirth | open, see REVIEW.md |
 | B05 | `main/laser.c` Laser_do_weapon_sequence | Homing missiles turn faster at higher frame rates (D1X's fix has no effect) | D1X bugfix | open, see REVIEW.md |
 | B10 | `main/laser.c` do_laser_firing_player | Dying while charging the fusion cannon fired a shot after respawn | D1X bugfix | open, see REVIEW.md |
@@ -2291,38 +2291,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0467. Re-search of a missile follows the current occupant of reused parent and goal slots
-
-`main/laser.c` track_track_goal, line 691 · minor · multiplayer (not reachable now) · source: DXX-Rebirth, current code
-
-The player/robot branch is chosen by the current type of the parent slot, not laser_info.parent_type, and the robot branch searches for the current type of the stored goal slot. In single player this is not reached with stock data: the player object is never freed and robot-fired goals are the player (object 0, see C0449). In multiplayer a dead shooter's object is OBJ_GHOST, so his missiles take the robot branch and search players (in coop: his team mates), and a goal that is a dead player makes robot missiles search for ghosts. Seen while checking (not a candidate claim): object_is_trackable has no type check either, so a stored goal whose robot died keeps being tracked at the stale position, or whatever object reuses the slot.
-
-Ours:
-```c
-if (Objects[tracker->ctype.laser_info.parent_num].type == OBJ_PLAYER) {
-...
-else {
-	int	goal_type;
-
-	if (track_goal == -1)
-		rval = find_homing_object_complete(&tracker->pos, tracker, OBJ_PLAYER, -1);
-	else {
-		goal_type = Objects[tracker->ctype.laser_info.track_goal].type;
-		rval = find_homing_object_complete(&tracker->pos, tracker, goal_type, -1);
-```
-
-Proposed repair:
-```c
-if (tracker->ctype.laser_info.parent_type == OBJ_PLAYER) {
-...
-	else {
-		goal_type = Objects[tracker->ctype.laser_info.track_goal].type;
-		if ((goal_type == OBJ_PLAYER) || (goal_type == OBJ_ROBOT))
-			rval = find_homing_object_complete(&tracker->pos, tracker, goal_type, -1);
-		else
-			rval = find_homing_object_complete(&tracker->pos, tracker, OBJ_PLAYER, -1);
 ```
 
 ### C0434. Several primary shots in one frame charge energy for 1+2+...+N shots
@@ -5291,6 +5259,14 @@ Laser_create_new_easy (robots, ai.c:1371) never sets track_goal, so obj_create's
 Fixed by the commit "Stop homing on cloaked remote players and ghosts".
 
 In coop object_is_trackable returns 0 for every homing weapon, also robot-fired ones, so those steer only on the 1 in 4 frames where track_track_goal searches again. The cloak test only looks at the local player, so on other machines a missile keeps tracking a cloaked remote player while his own machine drops it, and missiles keep tracking OBJ_GHOST objects (dead or departed players), since there is no type check.
+
+### C0467. Re-search of a missile follows the current occupant of reused parent and goal slots
+
+`main/laser.c` track_track_goal, line 691 · minor · multiplayer (not reachable now) · source: DXX-Rebirth, current code
+
+Fixed by the commit "Search homing goals by the shooter's type".
+
+The player/robot branch is chosen by the current type of the parent slot, not laser_info.parent_type, and the robot branch searches for the current type of the stored goal slot. In single player this is not reached with stock data: the player object is never freed and robot-fired goals are the player (object 0, see C0449). In multiplayer a dead shooter's object is OBJ_GHOST, so his missiles take the robot branch and search players (in coop: his team mates), and a goal that is a dead player makes robot missiles search for ghosts. Seen while checking (not a candidate claim): object_is_trackable has no type check either, so a stored goal whose robot died keeps being tracked at the stale position, or whatever object reuses the slot.
 
 ### C0461. Stale robot muzzle flash lights up the next level after a load
 

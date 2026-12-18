@@ -708,7 +708,7 @@ int track_track_goal(int track_goal, object *tracker)
 		int	rval = -2;
 
 		//	If player fired missile, then search for an object, if not, then give up.
-		if (Objects[tracker->ctype.laser_info.parent_num].type == OBJ_PLAYER) {
+		if (tracker->ctype.laser_info.parent_type == OBJ_PLAYER) {
 			int	goal_type;
 
 			if (track_goal == -1) 
@@ -741,7 +741,10 @@ int track_track_goal(int track_goal, object *tracker)
 				rval = find_homing_object_complete(&tracker->pos, tracker, OBJ_PLAYER, -1);
 			else {
 				goal_type = Objects[tracker->ctype.laser_info.track_goal].type;
-				rval = find_homing_object_complete(&tracker->pos, tracker, goal_type, -1);
+				if ((goal_type == OBJ_PLAYER) || (goal_type == OBJ_ROBOT))
+					rval = find_homing_object_complete(&tracker->pos, tracker, goal_type, -1);
+				else
+					rval = find_homing_object_complete(&tracker->pos, tracker, OBJ_PLAYER, -1);
 			}
 		}
 
