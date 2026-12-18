@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-288 fixed, 56 open, 74 open and waiting for a decision.
+290 fixed, 54 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -311,7 +311,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0575 | `main/newdemo.c` newdemo_get_percent_done | Demo playback percentage wrong for demo files above about 43 MB | DXX-Rebirth | fixed |
 | C0564 | `main/newdemo.c` my_extract_shortpos | Damaged demo: segment and side numbers index Segments/Walls without any check | DXX-Rebirth | open |
 | C0602 | `main/newdemo.c` newdemo_write | Write error while recording a demo recurses until the stack overflows | DXX-Rebirth | fixed |
-| C0572 | `main/newdemo.c` nd_read_string | Demo string length unchecked: HUD message or name overflows a stack buffer | DXX-Rebirth | open |
+| C0572 | `main/newdemo.c` nd_read_string | Demo string length unchecked: HUD message or name overflows a stack buffer | DXX-Rebirth | fixed |
 | C0569 | `main/newdemo.c` nd_read_shortpos | Demo objects without recorded matrix get their orientation from stack garbage | DXX-Rebirth | listed as BUGS.md section 3, 'Found while comparin |
 | D01 | `main/newdemo.c` nd_read_shortpos | Demo playback draws the rod of a materialising robot with random orientation |  | open, see REVIEW.md |
 | C0567 | `main/newdemo.c` nd_read_object | Damaged demo: object id and model number index game tables unchecked | DXX-Rebirth | open |
@@ -321,7 +321,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0596 | `main/newdemo.c` newdemo_read_demo_start | Weapon numbers from a demo index ammo arrays and weapon tables unchecked | DXX-Rebirth | fixed |
 | C0580 | `main/newdemo.c` newdemo_pop_ctrlcen_triggers | Reactor trigger on a side without wall or child corrupts memory in demo playback | DXX-Rebirth | fixed |
 | C0624 | `main/newdemo.c` newdemo_read_frame_information | Damaged demo with two viewer records in a frame makes a segment list loop forever | DXX-Redux | open |
-| C0586 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD message text overflows a 60 byte stack buffer and is used as printf format | DXX-Rebirth | open |
+| C0586 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD message text overflows a 60 byte stack buffer and is used as printf format | DXX-Rebirth | fixed |
 | C0585 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD messages shown a frame early and re-posted on every interpolated frame | DXX-Rebirth | fixed |
 | B11 | `main/newdemo.c` newdemo_read_frame_information | Rewinding a demo could show the player cloaked, invulnerable and with all keys | D1X bugfix | open, see REVIEW.md |
 | C0591 | `main/newdemo.c` newdemo_read_frame_information | Homing warning in demo playback always beeps at the fastest rate | DXX-Redux | fixed |
@@ -1388,43 +1388,6 @@ if (segnum < 0 || segnum > Highest_segment_index || side < 0 || side >= MAX_SIDE
 	break;
 ```
 
-### C0572. Demo string length unchecked: HUD message or name overflows a stack buffer
-
-`main/newdemo.c` nd_read_string, line 1026 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 844e5f92b](https://github.com/dxx-rebirth/dxx-rebirth/commit/844e5f92b2df26a6301844eeaab301dd90a74212), [DXX-Rebirth 6de5587a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/6de5587a067951b194a1fc9e189d6a4431ce496a)
-
-nd_read_string takes a signed length byte from the file and freads that many bytes into the caller's buffer: hud_msg[60], current_mission[9], Netgame.team_name[], Players[].callsign and old/new_callsign[CALLSIGN_LEN+1]. The recorder writes strlen+1 of any HUD message up to 149 characters (HUD_MESSAGE_LENGTH 150), so a length of 60..127 overflows hud_msg, and 128 and more become negative, which newdemo_read passes to fread as a huge element size, reading the rest of the file over the stack. Single-player messages of the 1.5 text are all under 60 characters; a network-game demo can hold a longer 'Message sent to ...' feedback line (16 characters plus five or more matching callsigns), and any damaged demo can. The message is then passed to HUD_init_message as the format string, so a recorded '%' from a player's chat text is interpreted by vsprintf.
-
-Ours:
-```c
-static void nd_read_string(char *str)
-{
-	byte len;
-
-	nd_read_byte(&len);
-	newdemo_read(str, len, 1);
-}
-...
-char hud_msg[60];
-nd_read_string(&(hud_msg[0]));
-if (nd_bad_read) { done = -1; break; }
-HUD_init_message( hud_msg );
-```
-
-Proposed repair:
-```c
-static void nd_read_string(char *str, int size)
-{
-	ubyte len;
-
-	nd_read_byte(&len);
-	if (len > size) { nd_bad_read = -1; return; }
-	newdemo_read(str, len, 1);
-	str[size-1] = 0;
-}
-/* callers pass sizeof(buffer); hud_msg becomes char hud_msg[HUD_MESSAGE_LENGTH+1]
-   and is shown with HUD_init_message("%s", hud_msg); */
-```
-
 ### C0567. Damaged demo: object id and model number index game tables unchecked
 
 `main/newdemo.c` nd_read_object, line 1117 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -1493,45 +1456,6 @@ case ND_EVENT_VIEWER_OBJECT:
 	...
 		obj_link(Viewer-Objects,segnum);
 		nd_viewer_linked = 1;
-```
-
-### C0586. Demo HUD message text overflows a 60 byte stack buffer and is used as printf format
-
-`main/newdemo.c` newdemo_read_frame_information, line 2312 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 63dc72ba4](https://github.com/dxx-rebirth/dxx-rebirth/commit/63dc72ba4a20824cee937645433ade28d2fb5c2d)
-
-nd_read_string reads a signed length byte and then that many bytes, with no bound and no terminator. In the HUD message event the target is char hud_msg[60]: a length of 61..127 overflows the stack frame of newdemo_read_frame_information, and a negative length becomes a huge size_t in fread, which copies the rest of the file onto the stack. The text is then passed as the format string to HUD_init_message, which vsprintf's it into HUD_messages[][155]: %s or %n in a demo read or write through garbage varargs, and %-conversions can expand past 155 bytes. Stock single player messages are all under 60 characters (checked in descent.txb); a multiplayer chat message containing '%' recorded by a legitimate game would also be misformatted on playback (guess, not traced).
-
-Ours:
-```c
-static void nd_read_string(char *str)
-{
-	byte len;
-
-	nd_read_byte(&len);
-	newdemo_read(str, len, 1);
-}
-...
-			char hud_msg[60];
-			nd_read_string(&(hud_msg[0]));
-			if (nd_bad_read) { done = -1; break; }
-			HUD_init_message( hud_msg );
-```
-
-Proposed repair:
-```c
-static void nd_read_string(char *str, int size)
-{
-	ubyte len;
-
-	nd_read_byte(&len);
-	if (len > size) { nd_bad_read = -1; return; }
-	newdemo_read(str, len, 1);
-	str[size - 1] = 0;
-}
-// callers pass sizeof of the target; here:
-			char hud_msg[155];
-			nd_read_string(hud_msg, sizeof(hud_msg));
-			HUD_init_message("%s", hud_msg);
 ```
 
 ### C0576. Go-to-end on a truncated demo uses unset locals and ignores read errors
@@ -3580,6 +3504,14 @@ Fixed by the commit "Stop demo writes after a failed write".
 
 When fwrite returns fewer elements (disk filled by something else, quota, I/O error), newdemo_write sets Newdemo_no_space=2 and calls newdemo_stop_recording. Its first action is nd_write_byte(ND_EVENT_EOF), which calls newdemo_write again; the stream is still in error with a full buffer, so fwrite fails again and newdemo_stop_recording is entered again, without end, until the stack overflows. Nothing checks Newdemo_no_space at entry. The Newdemo_size limit (B19 path) normally comes first, so this needs the disk to fill from outside the demo or a write error.
 
+### C0572. Demo string length unchecked: HUD message or name overflows a stack buffer
+
+`main/newdemo.c` nd_read_string, line 1026 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 844e5f92b](https://github.com/dxx-rebirth/dxx-rebirth/commit/844e5f92b2df26a6301844eeaab301dd90a74212), [DXX-Rebirth 6de5587a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/6de5587a067951b194a1fc9e189d6a4431ce496a)
+
+Fixed by the commit "Bound the strings read from demo files", together with another entry.
+
+nd_read_string takes a signed length byte from the file and freads that many bytes into the caller's buffer: hud_msg[60], current_mission[9], Netgame.team_name[], Players[].callsign and old/new_callsign[CALLSIGN_LEN+1]. The recorder writes strlen+1 of any HUD message up to 149 characters (HUD_MESSAGE_LENGTH 150), so a length of 60..127 overflows hud_msg, and 128 and more become negative, which newdemo_read passes to fread as a huge element size, reading the rest of the file over the stack. Single-player messages of the 1.5 text are all under 60 characters; a network-game demo can hold a longer 'Message sent to ...' feedback line (16 characters plus five or more matching callsigns), and any damaged demo can. The message is then passed to HUD_init_message as the format string, so a recorded '%' from a player's chat text is interpreted by vsprintf.
+
 ### C0597. Demo recorded mid-level shows already opened or blasted walls as intact
 
 `main/newdemo.c` newdemo_record_start_demo, line 1503 · wrong drawing · demo file · source: [DXX-Rebirth 27b9a8c2a](https://github.com/dxx-rebirth/dxx-rebirth/commit/27b9a8c2a2d7243397dbfb3c5023fa869c3eb8c2)
@@ -3611,6 +3543,14 @@ Primary_weapon and Secondary_weapon are signed bytes read straight from the demo
 Fixed by the commit "Skip reactor triggers on sides without a wall".
 
 Normal play tolerates a reactor trigger on a side without a wall (wall_toggle returns on wall_num == -1), so such levels play fine; Rebirth found them in released levels (Counterstrike 9 and 11, D2). When the reactor is destroyed in demo playback, or a rewind crosses a level change, newdemo_pop_ctrlcen_triggers indexes Segments[-1] for a side without child and Walls[-1].clip_num for a side without wall, then WallAnims[garbage].frames[n-1], and writes the result into tmap_num/tmap_num2 of the side and of csegp->sides[cside], which for Segments[-1] lies before the Segments array.
+
+### C0586. Demo HUD message text overflows a 60 byte stack buffer and is used as printf format
+
+`main/newdemo.c` newdemo_read_frame_information, line 2312 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 63dc72ba4](https://github.com/dxx-rebirth/dxx-rebirth/commit/63dc72ba4a20824cee937645433ade28d2fb5c2d)
+
+Fixed by the commit "Bound the strings read from demo files".
+
+nd_read_string reads a signed length byte and then that many bytes, with no bound and no terminator. In the HUD message event the target is char hud_msg[60]: a length of 61..127 overflows the stack frame of newdemo_read_frame_information, and a negative length becomes a huge size_t in fread, which copies the rest of the file onto the stack. The text is then passed as the format string to HUD_init_message, which vsprintf's it into HUD_messages[][155]: %s or %n in a demo read or write through garbage varargs, and %-conversions can expand past 155 bytes. Stock single player messages are all under 60 characters (checked in descent.txb); a multiplayer chat message containing '%' recorded by a legitimate game would also be misformatted on playback (guess, not traced).
 
 ### C0585. Demo HUD messages shown a frame early and re-posted on every interpolated frame
 
