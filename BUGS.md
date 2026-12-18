@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-275 fixed, 69 open, 74 open and waiting for a decision.
+276 fixed, 68 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -116,7 +116,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0216 | `main/controls.c` read_flying_controls | Idle ship wiggle grows with the frame rate and shrinks on slow machines | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
 | C0221 | `main/credits.c` credits_show | Missing stars.pcx: credits return with three fonts leaked and the credits palette active | DXX-Rebirth | fixed |
 | C0218 | `main/credits.c` credits_show | Empty decoded line in credits.txb makes the decode loop overwrite the stack | DXX-Rebirth | fixed |
-| C0222 | `main/credits.c` credits_show | A '%' in a credits line is used as printf format: garbage text or crash | DXX-Rebirth | open |
+| C0222 | `main/credits.c` credits_show | A '%' in a credits line is used as printf format: garbage text or crash | DXX-Rebirth | fixed |
 | C0223 | `main/effects.c` do_special_effects | Effect clip with frame time 0 in the pig freezes the game in an endless loop | DXX-Rebirth | open |
 | C0238 | `main/endlevel.c` start_endlevel_sequence | Demo recorded leaving a level in rear view keeps rear view on in the next level | DXX-Rebirth | fixed |
 | C0239 | `main/endlevel.c` start_endlevel_sequence | Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel | DXX-Rebirth | fixed |
@@ -1128,30 +1128,6 @@ for (i=0; i<MAX_TEXTURES; i++)
 	if (TmapInfo[i].eclip_num < -1 || TmapInfo[i].eclip_num >= MAX_EFFECTS)
 		TmapInfo[i].eclip_num = -1;
 (likewise Effects[i].dest_eclip after reading Effects)
-```
-
-### C0222. A '%' in a credits line is used as printf format: garbage text or crash
-
-`main/credits.c` credits_show, line 308 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b5b72b3ae](https://github.com/dxx-rebirth/dxx-rebirth/commit/b5b72b3ae32a7105e5645fdbcbe802893b8b5da2)
-
-Each credits line is passed as the format string of gr_printf, which runs vsprintf into a 1000 byte stack buffer with no arguments. '%s' or '%n' in the text reads or writes through stack garbage. The decoded stock credits.txb contains no '%' (checked); only an edited credits.tex/txb (a loose file in the game folder is opened before the hog) triggers it.
-
-Ours:
-```c
-gr_printf( (160-w)/2, y, s );
-...
-gr_printf( 160+((160-w)/2), y, &tempp[1] );
-...
-gr_printf( 0x8000, y, s );
-```
-
-Proposed repair:
-```c
-gr_string( (160-w)/2, y, s );
-...
-gr_string( 160+((160-w)/2), y, &tempp[1] );
-...
-gr_string( 0x8000, y, s );
 ```
 
 ### C0223. Effect clip with frame time 0 in the pig freezes the game in an endless loop
@@ -2669,6 +2645,14 @@ gr_use_palette_table("credits.256") and three gr_init_font calls (each mallocs t
 Fixed by the commit "Keep a last line that has no newline", together with another entry.
 
 strlen() returns size_t, so for a line whose first byte is 0 strlen()-1 is 0xFFFFFFFF and i < that is true for every int i (after INT_MAX, -fwrapv makes i negative, which converts to a huge unsigned value). The loop rotates and xors bytes from buffer[buffer_line] onward through the stack until it faults. cfgets returns such a line when the raw file has a 0 byte at the start of a line (the encoding of character 0xA7). The stock credits.txb (the 1.5 hog has no credits.tex, so this path is used) has no 0 byte; a damaged or edited file triggers it.
+
+### C0222. A '%' in a credits line is used as printf format: garbage text or crash
+
+`main/credits.c` credits_show, line 308 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b5b72b3ae](https://github.com/dxx-rebirth/dxx-rebirth/commit/b5b72b3ae32a7105e5645fdbcbe802893b8b5da2)
+
+Fixed by the commit "Do not use credits lines as format strings".
+
+Each credits line is passed as the format string of gr_printf, which runs vsprintf into a 1000 byte stack buffer with no arguments. '%s' or '%n' in the text reads or writes through stack garbage. The decoded stock credits.txb contains no '%' (checked); only an edited credits.tex/txb (a loose file in the game folder is opened before the hog) triggers it.
 
 ### C0238. Demo recorded leaving a level in rear view keeps rear view on in the next level
 

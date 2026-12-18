@@ -304,12 +304,12 @@ void credits_show()
 					int w, h, aw;
 					*tempp = 0;
 					gr_get_string_size( s, &w, &h, &aw );
-					gr_printf( (160-w)/2, y, s );
+					gr_string( (160-w)/2, y, s );
 					gr_get_string_size( &tempp[1], &w, &h, &aw );
-					gr_printf( 160+((160-w)/2), y, &tempp[1] );
+					gr_string( 160+((160-w)/2), y, &tempp[1] );
 					*tempp = '\t';
 				} else {
-					gr_printf( 0x8000, y, s );
+					gr_string( 0x8000, y, s );
 				}
 				gr_bitblt_fade_table = NULL;
 				if (buffer[l][0] == '!')
