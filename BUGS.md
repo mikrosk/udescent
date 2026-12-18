@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-51 fixed, 284 open, 83 open and waiting for a decision.
+52 fixed, 283 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -247,7 +247,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0437 | `main/laser.c` do_missile_firing | Proximity bomb counter for net powerup drops carries over between games | DXX-Redux | open, see REVIEW.md |
 | C0472 | `main/lighting.c` apply_light | Dim dynamic lights flicker between single and double brightness every frame | DXX-Rebirth | open, see REVIEW.md |
 | C0461 | `main/lighting.c` cast_muzzle_flash_light | Stale robot muzzle flash lights up the next level after a load | DXX-Rebirth | open |
-| C0468 | `main/lighting.c` cast_muzzle_flash_light | Muzzle flash lights up again, up to 2.5x brighter, after a pause or long frame |  | open |
+| C0468 | `main/lighting.c` cast_muzzle_flash_light | Muzzle flash lights up again, up to 2.5x brighter, after a pause or long frame |  | fixed |
 | C0470 | `main/lighting.c` set_dynamic_light | Fireball object with a bad id reads light values past the Vclip table | DXX-Rebirth | open |
 | C0469 | `main/lighting.c` compute_object_light | Object light ramps from a stale value after viewer change or slot reuse | DXX-Rebirth | open, see REVIEW.md |
 | C0477 | `main/menu.c` set_custom_detail_vars | Out-of-range detail values in descent.cfg index the detail tables out of bounds |  | open |
@@ -4232,31 +4232,6 @@ fix	time_since_flash;
 memset(Muzzle_data, 0, sizeof(Muzzle_data));
 ```
 
-### C0468. Muzzle flash lights up again, up to 2.5x brighter, after a pause or long frame
-
-`main/lighting.c` cast_muzzle_flash_light, line 222 · wrong drawing · normal play, 1.5 data
-
-time_since_flash is a short, but current_time - create_time is a fix from the real-time timer (arch/sdl/timer.c). The flash is only switched off by a rendered frame that sees 0x5555 <= diff <= 0x7FFF (0.33 to 0.5 s). If no frame is rendered in that window (pause or menu right after a shot, level change right after a shot, frames slower than 0.17 s), the diff truncated to 16 bits is negative (0x8000..0xFFFF) or small again (wraps every second), passes the < FLASH_LEN test, and apply_light gets (0x5555 - t)*9 = up to 491517 (7.5) instead of at most 196605 (3.0). The flash stays lit until a later frame happens to land in the 0.17 s window. Muzzle_data is also never cleared at level start, so a stale entry lights a segment number of the previous level.
-
-Ours:
-```c
-short	time_since_flash;
-...
-time_since_flash = current_time - Muzzle_data[i].create_time;
-if (time_since_flash < FLASH_LEN_FIXED_SECONDS)
-	apply_light((FLASH_LEN_FIXED_SECONDS - time_since_flash) * FLASH_SCALE, Muzzle_data[i].segnum, &Muzzle_data[i].pos, n_render_vertices, render_vertices);
-else
-	Muzzle_data[i].create_time = 0;
-```
-
-Proposed repair:
-```c
-fix	time_since_flash;
-...
-time_since_flash = current_time - Muzzle_data[i].create_time;
-if (time_since_flash >= 0 && time_since_flash < FLASH_LEN_FIXED_SECONDS)
-```
-
 ### C0470. Fireball object with a bad id reads light values past the Vclip table
 
 `main/lighting.c` set_dynamic_light, line 300 · minor · damaged or hostile file · source: [DXX-Rebirth c0d45ab0d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c0d45ab0d41cfddaab7e6490a60d752e11305cf1)
@@ -7693,6 +7668,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H04: "Unset variable can close the score table at once". MAP.md H04 "Score table between levels can close at once because of an unset variable" (Network, original main/kmatrix.c:275 (unset), 319 (test), D1X main/kmatrix.c:308, confidence high): kmatrix_view passes the address of 'key' to the polling function, which writes it only when everyone is ready, and then tests key < -1. With a negative leftover value on the stack the score table closes after the first pass. Whether it happened with the Watcom build depends on stack contents and was not tested. The fix initialises key to 0.
+
+### C0468. Muzzle flash lights up again, up to 2.5x brighter, after a pause or long frame
+
+`main/lighting.c` cast_muzzle_flash_light, line 222 · wrong drawing · normal play, 1.5 data
+
+Fixed by the commit "Keep the full age of a muzzle flash".
+
+time_since_flash is a short, but current_time - create_time is a fix from the real-time timer (arch/sdl/timer.c). The flash is only switched off by a rendered frame that sees 0x5555 <= diff <= 0x7FFF (0.33 to 0.5 s). If no frame is rendered in that window (pause or menu right after a shot, level change right after a shot, frames slower than 0.17 s), the diff truncated to 16 bits is negative (0x8000..0xFFFF) or small again (wraps every second), passes the < FLASH_LEN test, and apply_light gets (0x5555 - t)*9 = up to 491517 (7.5) instead of at most 196605 (3.0). The flash stays lit until a later frame happens to land in the 0.17 s window. Muzzle_data is also never cleared at level start, so a stale entry lights a segment number of the previous level.
 
 ### W17. Loops over the players to search the two team names, reads past team_name
 

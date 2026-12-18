@@ -213,7 +213,7 @@ void cast_muzzle_flash_light(int n_render_vertices, short *render_vertices)
 {
 	fix current_time;
 	int	i;
-	short	time_since_flash;
+	fix	time_since_flash;
 
 	current_time = timer_get_fixed_seconds();
 
