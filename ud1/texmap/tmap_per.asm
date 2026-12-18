@@ -1266,6 +1266,30 @@ DoEndPixels_nolight:
 	add	ebp, DV1
 	add	ecx, DZ1
 	je	_div_0_abort
+	jns	depn_cont
+
+; z went negative, as in DoEndPixels: step back by half, a quarter and
+; an eighth of DZ1 until it is positive again
+	push	edi
+	mov	eax, DU1
+	mov	edx, DV1
+	mov	esi, DZ1
+	mov	edi, NBITS-1
+depn_loop:	sar	eax, 1
+	sar	edx, 1
+	sar	esi, 1
+	sub	ebx, eax
+	sub	ebp, edx
+	sub	ecx, esi
+	jns	depn_back
+	dec	edi
+	jnz	depn_loop
+depn_back:	pop	edi
+
+depn_cont:	cmp	ecx,1 shl (ZSHIFT+1)
+	jg	depn_ok
+	mov	ecx, 1 shl (ZSHIFT+1)
+depn_ok:
 	push	edi	; use edi as a temporary variable
 
 ; Find fixed U1		

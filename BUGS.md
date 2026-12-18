@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-220 fixed, 115 open, 83 open and waiting for a decision.
+221 fixed, 114 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -421,7 +421,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0812 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Linear lit spans lose one light step per pixel when the light slope is an exact negative multiple of 256 | DXX-Rebirth | open |
 | C0813 | `texmap/tmap_ll.asm` asm_tmap_scanline_lin_lighted_ | Lit transparent textures drawn linearly: light gradient stalls on every transparent pixel | DXX-Rebirth, Chocolate Descent | open |
 | C0815 | `texmap/tmap_per.asm` asm_tmap_scanline_per_ | Lit transparent textures in perspective: light gradient stalls on every transparent pixel | Chocolate Descent | open |
-| C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | open |
+| C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | fixed |
 | A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | fixed |
 | C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | open |
 | C0029 | `texmap/tmapflat.c` tmap_scanline_flat | Flat and cloaked polygon spans starting at x = -1 are one pixel too wide | DXX-Rebirth | fixed |
@@ -3295,41 +3295,6 @@ skipa1:
 (same at skipa2)
 ```
 
-### C0032. Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative
-
-`texmap/tmap_per.asm` DoEndPixels_nolight, line 1264 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 561e0be6c](https://github.com/InsanityBringer/ChocolateDescent/commit/561e0be6c56185b7845e020a544c8d4c6b26a8d1)
-
-For the 1-15 pixels after the last 16-pixel block, z is extrapolated by a full block (DZ1) beyond the span end. On a wall seen at a grazing angle z falls steeply and z+DZ1 goes negative; the lit path (DoEndPixels) backs off the step and clamps z to at least 32, the unlit path only tests for exactly 0. The two PDIV divisions then produce wrong u,v deltas and the leftover pixels show wrong texels (reads stay inside the 64x64 texture). A z within about +-16 of 0 makes idiv overflow, a fatal #DE. Reached by unlit textures drawn in perspective: stock wall texture 328 and the flare object texture.
-
-Ours:
-```asm
-DoEndPixels_nolight:
-	add	ebx, DU1
-	add	ebp, DV1
-	add	ecx, DZ1
-	je	_div_0_abort
-	push	edi	; use edi as a temporary variable
-; Find fixed U1
-	mov	eax, ebx
-	mov	edx,eax
-	shl	eax,ZSHIFT
-	sar	edx,32-ZSHIFT
-	idiv	ecx
-```
-
-Proposed repair:
-```asm
-Use the lit path's correction before the divisions:
-	add	ecx, DZ1
-	je	_div_0_abort
-	jns	depn_cont
-	(back off DU1/DV1/DZ1 by halves as dep_loop does in DoEndPixels)
-depn_cont:	cmp	ecx,1 shl (ZSHIFT+1)
-	jg	depn_ok
-	mov	ecx,1 shl (ZSHIFT+1)
-depn_ok:
-```
-
 ### C0033. Cloaked object darkening skips the bottom row of the view window
 
 `texmap/tmapfade.asm` asm_tmap_scanline_shaded, line 86 · wrong drawing · normal play, 1.5 data · source: DXX-Rebirth, current code
@@ -5111,6 +5076,14 @@ f2i floors, so a left edge just left of 0 (clip points rounded down, edge walk e
 Fixed by the commit "Draw the last pixel of transparent linear spans".
 
 loop_count = xright - xleft; the opaque path draws loop_count+1 pixels, the transparent path tests for 0 and runs dec/jne, so it draws loop_count pixels and nothing for a one-pixel span. Stock wall texture 328 (misc17, eclip 2) is transparent and BM_FLAG_NO_LIGHTING and is used as base texture on 384 sides of the stock levels; drawn linearly (segment deeper than Max_perspective_depth) it misses its right column. With fx_xleft = -1 the raw-left fault (tmap_lin finding) adds one pixel and the count is right by accident.
+
+### C0032. Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative
+
+`texmap/tmap_per.asm` DoEndPixels_nolight, line 1264 · wrong drawing · normal play, 1.5 data · source: [Chocolate Descent 561e0be6c](https://github.com/InsanityBringer/ChocolateDescent/commit/561e0be6c56185b7845e020a544c8d4c6b26a8d1)
+
+Fixed by the commit "Correct z for the last pixels of unlit spans".
+
+For the 1-15 pixels after the last 16-pixel block, z is extrapolated by a full block (DZ1) beyond the span end. On a wall seen at a grazing angle z falls steeply and z+DZ1 goes negative; the lit path (DoEndPixels) backs off the step and clamps z to at least 32, the unlit path only tests for exactly 0. The two PDIV divisions then produce wrong u,v deltas and the leftover pixels show wrong texels (reads stay inside the 64x64 texture). A z within about +-16 of 0 makes idiv overflow, a fatal #DE. Reached by unlit textures drawn in perspective: stock wall texture 328 and the flare object texture.
 
 ### A13. Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320
 
