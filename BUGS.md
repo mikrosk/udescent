@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-218 fixed, 119 open, 81 open and waiting for a decision.
+219 fixed, 118 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -284,7 +284,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | fixed |
 | C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | fixed |
 | C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | fixed |
-| C0541 | `main/multi.c` multi_send_destroy_controlcen | Reactor kill by player 0 shows the generic message instead of his name | DXX-Redux | open |
+| C0541 | `main/multi.c` multi_send_destroy_controlcen | Reactor kill by player 0 shows the generic message instead of his name | DXX-Redux | fixed |
 | C0537 | `main/multi.c` multi_prep_level | Level with more than 8 player starts makes multi_prep_level write past Players[] | DXX-Rebirth | fixed |
 | C0536 | `main/multi.c` multi_prep_level | Powerups changed into shield orbs keep the old type's size | DXX-Rebirth | open |
 | C0558 | `main/multibot.c` multi_send_robot_position | Forced robot position never marks the packet urgent (bitwise & instead of &&) |  | fixed |
@@ -2179,25 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0541. Reactor kill by player 0 shows the generic message instead of his name
-
-`main/multi.c` multi_send_destroy_controlcen, line 2091 · wrong drawing · multiplayer (not reachable now) · source: [DXX-Redux 9b59f1236](https://github.com/dxx-redux/dxx-redux/commit/9b59f1236d5f2272b83b692bc19f9a9beee96c80)
-
-collide.c:1129 calls it on the machine where the reactor dies with Objects[who].id, which can be another player. The test player > 0 excludes player 0 (the game's creator), so when he is the killer the other machine shows TXT_CONTROL_DESTROYED instead of '<name> has destroyed the control center'. The receiving side (multi_do_controlcen_destroy) has no such exclusion.
-
-Ours:
-```c
-if (player == Player_num)
-	HUD_init_message(TXT_YOU_DEST_CONTROL);
-else if ((player > 0) && (player < N_players))
-	HUD_init_message("%s %s", Players[player].callsign, TXT_HAS_DEST_CONTROL);
-```
-
-Proposed repair:
-```c
-else if ((player >= 0) && (player < N_players))
 ```
 
 ### C0536. Powerups changed into shield orbs keep the old type's size
@@ -4664,6 +4645,14 @@ The bound test is wallnum > Num_walls, so wallnum == Num_walls passes and Walls[
 Fixed by the commit "Terminate the description of save-game messages".
 
 memcpy copies 20 bytes into the uninitialised desc[25]; multi_save_game prints it with HUD_init_message("... '%s'"). A normal sender includes the NUL (the description is at most 19 characters), but a packet without one makes the HUD read the uninitialised bytes 20..24 and further up the stack. The file write itself takes exactly DESC_LENGTH = 20 bytes.
+
+### C0541. Reactor kill by player 0 shows the generic message instead of his name
+
+`main/multi.c` multi_send_destroy_controlcen, line 2091 · wrong drawing · multiplayer (not reachable now) · source: [DXX-Redux 9b59f1236](https://github.com/dxx-redux/dxx-redux/commit/9b59f1236d5f2272b83b692bc19f9a9beee96c80)
+
+Fixed by the commit "Name player 0 when he destroys the reactor".
+
+collide.c:1129 calls it on the machine where the reactor dies with Objects[who].id, which can be another player. The test player > 0 excludes player 0 (the game's creator), so when he is the killer the other machine shows TXT_CONTROL_DESTROYED instead of '<name> has destroyed the control center'. The receiving side (multi_do_controlcen_destroy) has no such exclusion.
 
 ### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
 
