@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-182 fixed, 155 open, 81 open and waiting for a decision.
+183 fixed, 154 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -243,7 +243,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0431 | `main/laser.c` do_laser_firing_player | After the GameTime wrap the first held trigger press does not fire | DXX-Rebirth | listed as BUGS.md section 3: main/game.c, GameTime |
 | B02 | `main/laser.c` do_laser_firing_player | Holding fire without energy gave a burst of shots on entering an energy centre | D1X bugfix | open, see REVIEW.md |
 | C0434 | `main/laser.c` do_laser_firing_player | Several primary shots in one frame charge energy for 1+2+...+N shots | DXX-Rebirth | fixed |
-| C0429 | `main/laser.c` create_smart_children | Smart missile children are aimed at cloaked players | DXX-Rebirth | open |
+| C0429 | `main/laser.c` create_smart_children | Smart missile children are aimed at cloaked players | DXX-Rebirth | fixed |
 | C0437 | `main/laser.c` do_missile_firing | Proximity bomb counter for net powerup drops carries over between games | DXX-Redux | open, see REVIEW.md |
 | C0472 | `main/lighting.c` apply_light | Dim dynamic lights flicker between single and double brightness every frame | DXX-Rebirth | open, see REVIEW.md |
 | C0461 | `main/lighting.c` cast_muzzle_flash_light | Stale robot muzzle flash lights up the next level after a load | DXX-Rebirth | fixed |
@@ -2291,32 +2291,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0429. Smart missile children are aimed at cloaked players
-
-`main/laser.c` create_smart_children, line 1293 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 8dfb4cde5](https://github.com/dxx-rebirth/dxx-rebirth/commit/8dfb4cde57fc91f6d7f85ad66a695a68e0c0fc6e)
-
-The target list skips cloaked robots but not cloaked players; only coop and team mates are skipped. In multiplayer a cloaked player gets smart blobs aimed and homed at him (other machines' object_is_trackable only checks the local player's cloak). In single player the boss of level 7 (robot 17, the only robot firing SMART_ID) also aims its blobs at a cloaked player, but object_is_trackable and find_homing_object_complete then refuse him, so they only fly in his initial direction.
-
-Ours:
-```c
-if ((((curobjp->type == OBJ_ROBOT) && (!curobjp->ctype.ai_info.CLOAKED)) || (curobjp->type == OBJ_PLAYER)) && (objnum != objp->ctype.laser_info.parent_num)) {
-...
-	if (curobjp->type == OBJ_PLAYER) 
-	{
-		if ((parent_type == OBJ_PLAYER) && (Game_mode & GM_MULTI_COOP))
-			continue;
-```
-
-Proposed repair:
-```c
-	if (curobjp->type == OBJ_PLAYER) 
-	{
-		if (Players[curobjp->id].flags & PLAYER_FLAGS_CLOAKED)
-			continue;
-		if ((parent_type == OBJ_PLAYER) && (Game_mode & GM_MULTI_COOP))
-			continue;
 ```
 
 ### C0470. Fireball object with a bad id reads light values past the Vclip table
@@ -5271,6 +5245,14 @@ The player/robot branch is chosen by the current type of the parent slot, not la
 Fixed by the commit "Charge energy once for each primary shot".
 
 rval adds 1 per pass of the loop, and each pass subtracts energy_used*rval, so N shots in one frame cost N*(N+1)/2 shots of energy. The loop makes more than one pass only when FrameTime is longer than fire_wait: stock data has 0.25 s for laser levels 1-2, 0.2 s for levels 3-4 and spreadfire, 0.15 s for plasma, so below about 4 to 7 frames per second (a slow machine such as the planned m68k build). Vulcan (energy 0) and fusion (energy 0, charged separately) are not affected. B02's burst on entering an energy centre also fires several shots in one frame and is charged the same way, until energy runs out.
+
+### C0429. Smart missile children are aimed at cloaked players
+
+`main/laser.c` create_smart_children, line 1293 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 8dfb4cde5](https://github.com/dxx-rebirth/dxx-rebirth/commit/8dfb4cde57fc91f6d7f85ad66a695a68e0c0fc6e)
+
+Fixed by the commit "Keep smart missile blobs off cloaked players".
+
+The target list skips cloaked robots but not cloaked players; only coop and team mates are skipped. In multiplayer a cloaked player gets smart blobs aimed and homed at him (other machines' object_is_trackable only checks the local player's cloak). In single player the boss of level 7 (robot 17, the only robot firing SMART_ID) also aims its blobs at a cloaked player, but object_is_trackable and find_homing_object_complete then refuse him, so they only fly in his initial direction.
 
 ### C0461. Stale robot muzzle flash lights up the next level after a load
 
