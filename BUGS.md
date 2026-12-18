@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-227 fixed, 108 open, 83 open and waiting for a decision.
+228 fixed, 107 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -195,7 +195,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0359 | `main/gamesave.c` load_game_data | Wall explosion still running at level change continues on the new level, corrupts segments | DXX-Rebirth | fixed |
 | C0333 | `main/gamesave.c` load_game_data | Door wall without a back wall or child segment makes door code write out of bounds | DXX-Rebirth | open |
 | C0334 | `main/gamesave.c` load_game_data | Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds | DXX-Rebirth | fixed |
-| C0378 | `main/gameseg.c` trace_segs | trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out | Chocolate Descent, DXX-Rebirth | open |
+| C0378 | `main/gameseg.c` trace_segs | trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out | Chocolate Descent, DXX-Rebirth | fixed |
 | C0373 | `main/gameseg.c` set_segment_depths | Automap reads Automap_visited[-2] at the exit side; other layouts write out of bounds | DXX-Rebirth | fixed |
 | C0374 | `main/gameseg.c` set_segment_depths | Segments over 255 steps away vanish from the automap and lose their visited flag | DXX-Rebirth | fixed |
 | C0383 | `main/gameseq.c` gameseq_init_network_players | Level with more than 8 player starts writes past Player_init and Players | DXX-Rebirth | fixed |
@@ -1872,34 +1872,6 @@ for (i=0; i<=Highest_segment_index; i++)
 		if (cs == -1 || Segments[c].sides[cs].wall_num == -1)
 			Segments[i].sides[j].wall_num = -1;
 	}
-```
-
-### C0378. trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out
-
-`main/gameseg.c` trace_segs, line 852 · crash or hang · normal play, 1.5 data · source: [Chocolate Descent c04984e22](https://github.com/InsanityBringer/ChocolateDescent/commit/c04984e22ab853f63da9274b912df8417cc008c1), [DXX-Rebirth dbf4d5583](https://github.com/dxx-rebirth/dxx-rebirth/commit/dbf4d55839212f652a5e7d5600853560ec7be35b)
-
-The only recursion limit is stackavail() < 1024, and our stackavail() (arch/dos/dos.c:113) always returns 64*1024, so it never fires; on DOS it ended deep recursion by returning oldsegnum. trace_segs has no visited marks: side_dists is local, so after A recurses into B, B can recurse back into A, which picks B again. That happens when both segments see the point behind their shared side: for a slightly bent two-face side whose bend is within PLANE_DIST_TOLERANCE both sides count as 'pokes in' and use 'behind either face', and a point far enough from the hinge between the two face planes is behind one face for A and behind the other for B. Choco removed the same check and got a reported stack overflow; whether stock levels and object positions produce such a point was not settled. Seen in the scripted play test: the unfixed game crashed on level 25 with a stack overflow from endless recursion in trace_segs.
-
-Ours:
-```c
-if (stackavail() < 1024) {		//if no debugging, we'll get past assert
-...
-	return oldsegnum;				//just say we're in this segment and be done with it
-}
-...
-check = trace_segs(p0,seg->children[biggest_side]);	//trace into adjacent segment
-```
-
-Proposed repair:
-```c
-int trace_segs(vms_vector *p0,int oldsegnum,int depth)
-...
-	if (depth > 1024)		/* replaces the stackavail() test */
-		return oldsegnum;
-...
-				check = trace_segs(p0,seg->children[biggest_side],depth+1);
-/* find_point_seg: */
-		newseg = trace_segs(p,segnum,0);
 ```
 
 ### C0394. Overlay texture number from the level file indexes TmapInfo out of bounds
@@ -3877,6 +3849,14 @@ expl_wall_list is cleared only by init_exploding_walls() in init_game() (game.c:
 Fixed by the commit "Keep wall trigger numbers inside Triggers".
 
 Walls[i].trigger (signed char) is copied from the file unchecked. check_trigger only tests -1, so values 100..127 or -2..-128 index past Triggers[100] in check_trigger_sub/do_link and are written by 'flags &= ~TRIGGER_ON'; values >= Num_triggers but < 100 use a stale trigger of an earlier level. Separately, in check_trigger the TRIGGER_ONE_SHOT path takes the back wall's trigger without a -1 test, so a one-shot trigger whose back wall has no trigger clears bit 16 in the byte at Triggers[-1].flags, memory before the array. No stock 1.5 level has a one-shot trigger (checked all 30 levels in DESCENT.HOG), so this needs custom levels.
+
+### C0378. trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out
+
+`main/gameseg.c` trace_segs, line 852 · crash or hang · normal play, 1.5 data · source: [Chocolate Descent c04984e22](https://github.com/InsanityBringer/ChocolateDescent/commit/c04984e22ab853f63da9274b912df8417cc008c1), [DXX-Rebirth dbf4d5583](https://github.com/dxx-rebirth/dxx-rebirth/commit/dbf4d55839212f652a5e7d5600853560ec7be35b)
+
+Fixed by the commit "Stop segment traces that go round in a circle".
+
+The only recursion limit is stackavail() < 1024, and our stackavail() (arch/dos/dos.c:113) always returns 64*1024, so it never fires; on DOS it ended deep recursion by returning oldsegnum. trace_segs has no visited marks: side_dists is local, so after A recurses into B, B can recurse back into A, which picks B again. That happens when both segments see the point behind their shared side: for a slightly bent two-face side whose bend is within PLANE_DIST_TOLERANCE both sides count as 'pokes in' and use 'behind either face', and a point far enough from the hinge between the two face planes is behind one face for A and behind the other for B. Choco removed the same check and got a reported stack overflow; whether stock levels and object positions produce such a point was not settled. Seen in the scripted play test: the unfixed game crashed on level 25 with a stack overflow from endless recursion in trace_segs.
 
 ### C0373. Automap reads Automap_visited[-2] at the exit side; other layouts write out of bounds
 
