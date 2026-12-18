@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-267 fixed, 77 open, 74 open and waiting for a decision.
+269 fixed, 75 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -209,7 +209,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | fixed |
 | C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | fixed |
 | C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | fixed |
-| C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | open |
+| C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | fixed |
 | C0404 | `main/gauges.c` hud_show_lives | Demo playback shows the lives left from the last game played | DXX-Rebirth | fixed |
 | C0398 | `main/gauges.c` add_points_to_score | Lives counter wraps from 255 to 0 | DXX-Redux | fixed |
 | C0403 | `main/gauges.c` hud_show_kill_list | Unterminated callsign from a damaged demo overflows the kill list name buffer | DXX-Rebirth | open |
@@ -371,7 +371,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0120 | `main/state.c` state_save_all_sub | Loading a game saved with the lunacy cheat on turns the difficulty into Insane |  | fixed |
 | C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | fixed |
 | C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | fixed |
-| C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | open |
+| C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | fixed |
 | C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | open |
 | C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | open |
 | C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | open |
@@ -1465,36 +1465,6 @@ if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
 ```
 
-### C0405. Bad primary weapon number from a savegame prints an uninitialised string
-
-`main/gauges.c` hud_show_weapons, line 948 · minor · damaged or hostile file · source: DXX-Rebirth, current code
-
-state.c:911 reads Primary_weapon as one byte from the savegame without a range check. The switch in hud_show_weapons has no default, so for a value above 4 weapon_str[32] stays uninitialised and gr_get_string_size/gr_printf read it until a zero byte. The same value has already been passed to select_weapon (state.c:914), which indexes weapon tables with it, so the range check belongs in state.c.
-
-Ours:
-```c
-switch (Primary_weapon) {
-	case 0:
-	...
-	case 4:
-		strcpy(weapon_str, TXT_W_FUSION_S);
-		break;
-	#endif
-}
-gr_get_string_size(weapon_str, &w, &h, &aw );
-```
-
-Proposed repair:
-```c
-/* state.c after fread of Primary_weapon / Secondary_weapon */
-if (Primary_weapon < 0 || Primary_weapon >= MAX_PRIMARY_WEAPONS)
-	Primary_weapon = 0;
-/* gauges.c switch */
-	default:
-		weapon_str[0] = 0;
-		break;
-```
-
 ### C0403. Unterminated callsign from a damaged demo overflows the kill list name buffer
 
 `main/gauges.c` hud_show_kill_list, line 2045 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 44d1924e9](https://github.com/dxx-rebirth/dxx-rebirth/commit/44d1924e96464f7f624c06467fbccaedbbf6304b)
@@ -2221,31 +2191,6 @@ Proposed repair:
 	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
 	for (i=0; i<MAX_HIGH_SCORES; i++)
 		Scores.stats[i].name[CALLSIGN_LEN] = 0;
-```
-
-### C0715. Difficulty and selected weapons from a savegame index tables out of bounds
-
-`main/state.c` state_restore_all_sub, line 918 · wrong game behaviour · damaged or hostile file · source: [DXX-Rebirth 6ab28cb8c](https://github.com/dxx-rebirth/dxx-rebirth/commit/6ab28cb8cb5132dbecb95b461c26c3274679dffa)
-
-Difficulty_level is read raw and later indexes the NDL=5 sized per-difficulty robot arrays (Robot_info[].firing_wait[Difficulty_level], rapidfire_count) and other tables; a value outside 0..4 reads neighbouring data. Primary_weapon and Secondary_weapon bytes go to select_weapon() unchecked and index the weapon tables there. Only a damaged or hand-made savegame triggers it. playsave.c reads saved_games[].difficulty_level of old pilot files the same way (not checked here).
-
-Ours:
-```c
-fread( &Primary_weapon, sizeof(byte), 1, fp );
-fread( &Secondary_weapon, sizeof(byte), 1, fp );
-
-select_weapon(Primary_weapon, 0, 0, 0);
-select_weapon(Secondary_weapon, 1, 0, 0);
-...
-fread( &Difficulty_level, sizeof(int), 1, fp );
-```
-
-Proposed repair:
-```c
-if ( Primary_weapon < 0 || Primary_weapon >= MAX_PRIMARY_WEAPONS ) Primary_weapon = 0;
-if ( Secondary_weapon < 0 || Secondary_weapon >= MAX_SECONDARY_WEAPONS ) Secondary_weapon = 0;
-...
-if ( Difficulty_level < 0 || Difficulty_level >= NDL ) Difficulty_level = 1;
 ```
 
 ### C0710. Object count from a savegame is not checked, overflows Objects[350]
@@ -3433,6 +3378,14 @@ Fixed by the commit "Restart the homing warning when GameTime goes back".
 
 Last_warning_beep_time[] is never reset. Loading a savegame sets GameTime to the saved value (state.c:873), demo playback to the demo's (newdemo.c:1956). If a homing missile beeped after the save was made, GameTime - Last_warning_beep_time is negative after loading and the beep stays silent until GameTime passes the old stamp, which is as long as the time played since that save.
 
+### C0405. Bad primary weapon number from a savegame prints an uninitialised string
+
+`main/gauges.c` hud_show_weapons, line 948 · minor · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Clamp weapons and difficulty read from a savegame", together with another entry.
+
+state.c:911 reads Primary_weapon as one byte from the savegame without a range check. The switch in hud_show_weapons has no default, so for a value above 4 weapon_str[32] stays uninitialised and gr_get_string_size/gr_printf read it until a zero byte. The same value has already been passed to select_weapon (state.c:914), which indexes weapon tables with it, so the range check belongs in state.c.
+
 ### C0404. Demo playback shows the lives left from the last game played
 
 `main/gauges.c` hud_show_lives, line 1080 · wrong drawing · demo file · source: [DXX-Rebirth 4504f3602](https://github.com/dxx-rebirth/dxx-rebirth/commit/4504f3602a4df16836736a87ebfb15fc19500f90)
@@ -4236,6 +4189,14 @@ mission is an uninitialised char[16] and fread copies 9 bytes. Our own saves wri
 Fixed by the commit "Reject savegames with a level outside the mission".
 
 current_level and next_level are read from the file and passed to StartNewLevelSub (and next_level to do_briefing_screens). LoadLevel only Asserts level_num <= Last_level && level_num >= Last_secret_level && level_num != 0, which NDEBUG removes, then takes Level_names[level_num-1] or Secret_level_names[-level_num-1]. 0, a value above Last_level or below Last_secret_level reads a name outside the loaded mission (or outside the arrays), and load_level is called with it. A savegame of a mission whose .msn later lost levels hits the same path with a stale name.
+
+### C0715. Difficulty and selected weapons from a savegame index tables out of bounds
+
+`main/state.c` state_restore_all_sub, line 918 · wrong game behaviour · damaged or hostile file · source: [DXX-Rebirth 6ab28cb8c](https://github.com/dxx-rebirth/dxx-rebirth/commit/6ab28cb8cb5132dbecb95b461c26c3274679dffa)
+
+Fixed by the commit "Clamp weapons and difficulty read from a savegame".
+
+Difficulty_level is read raw and later indexes the NDL=5 sized per-difficulty robot arrays (Robot_info[].firing_wait[Difficulty_level], rapidfire_count) and other tables; a value outside 0..4 reads neighbouring data. Primary_weapon and Secondary_weapon bytes go to select_weapon() unchecked and index the weapon tables there. Only a damaged or hand-made savegame triggers it. playsave.c reads saved_games[].difficulty_level of old pilot files the same way (not checked here).
 
 ### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
 

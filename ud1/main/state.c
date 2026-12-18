@@ -920,6 +920,10 @@ int state_restore_all_sub(char *filename, int multi)
 // Restore the weapon states
 	fread( &Primary_weapon, sizeof(byte), 1, fp );
 	fread( &Secondary_weapon, sizeof(byte), 1, fp );
+	if ( Primary_weapon < 0 || Primary_weapon >= MAX_PRIMARY_WEAPONS )
+		Primary_weapon = 0;
+	if ( Secondary_weapon < 0 || Secondary_weapon >= MAX_SECONDARY_WEAPONS )
+		Secondary_weapon = 0;
 
 	select_weapon(Primary_weapon, 0, 0, 0);
 	select_weapon(Secondary_weapon, 1, 0, 0);
@@ -927,6 +931,8 @@ int state_restore_all_sub(char *filename, int multi)
 // Restore the difficulty level
 	game_disable_cheats();
 	fread( &Difficulty_level, sizeof(int), 1, fp );
+	if ( Difficulty_level < 0 || Difficulty_level >= NDL )
+		Difficulty_level = 1;
 
 // Restore the cheats enabled flag
 	fread( &Cheats_enabled, sizeof(int), 1, fp );
