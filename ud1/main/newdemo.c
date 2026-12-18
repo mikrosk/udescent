@@ -854,7 +854,7 @@ FILE *outfile;
 
 int newdemo_get_percent_done()	{
 	if ( Newdemo_state == ND_STATE_PLAYBACK )	{
-		return (ftell(infile)*100)/Newdemo_size;
+		return ((long long)ftell(infile)*100)/Newdemo_size;
 	}
 	if ( Newdemo_state == ND_STATE_RECORDING )	{
 		return ftell(outfile);

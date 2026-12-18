@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-154 fixed, 183 open, 81 open and waiting for a decision.
+155 fixed, 182 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -308,7 +308,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B17 | `main/network.c` network_leave_game | A game that has ended stays in other people's join list | D1X bugfix | open, see REVIEW.md |
 | G07 | `main/network.c` network_do_frame | A silent player is removed after 10 seconds instead of 5 | D1X bugfix | open, see REVIEW.md |
 | G08 | `main/network.c` network_read_pdata_packet | Safety net for invisible ships removed | D1X bugfix | open, see REVIEW.md |
-| C0575 | `main/newdemo.c` newdemo_get_percent_done | Demo playback percentage wrong for demo files above about 43 MB | DXX-Rebirth | open |
+| C0575 | `main/newdemo.c` newdemo_get_percent_done | Demo playback percentage wrong for demo files above about 43 MB | DXX-Rebirth | fixed |
 | C0564 | `main/newdemo.c` my_extract_shortpos | Damaged demo: segment and side numbers index Segments/Walls without any check | DXX-Rebirth | open |
 | C0602 | `main/newdemo.c` newdemo_write | Write error while recording a demo recurses until the stack overflows | DXX-Rebirth | fixed |
 | C0572 | `main/newdemo.c` nd_read_string | Demo string length unchecked: HUD message or name overflows a stack buffer | DXX-Rebirth | open |
@@ -3541,22 +3541,6 @@ memset(&me, 0, sizeof(sequence_packet));
 /* same in network_wait_for_sync before me.type = PID_QUIT_JOINING */
 ```
 
-### C0575. Demo playback percentage wrong for demo files above about 43 MB
-
-`main/newdemo.c` newdemo_get_percent_done, line 857 · minor · long session · source: [DXX-Rebirth, since its first commit](https://github.com/dxx-rebirth/dxx-rebirth/blob/5bdea2b5a41e71a9e5315ed559f1b2021e1c0a98/main/newdemo.c)
-
-ftell() returns a 32 bit long; ftell*100 wraps (-fwrapv) above 2^31, but the division by the unsigned int Newdemo_size converts it to unsigned, so the value stays correct up to a product of 2^32, i.e. a file position of 42,949,672 bytes (not 21 MB as claimed). Beyond that the 'DEMO PLAYBACK (x% DONE)' text in game.c shows a wrong percentage. Display only.
-
-Ours:
-```c
-return (ftell(infile)*100)/Newdemo_size;
-```
-
-Proposed repair:
-```c
-return ftell(infile) / (Newdemo_size / 100 + 1);
-```
-
 ### C0564. Damaged demo: segment and side numbers index Segments/Walls without any check
 
 `main/newdemo.c` my_extract_shortpos, line 888 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
@@ -5909,6 +5893,14 @@ GM_NETWORK is 4; callers pass force 1 (multi_check_robot_timeout, multi_add_cont
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H05: "Sends uninitialised bytes in two packets". MAP.md H05 "Uninitialised stack bytes are sent in end-of-level and refusal packets" (Network, original main/network.c:1132 and 1074, D1X main/network.c:1285, confidence high): Only the sender's own row of the 8x8 kill table is filled, the remaining time is left unset for players no longer in the mine, and the refusal packet has no sender address. Receivers do not use these fields. D1X clears or fills them. The fix clears both packets with memset (network_send_endlevel_sub, network_dump_player at network.c:1074).
+
+### C0575. Demo playback percentage wrong for demo files above about 43 MB
+
+`main/newdemo.c` newdemo_get_percent_done, line 857 · minor · long session · source: [DXX-Rebirth, since its first commit](https://github.com/dxx-rebirth/dxx-rebirth/blob/5bdea2b5a41e71a9e5315ed559f1b2021e1c0a98/main/newdemo.c)
+
+Fixed by the commit "Show the demo playback percentage for large demos".
+
+ftell() returns a 32 bit long; ftell*100 wraps (-fwrapv) above 2^31, but the division by the unsigned int Newdemo_size converts it to unsigned, so the value stays correct up to a product of 2^32, i.e. a file position of 42,949,672 bytes (not 21 MB as claimed). Beyond that the 'DEMO PLAYBACK (x% DONE)' text in game.c shows a wrong percentage. Display only.
 
 ### C0602. Write error while recording a demo recurses until the stack overflows
 
