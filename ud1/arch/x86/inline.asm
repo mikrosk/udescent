@@ -170,6 +170,8 @@ inlret	macro	value
 
 ; void gr_linear_darken( ubyte * dest, int darkening_level, int count, ubyte * fade_table )
 	inl	gr_linear_darken, edi, eax, ecx, edx
+	test	ecx, ecx
+	jle	@gr_linear_darken_gld_done
 	xor	ebx, ebx
 	mov	bh, al
 @gr_linear_darken_gld_loop:
@@ -179,6 +181,7 @@ inlret	macro	value
 	inc	edi
 	dec	ecx
 	jnz	@gr_linear_darken_gld_loop
+@gr_linear_darken_gld_done:
 	inlret
 
 ; main/fvi.c
