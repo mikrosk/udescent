@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-215 fixed, 120 open, 83 open and waiting for a decision.
+216 fixed, 119 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -283,7 +283,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0511 | `main/multi.c` multi_do_controlcen_fire | Reactor-fire packet: gun number and parent object used unchecked | DXX-Rebirth | fixed |
 | C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | fixed |
 | C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | fixed |
-| C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | open |
+| C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | fixed |
 | C0541 | `main/multi.c` multi_send_destroy_controlcen | Reactor kill by player 0 shows the generic message instead of his name | DXX-Redux | open |
 | C0537 | `main/multi.c` multi_prep_level | Level with more than 8 player starts makes multi_prep_level write past Players[] | DXX-Rebirth | fixed |
 | C0536 | `main/multi.c` multi_prep_level | Powerups changed into shield orbs keep the old type's size | DXX-Rebirth | open |
@@ -2179,27 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0524. Save-game packet description not terminated before it is printed
-
-`main/multi.c` multi_do_save_game, line 1811 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 635ae0b59](https://github.com/dxx-rebirth/dxx-rebirth/commit/635ae0b5952e56c0f5671099271237d17d45adaf)
-
-memcpy copies 20 bytes into the uninitialised desc[25]; multi_save_game prints it with HUD_init_message("... '%s'"). A normal sender includes the NUL (the description is at most 19 characters), but a packet without one makes the HUD read the uninitialised bytes 20..24 and further up the stack. The file write itself takes exactly DESC_LENGTH = 20 bytes.
-
-Ours:
-```c
-char desc[25];
-...
-memcpy( desc, &buf[count], 20 );	count += 20;
-
-multi_save_game( slot, id, desc );
-```
-
-Proposed repair:
-```c
-memcpy( desc, &buf[count], 20 );	count += 20;
-desc[20] = 0;
 ```
 
 ### C0541. Reactor kill by player 0 shows the generic message instead of his name
@@ -4661,6 +4640,14 @@ powerup_type is a char (unsigned with -funsigned-char, 0..255) taken from the pa
 Fixed by the commit "Refuse hostage door messages for wall Num_walls".
 
 The bound test is wallnum > Num_walls, so wallnum == Num_walls passes and Walls[Num_walls] (an unused entry, possibly left from an earlier level) is checked for WALL_BLASTABLE and damaged through wall_damage with its stale segnum/sidenum. Needs a damaged or hostile packet; the sender only sends valid wall numbers.
+
+### C0524. Save-game packet description not terminated before it is printed
+
+`main/multi.c` multi_do_save_game, line 1811 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 635ae0b59](https://github.com/dxx-rebirth/dxx-rebirth/commit/635ae0b5952e56c0f5671099271237d17d45adaf)
+
+Fixed by the commit "Terminate the description of save-game messages".
+
+memcpy copies 20 bytes into the uninitialised desc[25]; multi_save_game prints it with HUD_init_message("... '%s'"). A normal sender includes the NUL (the description is at most 19 characters), but a packet without one makes the HUD read the uninitialised bytes 20..24 and further up the stack. The file write itself takes exactly DESC_LENGTH = 20 bytes.
 
 ### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
 
