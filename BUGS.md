@@ -3,13 +3,13 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-190 fixed, 147 open, 81 open and waiting for a decision.
+191 fixed, 146 open, 81 open and waiting for a decision.
 
 ## Index
 
 | ID | Where | What | Source | Status |
 |---|---|---|---|---|
-| C0048 | `2d/font.c` gr_internal_string0 | Text ending in '&' runs past its terminator and draws leftover bytes | DXX-Rebirth | open |
+| C0048 | `2d/font.c` gr_internal_string0 | Text ending in '&' runs past its terminator and draws leftover bytes | DXX-Rebirth | fixed |
 | C0045 | `2d/font.c` gr_init_font | Damaged font file corrupts memory: header size and offsets used unchecked | DXX-Rebirth | open |
 | A11 | `2d/linear.asm` gr_update_buffer_ | gr_update_buffer writes 4 bytes too far. Nothing calls it |  | fixed |
 | C0063 | `2d/pcx.c` pcx_read_bitmap | Picture buffer leaks when a truncated PCX fails to load | DXX-Rebirth | open, see REVIEW.md |
@@ -434,39 +434,6 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G24 | `vecmat/vecmat.asm` check_vec | C cross-product helper shrinks tiny vectors instead of enlarging them | D1X bugfix | open, see REVIEW.md |
 
 ## Open
-
-### C0048. Text ending in '&' runs past its terminator and draws leftover bytes
-
-`2d/font.c` gr_internal_string0, line 264 · wrong drawing · normal play, 1.5 data · source: DXX-Rebirth, current code
-
-All four string routines (gr_internal_string0, gr_internal_string0m, gr_internal_string_clipped, gr_internal_string_clipped_m) skip '&' and then use the next byte without testing it. If '&' is the last character, text_ptr lands on the NUL, get_char_width reads one byte past it, the NUL is drawn as a space, text_ptr++ steps past the terminator and while(*text_ptr) draws whatever follows until the next zero. The savegame description box (state.c, NM_TYPE_INPUT_MENU, no allowed-character filter, Shift-7 gives '&') writes only one NUL after the typed text, so typing a shorter description ending in '&' over an old one draws the rest of the old text (desc[i] is 36 bytes, read 20 from the file, the rest is stack). gr_string sized the string with gr_get_string_size, which stops at the NUL, so it picks the unclipped routine and the extra characters can run past the right edge into the next screen rows. '&' followed by '\n' also swallows the line break.
-
-Ours:
-```c
-underline = 0;
-if (*text_ptr == '&' )
-{
-	if ((r==FBASELINE+2) || (r==FBASELINE+3))
-		underline = 1;
-	text_ptr++;
-}
-
-get_char_width(text_ptr[0],text_ptr[1],&width,&spacing);
-```
-
-Proposed repair:
-```c
-underline = 0;
-if (*text_ptr == '&' )
-{
-	if ((r==FBASELINE+2) || (r==FBASELINE+3))
-		underline = 1;
-	text_ptr++;
-	if ((*text_ptr == 0) || (*text_ptr == '\n'))
-		continue;	// the loop test ends the string or handles the newline
-}
-(same change at the '&' test in the other three routines)
-```
 
 ### C0045. Damaged font file corrupts memory: header size and offsets used unchecked
 
@@ -4183,6 +4150,14 @@ Proposed repair:
 ```
 
 ## Fixed
+
+### C0048. Text ending in '&' runs past its terminator and draws leftover bytes
+
+`2d/font.c` gr_internal_string0, line 264 · wrong drawing · normal play, 1.5 data · source: DXX-Rebirth, current code
+
+Fixed by the commit "Stop text drawing at a trailing '&'".
+
+All four string routines (gr_internal_string0, gr_internal_string0m, gr_internal_string_clipped, gr_internal_string_clipped_m) skip '&' and then use the next byte without testing it. If '&' is the last character, text_ptr lands on the NUL, get_char_width reads one byte past it, the NUL is drawn as a space, text_ptr++ steps past the terminator and while(*text_ptr) draws whatever follows until the next zero. The savegame description box (state.c, NM_TYPE_INPUT_MENU, no allowed-character filter, Shift-7 gives '&') writes only one NUL after the typed text, so typing a shorter description ending in '&' over an old one draws the rest of the old text (desc[i] is 36 bytes, read 20 from the file, the rest is stack). gr_string sized the string with gr_get_string_size, which stops at the NUL, so it picks the unclipped routine and the extra characters can run past the right edge into the next screen rows. '&' followed by '\n' also swallows the line break.
 
 ### A11. gr_update_buffer writes 4 bytes too far. Nothing calls it
 
