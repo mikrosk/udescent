@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-318 fixed, 26 open, 74 open and waiting for a decision.
+319 fixed, 25 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -232,7 +232,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G02 | `main/laser.c` Laser_create_new | Multiplayer: overcharged fusion does up to double damage for D1X players | D1X bugfix | open, see REVIEW.md |
 | C0442 | `main/laser.c` Laser_create_new | Game hangs when a smart blob reuses the dead boss's object slot | Chocolate Descent, DXX-Rebirth | fixed |
 | C0449 | `main/laser.c` Laser_create_new | Robot homing missiles target object 0 and search for its type | DXX-Rebirth | fixed |
-| C0451 | `main/laser.c` Laser_create_new | Weapon flash_vclip above 69 in descent.pig indexes past Vclip | DXX-Rebirth | open |
+| C0451 | `main/laser.c` Laser_create_new | Weapon flash_vclip above 69 in descent.pig indexes past Vclip | DXX-Rebirth | fixed |
 | B01 | `main/laser.c` Laser_create_new | Shots could start on the far side of a closed door | D1X bugfix | fixed |
 | G03 | `main/laser.c` Laser_create_new | Proximity bombs are dropped 3 units further back | D1X bugfix | open, see REVIEW.md |
 | C0462 | `main/laser.c` object_is_trackable | Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored | DXX-Rebirth | fixed |
@@ -929,24 +929,6 @@ Proposed repair:
 	for (i=0; i<MAX_VERTICES_PER_SEGMENT; i++)
 		if ((ushort)Segments[segnum].verts[i] >= Num_vertices)
 			Error("Segment %d has bad vertex %d", segnum, Segments[segnum].verts[i]);
-```
-
-### C0451. Weapon flash_vclip above 69 in descent.pig indexes past Vclip
-
-`main/laser.c` Laser_create_new, line 331 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b78dde7dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/b78dde7dd0ee4a19472a68c553edda2c166402fd)
-
-flash_vclip is a signed byte from the weapon table in descent.pig (bm_read_all reads it unchecked) and is only compared with -1. A value of 70-127 passes to object_create_muzzle_flash, whose object_create_explosion_sub reads Vclip[vclip_type].play_time from beyond the 70 entry array, and the fireball keeps that id for drawing. Stock values are 11, 12, 14 and 15. What the drawing does with the garbage frame data was not traced (guess: wrong bitmap index, possible crash).
-
-Ours:
-```c
-if (Weapon_info[obj->id].flash_vclip > -1 )
-	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-Proposed repair:
-```c
-if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
-	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
 ```
 
 ### C0624. Damaged demo with two viewer records in a frame makes a segment list loop forever
@@ -2435,6 +2417,14 @@ Smart children are created with the smart missile as parent, and the loop follow
 Fixed by the commit "Choose a goal for homing weapons fired by robots".
 
 Laser_create_new_easy (robots, ai.c:1371) never sets track_goal, so obj_create's memset leaves it 0. Laser_do_weapon_sequence tracks object 0 when it is in the cone, and track_track_goal's robot branch then searches for objects of Objects[0].type. In all 30 stock levels object 0 is the player (type 4, id 0), so stock single player is right. In a user level whose object 0 is a robot or powerup, missiles of robot 16 (weapon 21) and robot 23 (weapon 28) home on that object or on objects of its type. In coop, object 0 is player 0's ship and may be a ghost.
+
+### C0451. Weapon flash_vclip above 69 in descent.pig indexes past Vclip
+
+`main/laser.c` Laser_create_new, line 331 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b78dde7dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/b78dde7dd0ee4a19472a68c553edda2c166402fd)
+
+Fixed by the commit "Ignore muzzle flash vclips past the vclip table".
+
+flash_vclip is a signed byte from the weapon table in descent.pig (bm_read_all reads it unchecked) and is only compared with -1. A value of 70-127 passes to object_create_muzzle_flash, whose object_create_explosion_sub reads Vclip[vclip_type].play_time from beyond the 70 entry array, and the fireball keeps that id for drawing. Stock values are 11, 12, 14 and 15. What the drawing does with the garbage frame data was not traced (guess: wrong bitmap index, possible crash).
 
 ### B01. Shots could start on the far side of a closed door
 
