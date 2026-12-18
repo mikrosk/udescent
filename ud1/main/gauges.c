@@ -1210,8 +1210,9 @@ void add_points_to_score(int points)
 		return;
 
 	if (Players[Player_num].score/EXTRA_SHIP_SCORE != prev_score/EXTRA_SHIP_SCORE) {
-		int snd;
-		Players[Player_num].lives += Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
+		int snd, lives;
+		lives = Players[Player_num].lives + Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
+		Players[Player_num].lives = (lives > 255) ? 255 : lives;
 		powerup_basic(20, 20, 20, 0, TXT_EXTRA_LIFE);
 		if ((snd=Powerup_info[POW_EXTRA_LIFE].hit_sound) > -1 )
 			digi_play_sample( snd, F1_0 );
@@ -1239,8 +1240,9 @@ void add_bonus_points_to_score(int points)
 		return;
 
 	if (Players[Player_num].score/EXTRA_SHIP_SCORE != prev_score/EXTRA_SHIP_SCORE) {
-		int snd;
-		Players[Player_num].lives += Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
+		int snd, lives;
+		lives = Players[Player_num].lives + Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
+		Players[Player_num].lives = (lives > 255) ? 255 : lives;
 		if ((snd=Powerup_info[POW_EXTRA_LIFE].hit_sound) > -1 )
 			digi_play_sample( snd, F1_0 );
 	}

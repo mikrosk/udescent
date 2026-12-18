@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-141 fixed, 194 open, 83 open and waiting for a decision.
+142 fixed, 193 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -211,7 +211,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | open |
 | C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | open |
 | C0404 | `main/gauges.c` hud_show_lives | Demo playback shows the lives left from the last game played | DXX-Rebirth | open |
-| C0398 | `main/gauges.c` add_points_to_score | Lives counter wraps from 255 to 0 | DXX-Redux | open |
+| C0398 | `main/gauges.c` add_points_to_score | Lives counter wraps from 255 to 0 | DXX-Redux | fixed |
 | C0403 | `main/gauges.c` hud_show_kill_list | Unterminated callsign from a damaged demo overflows the kill list name buffer | DXX-Rebirth | open |
 | C0400 | `main/gauges.c` draw_gauges | Cloak 'about to end' redraw test is not wrap safe | DXX-Rebirth | listed as BUGS.md section 3, row main/game.c, Game |
 | C0412 | `main/hud.c` HUD_render_message_frame | HUD message text containing '%' is re-used as printf format: garbage or crash | DXX-Rebirth | open |
@@ -2512,30 +2512,6 @@ Proposed repair:
 /* start of hud_show_lives() and sb_show_lives() */
 if (Newdemo_state == ND_STATE_PLAYBACK)
 	return;
-```
-
-### C0398. Lives counter wraps from 255 to 0
-
-`main/gauges.c` add_points_to_score, line 1214 · wrong game behaviour · third-party levels or missions · source: [DXX-Redux 9fd90f035](https://github.com/dxx-redux/dxx-redux/commit/9fd90f03513663ce1372c8cfa723b7a73c4219fa)
-
-player.lives is a ubyte. add_points_to_score, add_bonus_points_to_score (line 1243) and the extra life powerup (powerup.c:351) add lives without a limit. At 256 lives the count becomes 0: the HUD shows no ships, the end level ship bonus and the 'finished the game' checks that test lives are skipped, and the next death makes lives-- = 255 again. Needs 252 extra lives in one game (12.6 million points or many extra life powerups), so a user mission, not the stock one.
-
-Ours:
-```c
-Players[Player_num].lives += Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
-(powerup.c)
-Players[Player_num].lives++;
-```
-
-Proposed repair:
-```c
-{
-	int lives = Players[Player_num].lives + Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
-	Players[Player_num].lives = (lives > 255) ? 255 : lives;
-}
-(powerup.c)
-if (Players[Player_num].lives < 255)
-	Players[Player_num].lives++;
 ```
 
 ### C0403. Unterminated callsign from a damaged demo overflows the kill list name buffer
@@ -5940,6 +5916,14 @@ In an anarchy game a random respawn picks rand() % NumNetPlayerPositions; NumNet
 Fixed by the commit "Keep shots and matcens on respawn in a net game".
 
 StartLevel runs at level start and at every respawn (DoPlayerDead -> StartLevel(1)). It calls disable_matcens and clear_transient_objects(0) also in multiplayer, so on the respawning player's machine only, all weapons in flight (except proximity bombs), fireballs, debris and exploding objects of other players and robots vanish and matcens stop, while the other machines keep them. Multiplayer only.
+
+### C0398. Lives counter wraps from 255 to 0
+
+`main/gauges.c` add_points_to_score, line 1214 · wrong game behaviour · third-party levels or missions · source: [DXX-Redux 9fd90f035](https://github.com/dxx-redux/dxx-redux/commit/9fd90f03513663ce1372c8cfa723b7a73c4219fa)
+
+Fixed by the commit "Stop the lives counter at 255".
+
+player.lives is a ubyte. add_points_to_score, add_bonus_points_to_score (line 1243) and the extra life powerup (powerup.c:351) add lives without a limit. At 256 lives the count becomes 0: the HUD shows no ships, the end level ship bonus and the 'finished the game' checks that test lives are skipped, and the next death makes lives-- = 255 again. Needs 252 extra lives in one game (12.6 million points or many extra life powerups), so a user mission, not the stock one.
 
 ### P03. Pointer to history[-1] in the i-glasses head tracking filter
 
