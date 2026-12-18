@@ -605,7 +605,7 @@ void do_new_game_menu()
 	if (player_highest_level > 1) {
 		newmenu_item m[2];
 		char info_text[80];
-		char num_text[10];
+		char num_text[11];
 		int choice;
 
 try_again:

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-67 fixed, 270 open, 81 open and waiting for a decision.
+70 fixed, 267 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -164,7 +164,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G14 | `main/game.c` ReadControls | Camera can be rotated while the player is dead | D1X bugfix | open, see REVIEW.md |
 | B20 | `main/game.c` ReadControls | Typing a multiplayer message while dead ends the death sequence at once | D1X bugfix | open, see REVIEW.md |
 | C0314 | `main/game.c` ReadControls | Demo fast forward and rewind speed scales with the frame rate | DXX-Rebirth | open, see REVIEW.md |
-| C0311 | `main/game.c` ReadControls | Typing 10 characters into the level warp cheat writes past the stack buffer | DXX-Rebirth | open |
+| C0311 | `main/game.c` ReadControls | Typing 10 characters into the level warp cheat writes past the stack buffer | DXX-Rebirth | fixed |
 | C0310 | `main/game.c` ReadControls | After the turbo cheat the next key is compared with a byte past new_cheats | DXX-Rebirth | open |
 | M01 | `main/game.c` GameLoop | The game clock overflows after 9.1 hours of play | descent-source mailing list, 1998 | open |
 | C0299 | `main/game.c` GameLoop | After a demo the fusion cannon charges silently and never overcharges for a long time | DXX-Rebirth | open |
@@ -251,8 +251,8 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0470 | `main/lighting.c` set_dynamic_light | Fireball object with a bad id reads light values past the Vclip table | DXX-Rebirth | open |
 | C0469 | `main/lighting.c` compute_object_light | Object light ramps from a stale value after viewer change or slot reuse | DXX-Rebirth | open, see REVIEW.md |
 | C0477 | `main/menu.c` set_custom_detail_vars | Out-of-range detail values in descent.cfg index the detail tables out of bounds |  | open |
-| C0474 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp writes past a stack buffer | Chocolate Descent | open |
-| C0605 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp cheat writes past a stack buffer | DXX-Rebirth | open |
+| C0474 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp writes past a stack buffer | Chocolate Descent | fixed |
+| C0605 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp cheat writes past a stack buffer | DXX-Rebirth | fixed |
 | C0478 | `main/mission.c` mfgets | DOS line ends of mission files stay in mission name and hog file name | DXX-Rebirth, Chocolate Descent | open |
 | C0499 | `main/mission.c` mfgets | Mission file line starting with a NUL byte reads one byte before the buffer |  | open |
 | C0481 | `main/mission.c` get_value | Mission file line without '=' crashes the mission list | Chocolate Descent, DXX-Rebirth | open |
@@ -2562,25 +2562,6 @@ void check_rear_view()
 		return;		//the demo controls the rear view
 ```
 
-### C0311. Typing 10 characters into the level warp cheat writes past the stack buffer
-
-`main/game.c` ReadControls, line 2526 · memory or data corruption · normal play, 1.5 data · source: DXX-Rebirth, current code
-
-newmenu accepts a character while value < text_len, stores it at text[value++] and the terminator at text[value]. With char text[10] and text_len = 10, the tenth character goes to text[9] and the 0 to text[10], one byte past the array on the stack. Reached through the 'farmerjoe' cheat after cheats are enabled. The same pattern under KEY_ALTED+KEY_6 is in debug code that RELEASE compiles out.
-
-Ours:
-```c
-newmenu_item m;
-char text[10]="";
-...
-m.type=NM_TYPE_INPUT; m.text_len = 10; m.text = text;
-```
-
-Proposed repair:
-```c
-m.type=NM_TYPE_INPUT; m.text_len = sizeof(text)-1; m.text = text;
-```
-
 ### C0310. After the turbo cheat the next key is compared with a byte past new_cheats
 
 `main/game.c` ReadControls, line 2556 · minor · normal play, 1.5 data · source: [DXX-Rebirth c1e4e9c3d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c1e4e9c3d7a4c0b5b126f5b9a62645f3c4cce56c)
@@ -4124,59 +4105,6 @@ config.c, after parsing:
 if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 	Detail_level = NUM_DETAIL_LEVELS-2;
 and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
-```
-
-### C0474. Typing 10 digits for start level or level warp writes past a stack buffer
-
-`main/menu.c` do_new_game_menu, line 608 · memory or data corruption · normal play, 1.5 data · source: [Chocolate Descent adab76d9d](https://github.com/InsanityBringer/ChocolateDescent/commit/adab76d9d9b212324735b0e81ce851a10ec3f9a3)
-
-newmenu accepts a key while value < text_len and then stores text[value++]=ascii; text[value]=0. With text_len 10 and a 10 byte buffer, the 10th character puts the terminator at text[10], one byte past the array on the stack. Reached in the start level prompt of a new game (pilot with highest level > 1) and in the warp cheat of game.c (FINAL_CHEATS is #defined, char text[10] with text_len 10). The KEY_ALTED+KEY_6 copy (#ifndef FINAL_CHEATS), MENU_LOAD_LEVEL (only offered without RELEASE) and game.c num[16] (#ifndef NDEBUG) are compiled out or unreachable. What the zero byte overwrites depends on the stack layout.
-
-Ours:
-```c
-char num_text[10];
-...
-m[1].type=NM_TYPE_INPUT; m[1].text_len = 10; m[1].text = num_text;
-
-game.c:
-char text[10]="";
-...
-m.type=NM_TYPE_INPUT; m.text_len = 10; m.text = text;
-```
-
-Proposed repair:
-```c
-menu.c:  char num_text[11];
-game.c (warp cheat):  char text[11]="";
-```
-
-### C0605. Typing 10 digits for start level or level warp cheat writes past a stack buffer
-
-`main/menu.c` do_new_game_menu, line 615 · memory or data corruption · normal play, 1.5 data · source: [DXX-Rebirth e335cdacb](https://github.com/dxx-rebirth/dxx-rebirth/commit/e335cdacb3f5551fc0adb20b6de35fbc7739aaf3)
-
-newmenu_do accepts characters while value < text_len and then writes the terminator at text[value], so an input field needs text_len+1 bytes. do_new_game_menu (shown when player_highest_level > 1) gives num_text[10] with text_len 10, and the level warp cheat in ReadControls (game.c:2526, compiled because game.c defines FINAL_CHEATS) gives text[10] with text_len 10. Typing 10 characters writes the 0 terminator one byte past the array on the stack. The other fields (score_text[21]/10, state.c DESC_LENGTH-1, team names CALLSIGN_LEN+1, modem base[10]/9) are sized correctly; MENU_LOAD_LEVEL (menu.c:322) and game.c:2825 are compiled out by RELEASE/FINAL_CHEATS. Same finding as verified vg-17 C0474/C0475 and vg-10 C0311.
-
-Ours:
-```c
-/* newmenu.c newmenu_do3 */
-if ((ascii < 255 ) && (item[choice].value < item[choice].text_len ))
-...
-	item[choice].text[item[choice].value++] = ascii;
-	item[choice].text[item[choice].value] = 0;
-/* menu.c do_new_game_menu */
-char num_text[10];
-m[1].type=NM_TYPE_INPUT; m[1].text_len = 10; m[1].text = num_text;
-/* game.c ReadControls, cheat warp */
-char text[10]="";
-m.type=NM_TYPE_INPUT; m.text_len = 10; m.text = text;
-```
-
-Proposed repair:
-```c
-/* menu.c do_new_game_menu */
-char num_text[11];
-/* game.c ReadControls, cheat warp */
-char text[11]="";
 ```
 
 ### C0478. DOS line ends of mission files stay in mission name and hog file name
@@ -7391,6 +7319,14 @@ Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/game.c:1532: "CRUISE 0%" is drawn also when not cruising (only the position code was under "if (Cruise_speed > 0)"). The fix puts the gr_printf under the condition too.
 
+### C0311. Typing 10 characters into the level warp cheat writes past the stack buffer
+
+`main/game.c` ReadControls, line 2526 · memory or data corruption · normal play, 1.5 data · source: DXX-Rebirth, current code
+
+Fixed by the commit "Make room for the terminator of level inputs", together with another entry.
+
+newmenu accepts a character while value < text_len, stores it at text[value++] and the terminator at text[value]. With char text[10] and text_len = 10, the tenth character goes to text[9] and the 0 to text[10], one byte past the array on the stack. Reached through the 'farmerjoe' cheat after cheats are enabled. The same pattern under KEY_ALTED+KEY_6 is in debug code that RELEASE compiles out.
+
 ### P01. Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly
 
 `main/gamesave.c` load_game_data, line 1070
@@ -7446,6 +7382,22 @@ BUGS.md section 2 (faults of the original that DOS hid) row H04: "Unset variable
 Fixed by the commit "Keep the full age of a muzzle flash".
 
 time_since_flash is a short, but current_time - create_time is a fix from the real-time timer (arch/sdl/timer.c). The flash is only switched off by a rendered frame that sees 0x5555 <= diff <= 0x7FFF (0.33 to 0.5 s). If no frame is rendered in that window (pause or menu right after a shot, level change right after a shot, frames slower than 0.17 s), the diff truncated to 16 bits is negative (0x8000..0xFFFF) or small again (wraps every second), passes the < FLASH_LEN test, and apply_light gets (0x5555 - t)*9 = up to 491517 (7.5) instead of at most 196605 (3.0). The flash stays lit until a later frame happens to land in the 0.17 s window. Muzzle_data is also never cleared at level start, so a stale entry lights a segment number of the previous level.
+
+### C0474. Typing 10 digits for start level or level warp writes past a stack buffer
+
+`main/menu.c` do_new_game_menu, line 608 · memory or data corruption · normal play, 1.5 data · source: [Chocolate Descent adab76d9d](https://github.com/InsanityBringer/ChocolateDescent/commit/adab76d9d9b212324735b0e81ce851a10ec3f9a3)
+
+Fixed by the commit "Make room for the terminator of level inputs".
+
+newmenu accepts a key while value < text_len and then stores text[value++]=ascii; text[value]=0. With text_len 10 and a 10 byte buffer, the 10th character puts the terminator at text[10], one byte past the array on the stack. Reached in the start level prompt of a new game (pilot with highest level > 1) and in the warp cheat of game.c (FINAL_CHEATS is #defined, char text[10] with text_len 10). The KEY_ALTED+KEY_6 copy (#ifndef FINAL_CHEATS), MENU_LOAD_LEVEL (only offered without RELEASE) and game.c num[16] (#ifndef NDEBUG) are compiled out or unreachable. What the zero byte overwrites depends on the stack layout.
+
+### C0605. Typing 10 digits for start level or level warp cheat writes past a stack buffer
+
+`main/menu.c` do_new_game_menu, line 615 · memory or data corruption · normal play, 1.5 data · source: [DXX-Rebirth e335cdacb](https://github.com/dxx-rebirth/dxx-rebirth/commit/e335cdacb3f5551fc0adb20b6de35fbc7739aaf3)
+
+Fixed by the commit "Make room for the terminator of level inputs", together with another entry.
+
+newmenu_do accepts characters while value < text_len and then writes the terminator at text[value], so an input field needs text_len+1 bytes. do_new_game_menu (shown when player_highest_level > 1) gives num_text[10] with text_len 10, and the level warp cheat in ReadControls (game.c:2526, compiled because game.c defines FINAL_CHEATS) gives text[10] with text_len 10. Typing 10 characters writes the 0 terminator one byte past the array on the stack. The other fields (score_text[21]/10, state.c DESC_LENGTH-1, team names CALLSIGN_LEN+1, modem base[10]/9) are sized correctly; MENU_LOAD_LEVEL (menu.c:322) and game.c:2825 are compiled out by RELEASE/FINAL_CHEATS. Same finding as verified vg-17 C0474/C0475 and vg-10 C0311.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 
