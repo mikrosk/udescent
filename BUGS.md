@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-206 fixed, 129 open, 83 open and waiting for a decision.
+207 fixed, 128 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -272,7 +272,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W18 | `main/multi.c` multi_message_feedback | Player names copied into the 200 byte feedback_result without a bound |  | fixed |
 | C0528 | `main/multi.c` multi_message_feedback | Message feedback line with '%' in a name is used as printf format | DXX-Rebirth | fixed |
 | C0543 | `main/multi.c` multi_send_macro | Taunt macro without terminator from the pilot file overflows Network_message | DXX-Rebirth | fixed |
-| C0530 | `main/multi.c` multi_message_input_sub | Splitting an over-long chat line copies between overlapping parts with strcpy | DXX-Rebirth | open |
+| C0530 | `main/multi.c` multi_message_input_sub | Splitting an over-long chat line copies between overlapping parts with strcpy | DXX-Rebirth | fixed |
 | C0515 | `main/multi.c` multi_do_fire | Remote homing missiles chase the object with the sender's local number | DXX-Rebirth | open, see REVIEW.md |
 | C0518 | `main/multi.c` multi_do_message | Received chat text without terminator is read past its 35 byte field |  | fixed |
 | C0520 | `main/multi.c` multi_do_position | Position message: segment number used unchecked, also accepted in network games | DXX-Rebirth | open |
@@ -2179,30 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0530. Splitting an over-long chat line copies between overlapping parts with strcpy
-
-`main/multi.c` multi_message_input_sub, line 1121 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth cb53ce8c0](https://github.com/dxx-rebirth/dxx-rebirth/commit/cb53ce8c0e08b122cc5538fcea4a501738ee28fe)
-
-When a typed message reaches MAX_MESSAGE_LEN-2 characters, the text after the last space (ptext, inside Network_message) is moved to pcolon+1 or to the start of Network_message with strcpy; source and destination overlap, which strcpy does not allow (glibc's optimised copies may garble it). Also pcolon+1 drops the space after 'name:', so the continuation is sent as 'name:text'. Only reachable while typing in a multiplayer game.
-
-Ours:
-```c
-pcolon = strchr( Network_message, ':' );
-if ( pcolon )
-	strcpy( pcolon+1, ptext );
-else
-	strcpy( Network_message, ptext );
-```
-
-Proposed repair:
-```c
-pcolon = strchr( Network_message, ':' );
-if ( pcolon )
-	memmove( pcolon+1, ptext, strlen(ptext)+1 );
-else
-	memmove( Network_message, ptext, strlen(ptext)+1 );
 ```
 
 ### C0520. Position message: segment number used unchecked, also accepted in network games
@@ -4802,6 +4778,14 @@ feedback_result is assembled from Netgame.team_name and the callsigns of other p
 Fixed by the commit "Terminate taunt macros read from the pilot file".
 
 read_player_file reads each macro as a raw block of MAX_MESSAGE_LEN = 35 bytes (playsave.c:454) and never terminates it. multi_send_macro copies it with strcpy into Network_message[35] and prints it with '%s'; a damaged pilot file whose macro has no NUL makes strcpy run on into the next macro (or past the array for the 4th) and write past Network_message. Only reachable when the macro is sent in a multiplayer game.
+
+### C0530. Splitting an over-long chat line copies between overlapping parts with strcpy
+
+`main/multi.c` multi_message_input_sub, line 1121 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth cb53ce8c0](https://github.com/dxx-rebirth/dxx-rebirth/commit/cb53ce8c0e08b122cc5538fcea4a501738ee28fe)
+
+Fixed by the commit "Move the rest of a split chat line with memmove".
+
+When a typed message reaches MAX_MESSAGE_LEN-2 characters, the text after the last space (ptext, inside Network_message) is moved to pcolon+1 or to the start of Network_message with strcpy; source and destination overlap, which strcpy does not allow (glibc's optimised copies may garble it). Also pcolon+1 drops the space after 'name:', so the continuation is sent as 'name:text'. Only reachable while typing in a multiplayer game.
 
 ### C0518. Received chat text without terminator is read past its 35 byte field
 

@@ -1125,9 +1125,9 @@ void multi_message_input_sub( int key )
 						multi_sending_message = 1;
 						pcolon = strchr( Network_message, ':' );
 						if ( pcolon )
-							strcpy( pcolon+1, ptext );
+							memmove( pcolon+1, ptext, strlen(ptext)+1 );
 						else
-							strcpy( Network_message, ptext );
+							memmove( Network_message, ptext, strlen(ptext)+1 );
 						multi_message_index = strlen( Network_message );
 					} 
 				}
