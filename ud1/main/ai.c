@@ -812,6 +812,9 @@ void ai_turn_towards_vector(vms_vector *goal_vector, object *objp, fix rate)
 	vms_vector	new_fvec;
 	fix			dot;
 
+	if (rate == 0)
+		return;
+
 	if ((objp->id == BABY_SPIDER_ID) && (objp->type == OBJ_ROBOT)) {
 		physics_turn_towards_vector(goal_vector, objp, rate);
 		return;

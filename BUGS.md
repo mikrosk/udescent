@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-319 fixed, 25 open, 74 open and waiting for a decision.
+320 fixed, 24 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -67,7 +67,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0090 | `iff/iff.c` iff_parse_bitmap | IFF picture without CMAP chunk gets random colours | Chocolate Descent | fixed |
 | H22 | `iff/iff.c` iff_parse_bitmap | IFF reader passes an uninitialised width and height to the parser | D1X bugfix | fixed |
 | C0123 | `main/ai.c` init_ai_object | Robots reusing an object slot inherit the previous robot's AI timers and joint goals | DXX-Rebirth | fixed |
-| C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | open |
+| C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | fixed |
 | C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | fixed |
 | C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | fixed |
 | C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | fixed |
@@ -781,27 +781,6 @@ int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
 ```
 
-### C0108. Robot with turn_time 0 in a modified pig crashes with a division by zero
-
-`main/ai.c` ai_turn_towards_vector, line 824 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 47a4bb1ff](https://github.com/dxx-rebirth/dxx-rebirth/commit/47a4bb1ff11b8f558c900b3f1f2c0ef871d7c6c3)
-
-rate is always Robot_info[id].turn_time[...] (directly, or /2 in aipath.c:1118) and goes unchecked into fixdiv, whose idiv raises a divide error for 0 (and overflows for very small values). All 24 robots of the 1.5 pig have turn times 6553..52428 (read from DESCENT.PIG), so stock data is safe; D1 1.5 loads robot data only from descent.pig, so it takes a modified pig with a turn_time of 0 (or 1, halved to 0 in ai_follow_path).
-
-Ours:
-```c
-if (dot < (F1_0 - FrameTime/2)) {
-	fix	mag;
-	fix	new_scale = fixdiv(FrameTime * AI_TURN_SCALE, rate);
-```
-
-Proposed repair:
-```c
-	if (rate == 0)
-		return;
-
-	new_fvec = *goal_vector;
-```
-
 ### C0116. Damaged savegame: brain robot door side indexes side vertex table out of bounds
 
 `main/ai.c` do_ai_frame, line 3352 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9fdf6005d](https://github.com/dxx-rebirth/dxx-rebirth/commit/9fdf6005df970cad6fdbb2f545836ccf0ad6f03a)
@@ -1331,6 +1310,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and heig
 Fixed by the commit "Clear the AI state of a robot when it is created".
 
 Ai_local_info[] is never cleared (only written by init_ai_object field by field and by ai_restore_state); obj_create clears only the object. init_ai_object leaves next_fire, rapidfire_count, retry_count, consecutive_retries, wait_time, goal_segment (for normal behaviour), goal_angles, delta_angles, goal_state and achieved_state of the slot's previous occupant. It runs for matcen robots (fuelcen.c create_morph_robot), boss gate robots and, from level 2 on, for level robots in reused slots. do_silly_animation only rewrites goal_angles of a joint whose target differs from the current angle, so a joint with target 0 keeps the stale goal and ai_frame_animation turns it towards it until the next state change; stale achieved_state/next_fire/rapidfire_count change when the robot can first fire.
+
+### C0108. Robot with turn_time 0 in a modified pig crashes with a division by zero
+
+`main/ai.c` ai_turn_towards_vector, line 824 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 47a4bb1ff](https://github.com/dxx-rebirth/dxx-rebirth/commit/47a4bb1ff11b8f558c900b3f1f2c0ef871d7c6c3)
+
+Fixed by the commit "Do not turn robots whose turn time is zero".
+
+rate is always Robot_info[id].turn_time[...] (directly, or /2 in aipath.c:1118) and goes unchecked into fixdiv, whose idiv raises a divide error for 0 (and overflows for very small values). All 24 robots of the 1.5 pig have turn times 6553..52428 (read from DESCENT.PIG), so stock data is safe; D1 1.5 loads robot data only from descent.pig, so it takes a modified pig with a turn_time of 0 (or 1, halved to 0 in ai_follow_path).
 
 ### C0121. Robot AI state out of range in a savegame reads past the animation tables
 
