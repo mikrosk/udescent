@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-130 fixed, 207 open, 81 open and waiting for a decision.
+131 fixed, 206 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -85,7 +85,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0141 | `main/ai.c` set_player_awareness_all | Dead robots read New_awareness[-1] every frame | DXX-Rebirth, DXX-Retro | open |
 | C0105 | `main/ai.c` ai_restore_state | Boss loses its looping presence sound after loading a savegame until it teleports | DXX-Rebirth | open |
 | C0151 | `main/aipath.c` create_path_points | Robot path search through a door on an unconnected side writes visited[-1/-2] | DXX-Rebirth | open |
-| C0147 | `main/aipath.c` create_path_points | Path search reads seg_queue[-1] from the stack when nothing was queued | DXX-Rebirth, Chocolate Descent | open |
+| C0147 | `main/aipath.c` create_path_points | Path search reads seg_queue[-1] from the stack when nothing was queued | DXX-Rebirth, Chocolate Descent | fixed |
 | C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | open |
 | C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | fixed |
 | C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | fixed |
@@ -1552,41 +1552,6 @@ int	this_seg = segp->children[snum];
 if (this_seg < 0)
 	continue;
 if ((WALL_IS_DOORWAY(segp, snum) & WID_FLY_FLAG) || (ai_door_is_openable(objp, segp, snum))) {
-```
-
-### C0147. Path search reads seg_queue[-1] from the stack when nothing was queued
-
-`main/aipath.c` create_path_points, line 330 · minor · normal play, 1.5 data · source: [DXX-Rebirth c298eb435](https://github.com/dxx-rebirth/dxx-rebirth/commit/c298eb4351a30d66418bb3cde45caee627a70df9), [DXX-Rebirth 2196bdae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2196bdae0d0f9cd7fe93dad97efadda63eb5747b), [Chocolate Descent 55580d2f7](https://github.com/InsanityBringer/ChocolateDescent/commit/55580d2f74db58a360ad7fb4b8d89f9bf85ea052)
-
-qtail stays 0 when start_seg == end_seg (station robot calling create_path_to_station in its hide segment from move_object_to_goal, robot in the player's segment) or when the start segment has no passable unvisited side. Then seg_queue[qtail-1] and seg_queue[--qtail] read index -1, stack memory below the array, before the qtail<0 test. With an unreachable goal end_seg is set from that slot and compared with the same slot, so the result is a 1 point path; with start == end the result is -1 with 0 points or a 1 point path depending on the stack content. Callers treat both as path_length < 2, so no gameplay effect was found; it is an out of bounds read on every such call. The parent walk at line 365 always finds its parent and is fine.
-
-Ours:
-```c
-if (qhead >= qtail) {
-	end_seg = seg_queue[qtail-1].end;
-	break;
-}
-...
-while (seg_queue[--qtail].end != end_seg)
-	if (qtail < 0) {
-		return -1;
-	}
-```
-
-Proposed repair:
-```c
-if (qhead >= qtail) {
-	if (qtail > 0)
-		end_seg = seg_queue[qtail-1].end;
-	break;
-}
-...
-if (qtail == 0)
-	qtail = -1;		//	nothing queued, the path is start_seg alone
-else
-	while (seg_queue[--qtail].end != end_seg)
-		if (qtail <= 0)
-			return -1;
 ```
 
 ### C0143. Station robot reads Point_segs[-2] or [-1] after its path is reset
@@ -5779,6 +5744,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and heig
 Fixed by the commit "Drop pending awareness events at level start".
 
 Awareness events are queued during object_move_all (robots firing, weapon hits) and processed by do_ai_frame_all later in the same frame. When the level ends during the move (GameLoop returns when Endlevel_sequence starts, and an exit trigger ends the level in the move as well) or the game is left or restored, the queued events stay. Nothing clears Num_awareness_events at level start, so the first do_ai_frame_all of the next level runs pae_aux on the old segment numbers and alerts robots around those segment numbers in the new level (or walks stale segment data above Highest_segment_index).
+
+### C0147. Path search reads seg_queue[-1] from the stack when nothing was queued
+
+`main/aipath.c` create_path_points, line 330 · minor · normal play, 1.5 data · source: [DXX-Rebirth c298eb435](https://github.com/dxx-rebirth/dxx-rebirth/commit/c298eb4351a30d66418bb3cde45caee627a70df9), [DXX-Rebirth 2196bdae0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2196bdae0d0f9cd7fe93dad97efadda63eb5747b), [Chocolate Descent 55580d2f7](https://github.com/InsanityBringer/ChocolateDescent/commit/55580d2f74db58a360ad7fb4b8d89f9bf85ea052)
+
+Fixed by the commit "Do not read before the path search queue".
+
+qtail stays 0 when start_seg == end_seg (station robot calling create_path_to_station in its hide segment from move_object_to_goal, robot in the player's segment) or when the start segment has no passable unvisited side. Then seg_queue[qtail-1] and seg_queue[--qtail] read index -1, stack memory below the array, before the qtail<0 test. With an unreachable goal end_seg is set from that slot and compared with the same slot, so the result is a 1 point path; with start == end the result is -1 with 0 points or a 1 point path depending on the stack content. Callers treat both as path_length < 2, so no gameplay effect was found; it is an out of bounds read on every such call. The parent walk at line 365 always finds its parent and is fine.
 
 ### C0146. Path-following robots turn their velocity faster at high frame rates
 

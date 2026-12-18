@@ -327,7 +327,8 @@ if ((objp->type == OBJ_ROBOT) && (objp->ctype.ai_info.behavior == AIB_RUN_FROM))
 
 		if (qhead >= qtail) {
 			//	Couldn't get to goal, return a path as far as we got, which probably acceptable to the unparticular caller.
-			end_seg = seg_queue[qtail-1].end;
+			if (qtail > 0)
+				end_seg = seg_queue[qtail-1].end;
 			break;
 		}
 
@@ -339,13 +340,16 @@ cpp_done1: ;
 	}	//	while (cur_seg ...
 
 	//	Set qtail to the segment which ends at the goal.
-	while (seg_queue[--qtail].end != end_seg)
-		if (qtail < 0) {
-			// mprintf((0, "\nNo path!\n"));
-			// printf("UNABLE TO FORM PATH");
-			// Int3();
-			return -1;
-		}
+	if (qtail == 0)
+		qtail = -1;		//	Nothing queued, the path is start_seg alone.
+	else
+		while (seg_queue[--qtail].end != end_seg)
+			if (qtail <= 0) {
+				// mprintf((0, "\nNo path!\n"));
+				// printf("UNABLE TO FORM PATH");
+				// Int3();
+				return -1;
+			}
 
 //printf("Object #%3i, start: %3i ", objp-Objects, psegs-Point_segs);
 	while (qtail >= 0) {
