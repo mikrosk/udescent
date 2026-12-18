@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-271 fixed, 73 open, 74 open and waiting for a decision.
+272 fixed, 72 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -375,7 +375,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | fixed |
 | C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | open |
 | C0719 | `main/state.c` state_restore_all_sub | Savegame object segments, wall count and wall records are used unchecked | Chocolate Descent | fixed |
-| C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | open |
+| C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | fixed |
 | C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | open |
 | C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | fixed |
 | C0732 | `main/switch.c` do_link | Trigger links with bad segment or side numbers index out of bounds | DXX-Rebirth | open |
@@ -2214,29 +2214,6 @@ after the object loop, for each object != OBJ_NONE:
  if (obj->control_type==CT_AI && (obj->ctype.ai_info.CURRENT_STATE >= AI_MAX_STATE || obj->ctype.ai_info.GOAL_STATE >= AI_MAX_STATE))
   obj->ctype.ai_info.CURRENT_STATE = obj->ctype.ai_info.GOAL_STATE = AIS_REST;
 (same pattern for vclip_num, type)
-```
-
-### C0711. Door and trigger counts from a savegame overflow ActiveDoors and Triggers
-
-`main/state.c` state_restore_all_sub, line 1002 · crash or hang · damaged or hostile file · source: [Chocolate Descent 29f95cedd](https://github.com/InsanityBringer/ChocolateDescent/commit/29f95ceddc1c61d9f8828e75d703cdcb3e8afea8)
-
-Num_open_doors and Num_triggers are taken from the file and used as fread lengths into ActiveDoors[MAX_DOORS] and Triggers[MAX_TRIGGERS=100] with no check; a larger value overwrites the following globals, and the bad counts stay in use for the rest of the level (wall_frame_process, triggers_frame_process loop over them). A negative count gives a huge size_t length to fread. Only a damaged or hand-made savegame triggers it.
-
-Ours:
-```c
-fread( &i, sizeof(int), 1, fp );
-Num_open_doors = i;
-fread( ActiveDoors, sizeof(active_door)*Num_open_doors, 1, fp );
-...
-fread( &Num_triggers, sizeof(int), 1, fp );
-fread( Triggers, sizeof(trigger)*Num_triggers, 1, fp );
-```
-
-Proposed repair:
-```c
-if ( i < 0 || i > MAX_DOORS ) Error( "Bad door count in saved game" );
-...
-if ( Num_triggers < 0 || Num_triggers > MAX_TRIGGERS ) Error( "Bad trigger count in saved game" );
 ```
 
 ### C0718. Matcen and fuel centre counts from a savegame overflow their arrays
@@ -4165,6 +4142,14 @@ i is read from the file and fread copies sizeof(object)*i bytes into Objects[MAX
 Fixed by the commit "Check savegame object segments and walls".
 
 The only validation of the object segnums, Num_walls and the wall records is the Saturn heuristic; once BogusSaturnShit is set it is skipped. Then obj_link(i,segnum) runs with any segnum (writes Segments[segnum].objects out of bounds) and fread copies sizeof(wall)*Num_walls bytes into Walls[MAX_WALLS=175] for any count. A damaged file that trips the heuristic once (one bad segnum) reaches both. (The reread in the Destination Saturn layout that this finding first described is gone from the tree; the three checks are now plain rejections.)
+
+### C0711. Door and trigger counts from a savegame overflow ActiveDoors and Triggers
+
+`main/state.c` state_restore_all_sub, line 1002 · crash or hang · damaged or hostile file · source: [Chocolate Descent 29f95cedd](https://github.com/InsanityBringer/ChocolateDescent/commit/29f95ceddc1c61d9f8828e75d703cdcb3e8afea8)
+
+Fixed by the commit "Reject savegames with bad door or trigger counts".
+
+Num_open_doors and Num_triggers are taken from the file and used as fread lengths into ActiveDoors[MAX_DOORS] and Triggers[MAX_TRIGGERS=100] with no check; a larger value overwrites the following globals, and the bad counts stay in use for the rest of the level (wall_frame_process, triggers_frame_process loop over them). A negative count gives a huge size_t length to fread. Only a damaged or hand-made savegame triggers it.
 
 ### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
 

@@ -983,11 +983,15 @@ int state_restore_all_sub(char *filename, int multi)
 	
 		//Restore door info
 		fread( &i, sizeof(int), 1, fp );
+		if ( i < 0 || i > MAX_DOORS )
+			Error( "Bad door count %d in saved game", i );
 		Num_open_doors = i;
 		fread( ActiveDoors, sizeof(active_door)*Num_open_doors, 1, fp );
 	
 		//Restore trigger info
 		fread( &Num_triggers, sizeof(int), 1, fp );
+		if ( Num_triggers < 0 || Num_triggers > MAX_TRIGGERS )
+			Error( "Bad trigger count %d in saved game", Num_triggers );
 		fread( Triggers, sizeof(trigger)*Num_triggers, 1, fp );
 	
 		//Restore tmap info
