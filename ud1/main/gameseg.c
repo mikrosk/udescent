@@ -204,7 +204,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <malloc.h>	//for stackavail()
 #include <string.h>	//	for memset()
 
 #include "inferno.h"
@@ -841,7 +840,8 @@ int check_segment_connections(void)
 
 //figure out what seg the given point is in, tracing through segments
 //returns segment number, or -1 if can't find segment
-int trace_segs(vms_vector *p0,int oldsegnum)
+//depth is the number of segments traced through before oldsegnum
+int trace_segs(vms_vector *p0,int oldsegnum,int depth)
 {
 	int centermask;
 	segment *seg;
@@ -849,7 +849,8 @@ int trace_segs(vms_vector *p0,int oldsegnum)
 
 	Assert((oldsegnum <= Highest_segment_index) && (oldsegnum >= 0));
 
-	if (stackavail() < 1024) {		//if no debugging, we'll get past assert
+	//a trace that has passed more segments than the mine has goes round in a circle
+	if (depth > Highest_segment_index) {		//if no debugging, we'll get past assert
 
 		#ifndef NDEBUG
 		if (!Doing_lighting_hack_flag)
@@ -892,7 +893,7 @@ int trace_segs(vms_vector *p0,int oldsegnum)
 
 				side_dists[biggest_side] = 0;
 
-				check = trace_segs(p0,seg->children[biggest_side]);	//trace into adjacent segment
+				check = trace_segs(p0,seg->children[biggest_side],depth+1);	//trace into adjacent segment
 
 				if (check != -1)		//we've found a segment
 					return check;	
@@ -922,7 +923,7 @@ int find_point_seg(vms_vector *p,int segnum)
 	Assert((segnum <= Highest_segment_index) && (segnum >= -1));
 
 	if (segnum != -1) {
-		newseg = trace_segs(p,segnum);
+		newseg = trace_segs(p,segnum,0);
 
 		if (newseg != -1)			//we found a segment!
 			return newseg;
