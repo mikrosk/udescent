@@ -920,7 +920,9 @@ int load_game_data(CFILE *LoadFile)
 		Current_level_name[0]=0;
 
 	if (game_top_fileinfo.fileinfo_version >= 19) {	//load pof names
-		cfread(&N_save_pof_names,2,1,LoadFile);
+		N_save_pof_names = read_short(LoadFile);
+		if (N_save_pof_names < 0 || N_save_pof_names > MAX_POLYGON_MODELS)
+			N_save_pof_names = 0;
 		cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
 	}
 

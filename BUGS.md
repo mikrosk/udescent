@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-251 fixed, 93 open, 74 open and waiting for a decision.
+252 fixed, 92 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -180,7 +180,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | open |
 | C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | open |
 | C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | fixed |
-| C0325 | `main/gamesave.c` load_game_data | POF name count from the level file overruns Save_pof_names | Chocolate Descent, DXX-Redux, DXX-Rebirth | open |
+| C0325 | `main/gamesave.c` load_game_data | POF name count from the level file overruns Save_pof_names | Chocolate Descent, DXX-Redux, DXX-Rebirth | fixed |
 | C0357 | `main/gamesave.c` load_game_data | Level pof name count and model numbers unchecked: global overrun and out-of-range name read | DXX-Rebirth | open |
 | C0324 | `main/gamesave.c` load_game_data | Level with too many objects, walls, doors, triggers or matcens overruns the global arrays | Chocolate Descent, DXX-Redux | fixed |
 | C0783 | `main/gamesave.c` load_game_data | Level with more than 175 walls overwrites memory behind Walls[] while loading | DXX-Rebirth, DXX-Redux | fixed |
@@ -1432,31 +1432,6 @@ if (obj->rtype.pobj_info.model_num < 0 || obj->rtype.pobj_info.model_num >= N_po
 /* load_game_data, after reading each wall */
 if (Walls[i].clip_num >= Num_wall_anims || Walls[i].clip_num < -1)
 	Walls[i].clip_num = -1;
-```
-
-### C0325. POF name count from the level file overruns Save_pof_names
-
-`main/gamesave.c` load_game_data, line 912 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 71de2495c](https://github.com/InsanityBringer/ChocolateDescent/commit/71de2495c57e1818688af8383a3749156834228e), [Chocolate Descent e9d5d893a](https://github.com/InsanityBringer/ChocolateDescent/commit/e9d5d893a4316fec6ccf29a0ca78234c746f5602), [DXX-Redux 3d4c58dd4](https://github.com/dxx-redux/dxx-redux/commit/3d4c58dd412004f1c55ada6dd206fa5bc25eb227), [DXX-Redux 0613a7a65](https://github.com/dxx-redux/dxx-redux/commit/0613a7a656acfe562d3123053bed62007d5e0ee6), [DXX-Rebirth da7fd5733](https://github.com/dxx-rebirth/dxx-rebirth/commit/da7fd57332bc8ca4ee3979af6c101a06f224982a), [DXX-Rebirth 8b713978f](https://github.com/dxx-rebirth/dxx-rebirth/commit/8b713978fcdbb0433ddcb57387f19fee565f9fdd)
-
-N_save_pof_names is filled by a 2 byte cfread and used as the byte multiplier of cfread into Save_pof_names[85][13]. On x86 the upper half of the int stays 0, so the count is 0..65535. cfread only refuses when count*13 goes past the end of the level entry, so any count from 86 up to the remaining file size / 13 (a few thousand for a normal level) writes past the array into the following globals. The DMB beta/GUILE/SPIKE text values 0x614d/0x5547/0x5053 need 267-324 KB left in the file, so cfread refuses them in our code (no overflow; Save_pof_names keeps the previous level's names, which verify_object then uses). On big endian (m68k) the 2 bytes land in the upper half of the int: see the byte order finding.
-
-Ours:
-```c
-if (game_top_fileinfo.fileinfo_version >= 19) {	//load pof names
-	cfread(&N_save_pof_names,2,1,LoadFile);
-	cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
-}
-```
-
-Proposed repair:
-```c
-if (game_top_fileinfo.fileinfo_version >= 19) {	//load pof names
-	N_save_pof_names = read_short(LoadFile);
-	if (N_save_pof_names < 0 || N_save_pof_names > MAX_POLYGON_MODELS)
-		N_save_pof_names = 0;	//DMB beta, GUILE, SPIKE store text here
-	else
-		cfread(Save_pof_names,13,N_save_pof_names,LoadFile);
-}
 ```
 
 ### C0357. Level pof name count and model numbers unchecked: global overrun and out-of-range name read
@@ -3605,6 +3580,14 @@ read_object never writes matcen_creator and reset_objects/init_objects do not cl
 Fixed by the commit "Bound the level name read from a level file".
 
 For level version >= 14 the name is copied with cfgetc until a 0 byte into Current_level_name[LEVEL_NAME_LEN=36] (gameseq.c) without a bound, so a name of 36 or more characters writes past the array into the next globals. At end of file cfgetc returns EOF (-1), stored as 0xff (char is unsigned) which is not 0, so the loop never ends and writes 0xff until it faults. Stock names are 6-19 characters.
+
+### C0325. POF name count from the level file overruns Save_pof_names
+
+`main/gamesave.c` load_game_data, line 912 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 71de2495c](https://github.com/InsanityBringer/ChocolateDescent/commit/71de2495c57e1818688af8383a3749156834228e), [Chocolate Descent e9d5d893a](https://github.com/InsanityBringer/ChocolateDescent/commit/e9d5d893a4316fec6ccf29a0ca78234c746f5602), [DXX-Redux 3d4c58dd4](https://github.com/dxx-redux/dxx-redux/commit/3d4c58dd412004f1c55ada6dd206fa5bc25eb227), [DXX-Redux 0613a7a65](https://github.com/dxx-redux/dxx-redux/commit/0613a7a656acfe562d3123053bed62007d5e0ee6), [DXX-Rebirth da7fd5733](https://github.com/dxx-rebirth/dxx-rebirth/commit/da7fd57332bc8ca4ee3979af6c101a06f224982a), [DXX-Rebirth 8b713978f](https://github.com/dxx-rebirth/dxx-rebirth/commit/8b713978fcdbb0433ddcb57387f19fee565f9fdd)
+
+Fixed by the commit "Limit the POF name count read from a level file".
+
+N_save_pof_names is filled by a 2 byte cfread and used as the byte multiplier of cfread into Save_pof_names[85][13]. On x86 the upper half of the int stays 0, so the count is 0..65535. cfread only refuses when count*13 goes past the end of the level entry, so any count from 86 up to the remaining file size / 13 (a few thousand for a normal level) writes past the array into the following globals. The DMB beta/GUILE/SPIKE text values 0x614d/0x5547/0x5053 need 267-324 KB left in the file, so cfread refuses them in our code (no overflow; Save_pof_names keeps the previous level's names, which verify_object then uses). On big endian (m68k) the 2 bytes land in the upper half of the int: see the byte order finding.
 
 ### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
 
