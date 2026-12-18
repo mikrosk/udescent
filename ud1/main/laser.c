@@ -520,8 +520,12 @@ int object_is_trackable(int track_goal, object *tracker)
 
 	objp = &Objects[track_goal];
 
+	//	Don't track a dead player.
+	if (objp->type == OBJ_GHOST)
+		return 0;
+
 	//	Don't track player if he's cloaked.
-	if ((track_goal == Players[Player_num].objnum) && (Players[Player_num].flags & PLAYER_FLAGS_CLOAKED))
+	if ((objp->type == OBJ_PLAYER) && (Players[objp->id].flags & PLAYER_FLAGS_CLOAKED))
 		return 0;
 
 	//	Can't track AI object if he's cloaked.

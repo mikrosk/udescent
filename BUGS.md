@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-179 fixed, 158 open, 81 open and waiting for a decision.
+180 fixed, 157 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -235,7 +235,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0451 | `main/laser.c` Laser_create_new | Weapon flash_vclip above 69 in descent.pig indexes past Vclip | DXX-Rebirth | open |
 | B01 | `main/laser.c` Laser_create_new | Shots could start on the far side of a closed door | D1X bugfix | open, see REVIEW.md |
 | G03 | `main/laser.c` Laser_create_new | Proximity bombs are dropped 3 units further back | D1X bugfix | open, see REVIEW.md |
-| C0462 | `main/laser.c` object_is_trackable | Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored | DXX-Rebirth | open |
+| C0462 | `main/laser.c` object_is_trackable | Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored | DXX-Rebirth | fixed |
 | C0467 | `main/laser.c` track_track_goal | Re-search of a missile follows the current occupant of reused parent and goal slots | DXX-Rebirth | open |
 | C0458 | `main/laser.c` Laser_do_weapon_sequence | A homing target found by the re-search is forgotten after one frame | DXX-Rebirth | open, see REVIEW.md |
 | B05 | `main/laser.c` Laser_do_weapon_sequence | Homing missiles turn faster at higher frame rates (D1X's fix has no effect) | D1X bugfix | open, see REVIEW.md |
@@ -2291,33 +2291,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0462. Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored
-
-`main/laser.c` object_is_trackable, line 502 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 84182f2b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/84182f2b69e35cb7186b69b582f830bf4c1beb97)
-
-In coop object_is_trackable returns 0 for every homing weapon, also robot-fired ones, so those steer only on the 1 in 4 frames where track_track_goal searches again. The cloak test only looks at the local player, so on other machines a missile keeps tracking a cloaked remote player while his own machine drops it, and missiles keep tracking OBJ_GHOST objects (dead or departed players), since there is no type check.
-
-Ours:
-```c
-if (Game_mode & GM_MULTI_COOP)
-	return 0;
-...
-if ((track_goal == Players[Player_num].objnum) && (Players[Player_num].flags & PLAYER_FLAGS_CLOAKED))
-	return 0;
-```
-
-Proposed repair:
-```c
-if ((Game_mode & GM_MULTI_COOP) && (tracker->ctype.laser_info.parent_type == OBJ_PLAYER))
-	return 0;
-
-objp = &Objects[track_goal];
-if (objp->type == OBJ_GHOST)
-	return 0;
-if ((objp->type == OBJ_PLAYER) && (Players[objp->id].flags & PLAYER_FLAGS_CLOAKED))
-	return 0;
 ```
 
 ### C0467. Re-search of a missile follows the current occupant of reused parent and goal slots
@@ -5326,6 +5299,14 @@ Smart children are created with the smart missile as parent, and the loop follow
 Fixed by the commit "Choose a goal for homing weapons fired by robots".
 
 Laser_create_new_easy (robots, ai.c:1371) never sets track_goal, so obj_create's memset leaves it 0. Laser_do_weapon_sequence tracks object 0 when it is in the cone, and track_track_goal's robot branch then searches for objects of Objects[0].type. In all 30 stock levels object 0 is the player (type 4, id 0), so stock single player is right. In a user level whose object 0 is a robot or powerup, missiles of robot 16 (weapon 21) and robot 23 (weapon 28) home on that object or on objects of its type. In coop, object 0 is player 0's ship and may be a ghost.
+
+### C0462. Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored
+
+`main/laser.c` object_is_trackable, line 502 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 84182f2b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/84182f2b69e35cb7186b69b582f830bf4c1beb97)
+
+Fixed by the commit "Stop homing on cloaked remote players and ghosts".
+
+In coop object_is_trackable returns 0 for every homing weapon, also robot-fired ones, so those steer only on the 1 in 4 frames where track_track_goal searches again. The cloak test only looks at the local player, so on other machines a missile keeps tracking a cloaked remote player while his own machine drops it, and missiles keep tracking OBJ_GHOST objects (dead or departed players), since there is no type check.
 
 ### C0461. Stale robot muzzle flash lights up the next level after a load
 
