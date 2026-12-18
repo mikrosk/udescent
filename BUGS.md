@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-196 fixed, 141 open, 81 open and waiting for a decision.
+197 fixed, 140 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -412,7 +412,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0791 | `main/weapon.c` select_weapon | Other players hear the primary selection sound when someone changes missiles | DXX-Rebirth | fixed |
 | G05 | `main/weapon.c` auto_select_weapon | Automatic weapon choice follows a priority list and prefers the vulcan when out of energy | D1X bugfix | open, see REVIEW.md |
 | G15 | `main/weapon.c` auto_select_weapon | Different weapon is chosen when the current one runs out | D1X bugfix | open, see REVIEW.md |
-| C0787 | `main/weapon.c` pick_up_secondary | Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash | DXX-Rebirth | open |
+| C0787 | `main/weapon.c` pick_up_secondary | Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash | DXX-Rebirth | fixed |
 | W07 | `mem/mem.c` mem_malloc | Memory statistic reads before the allocated block, so it is garbage |  | fixed |
 | C0021 | `texmap/ntmap.c` draw_tmap | Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays | Chocolate Descent | open |
 | A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | fixed |
@@ -3768,25 +3768,6 @@ if (seg < Segments || seg-Segments > Highest_segment_index || side < 0 || side >
 }
 ```
 
-### C0787. Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash
-
-`main/weapon.c` pick_up_secondary, line 527 · minor · normal play, 1.5 data · source: [DXX-Rebirth e1572135a](https://github.com/dxx-rebirth/dxx-rebirth/commit/e1572135a243bc66c941ba2532bdaa331c1c35d7)
-
-pick_up_secondary computes num_picked_up (count reduced by what exceeds Secondary_ammo_max) but chooses the message and flash by the requested count. powerup.c passes count 4 for concussion, homing and proximity packs; with e.g. 19 of 20 concussions the player gets 1 and sees "1 Concussion Missiles" with the 15,15,15 flash instead of "Concussion Missile!". Text and flash only.
-
-Ours:
-```c
-if (count>1) {
-	PALETTE_FLASH_ADD(15,15,15);
-	HUD_init_message("%d %s%s",num_picked_up,SECONDARY_WEAPON_NAMES(weapon_index), TXT_SX);
-}
-```
-
-Proposed repair:
-```c
-if (num_picked_up>1) {
-```
-
 ### C0021. Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays
 
 `texmap/ntmap.c` draw_tmap, line 1042 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96)
@@ -5533,6 +5514,14 @@ kill_stuck_objects() compares only the wall number, not the stored signature. An
 Fixed by the commit "Send the secondary selection sound to others".
 
 In the secondary branch of select_weapon the local sound is SOUND_GOOD_SELECTION_SECONDARY, but multi_send_play_sound sends SOUND_GOOD_SELECTION_PRIMARY, a copy of the primary branch. Code is as claimed; multiplayer only.
+
+### C0787. Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash
+
+`main/weapon.c` pick_up_secondary, line 527 · minor · normal play, 1.5 data · source: [DXX-Rebirth e1572135a](https://github.com/dxx-rebirth/dxx-rebirth/commit/e1572135a243bc66c941ba2532bdaa331c1c35d7)
+
+Fixed by the commit "Word the missile pickup message by amount taken".
+
+pick_up_secondary computes num_picked_up (count reduced by what exceeds Secondary_ammo_max) but chooses the message and flash by the requested count. powerup.c passes count 4 for concussion, homing and proximity packs; with e.g. 19 of 20 concussions the player gets 1 and sees "1 Concussion Missiles" with the 15,15,15 flash instead of "Concussion Missile!". Text and flash only.
 
 ### W07. Memory statistic reads before the allocated block, so it is garbage
 
