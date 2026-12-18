@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-113 fixed, 224 open, 81 open and waiting for a decision.
+114 fixed, 223 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -114,7 +114,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0214 | `main/config.c` ReadConfigFile | Option -volume, -text, -piggy or -socket given last on the command line crashes | DXX-Rebirth | fixed |
 | G17 | `main/controls.c` read_flying_controls | Player can turn the view while dead; weapon and thrust input is ignored | D1X bugfix | open, see REVIEW.md |
 | C0216 | `main/controls.c` read_flying_controls | Idle ship wiggle grows with the frame rate and shrinks on slow machines | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
-| C0221 | `main/credits.c` credits_show | Missing stars.pcx: credits return with three fonts leaked and the credits palette active | DXX-Rebirth | open |
+| C0221 | `main/credits.c` credits_show | Missing stars.pcx: credits return with three fonts leaked and the credits palette active | DXX-Rebirth | fixed |
 | C0218 | `main/credits.c` credits_show | Empty decoded line in credits.txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
 | C0222 | `main/credits.c` credits_show | A '%' in a credits line is used as printf format: garbage text or crash | DXX-Rebirth | open |
 | C0223 | `main/effects.c` do_special_effects | Effect clip with frame time 0 in the pig freezes the game in an endless loop | DXX-Rebirth | open |
@@ -1833,37 +1833,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 ...
 if (count == 7 && oc>=0 && oc<NDL && od>=0 && od<NDL && wd>=0 && wd<NDL
     && wrd>=0 && wrd<NDL && da>=0 && da<NDL && sc>=0 && sc<NDL) {
-```
-
-### C0221. Missing stars.pcx: credits return with three fonts leaked and the credits palette active
-
-`main/credits.c` credits_show, line 230 · wrong drawing · damaged or hostile file · source: [DXX-Rebirth 2ded2b2d0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2ded2b2d0c31c6d1762b3a5107bb134675edad75)
-
-gr_use_palette_table("credits.256") and three gr_init_font calls (each mallocs the font) run before stars.pcx is read. If pcx_read_bitmap fails, the function only closes the file and returns: the fonts are never freed (again on every later try), the palette was faded out by the menu caller and is not faded back in, and credits.256 with its fade table stays loaded instead of palette.256, so the menus are drawn with the credits palette. The stock hog contains stars.pcx.
-
-Ours:
-```c
-gr_use_palette_table( "credits.256" );
-header_font = gr_init_font( "font1-1.fnt" );
-title_font = gr_init_font( "font2-3.fnt" );
-names_font = gr_init_font( "font2-2.fnt" );
-...
-if (pcx_error != PCX_ERROR_NONE)		{
-	cfclose(file);
-	return;
-}
-```
-
-Proposed repair:
-```c
-if (pcx_error != PCX_ERROR_NONE)		{
-	gr_close_font(header_font);
-	gr_close_font(title_font);
-	gr_close_font(names_font);
-	gr_use_palette_table( "palette.256" );
-	cfclose(file);
-	return;
-}
 ```
 
 ### C0218. Empty decoded line in credits.txb makes the decode loop overwrite the stack
@@ -6228,6 +6197,14 @@ The DOS game wrote descent.cfg in text mode, so its lines end in CR LF. On Linux
 Fixed by the commit "Ignore value options given without a value".
 
 Args[] is a zero-initialised global of 100 pointers filled with argc entries, so Args[Num_args] is NULL. When the option is the last argument, Args[i+1] is NULL: atoi(NULL) in ReadConfigFile and inferno.c (-socket), cfopen(NULL) in load_text (text.c:115, -text) and piggy_init (piggy.c:612, -piggy) fault. Trigger is a mistyped command line, not data. Separately, InitArgs writes past Args[100] with more than 100 arguments.
+
+### C0221. Missing stars.pcx: credits return with three fonts leaked and the credits palette active
+
+`main/credits.c` credits_show, line 230 · wrong drawing · damaged or hostile file · source: [DXX-Rebirth 2ded2b2d0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2ded2b2d0c31c6d1762b3a5107bb134675edad75)
+
+Fixed by the commit "Restore fonts and palette when stars.pcx fails".
+
+gr_use_palette_table("credits.256") and three gr_init_font calls (each mallocs the font) run before stars.pcx is read. If pcx_read_bitmap fails, the function only closes the file and returns: the fonts are never freed (again on every later try), the palette was faded out by the menu caller and is not faded back in, and credits.256 with its fade table stays loaded instead of palette.256, so the menus are drawn with the credits palette. The stock hog contains stars.pcx.
 
 ### W15. entry_side unset on the first segment of the exit flythrough
 
