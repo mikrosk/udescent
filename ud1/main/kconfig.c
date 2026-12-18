@@ -1425,11 +1425,11 @@ void controls_read_all()
 		k2 = speed_factor*key_down_time( kc_keyboard[2].value )/2;
 		k3 = speed_factor*key_down_time( kc_keyboard[3].value )/2;
 
-		// From keyboard...
-		if ( kc_keyboard[0].value < 255 ) kp += k0/PH_SCALE;
-		if ( kc_keyboard[1].value < 255 ) kp += k1/PH_SCALE;
-		if ( kc_keyboard[2].value < 255 ) kp -= k2/PH_SCALE;
-		if ( kc_keyboard[3].value < 255 ) kp -= k3/PH_SCALE;
+		// From keyboard... (the ramp takes 8 frames at 31 fps, at any frame rate)
+		if ( kc_keyboard[0].value < 255 ) kp += fixmul(k0,FrameTime*31)/PH_SCALE;
+		if ( kc_keyboard[1].value < 255 ) kp += fixmul(k1,FrameTime*31)/PH_SCALE;
+		if ( kc_keyboard[2].value < 255 ) kp -= fixmul(k2,FrameTime*31)/PH_SCALE;
+		if ( kc_keyboard[3].value < 255 ) kp -= fixmul(k3,FrameTime*31)/PH_SCALE;
 
 		if (kp == 0)
 			Controls.pitch_time = 0;
@@ -1533,11 +1533,11 @@ void controls_read_all()
 		k6 = speed_factor*key_down_time( kc_keyboard[6].value );
 		k7 = speed_factor*key_down_time( kc_keyboard[7].value );
 
-		// From keyboard...
-		if ( kc_keyboard[4].value < 255 ) kh -= k4/PH_SCALE;
-		if ( kc_keyboard[5].value < 255 ) kh -= k5/PH_SCALE;
-		if ( kc_keyboard[6].value < 255 ) kh += k6/PH_SCALE;
-		if ( kc_keyboard[7].value < 255 ) kh += k7/PH_SCALE;
+		// From keyboard... (the ramp takes 8 frames at 31 fps, at any frame rate)
+		if ( kc_keyboard[4].value < 255 ) kh -= fixmul(k4,FrameTime*31)/PH_SCALE;
+		if ( kc_keyboard[5].value < 255 ) kh -= fixmul(k5,FrameTime*31)/PH_SCALE;
+		if ( kc_keyboard[6].value < 255 ) kh += fixmul(k6,FrameTime*31)/PH_SCALE;
+		if ( kc_keyboard[7].value < 255 ) kh += fixmul(k7,FrameTime*31)/PH_SCALE;
 
 		if (kh == 0)
 			Controls.heading_time = 0;
