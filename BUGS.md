@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-131 fixed, 206 open, 81 open and waiting for a decision.
+132 fixed, 205 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -98,7 +98,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0162 | `main/bm.c` bm_read_all | Reactor gun count from the pig not limited to the 4 gun arrays | DXX-Rebirth | open |
 | H01 | `main/bmread.c` bm_init_use_tbl | Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models) | D1X bugfix | fixed |
 | H02 | `main/bmread.c` | Average texture colour read pixels as signed characters | D1X bugfix | left as is, see REVIEW.md |
-| C0168 | `main/cntrlcen.c` init_controlcen_for_level | Level without reactor and boss writes shields into Objects[-1] | Chocolate Descent | open |
+| C0168 | `main/cntrlcen.c` init_controlcen_for_level | Level without reactor and boss writes shields into Objects[-1] | Chocolate Descent | fixed |
 | C0207 | `main/collide.c` scrape_object_on_wall | Lava scrape push and kicks applied per call, stronger at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | C0186 | `main/collide.c` check_effect_blowup | Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds | DXX-Rebirth | open |
 | C0185 | `main/collide.c` check_effect_blowup | Damaged descent.pig: texture effect number indexes Effects[] out of bounds | DXX-Rebirth | open |
@@ -1636,33 +1636,6 @@ Proposed repair:
 cfread( &N_controlcen_guns, sizeof(int), 1, fp );
 if (N_controlcen_guns < 0 || N_controlcen_guns > MAX_CONTROLCEN_GUNS)
 	N_controlcen_guns = MAX_CONTROLCEN_GUNS;
-```
-
-### C0168. Level without reactor and boss writes shields into Objects[-1]
-
-`main/cntrlcen.c` init_controlcen_for_level, line 388 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 1e653e5c2](https://github.com/InsanityBringer/ChocolateDescent/commit/1e653e5c2bc9e30ba780d2c5f67a6d3fc0acd789)
-
-The early return for a missing reactor is inside #ifndef NDEBUG and our build defines NDEBUG. With cntrlcen_objnum == -1 and no boss (or a boss in a multiplayer game without robots) the else branch runs: gun points are computed from Objects[-1], Objects[-1].shields is written (4 bytes of the global before Objects) and Control_center_present becomes 1. Trigger: a custom level without reactor object, e.g. one left through an exit trigger. Also, a boss level without reactor object leaves Control_center_present at the previous level's value (first branch does nothing).
-
-Ours:
-```c
-} else {
-	//	Compute all gun positions.
-	objp = &Objects[cntrlcen_objnum];
-	for (i=0; i<N_controlcen_guns; i++)
-		calc_controlcen_gun_point(&Gun_pos[i], &Gun_dir[i], objp, i);
-	Control_center_present = 1;
-	...
-	objp->shields = F1_0*200 + (F1_0*200/4) * Current_level_num;
-```
-
-Proposed repair:
-```c
-if (cntrlcen_objnum == -1) {
-	Control_center_present = 0;
-} else if ( (boss_objnum != -1) && !((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_ROBOTS)) ) {
-	...
-} else {
 ```
 
 ### C0186. Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds
@@ -5792,6 +5765,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H11: "Turning nearly
 Fixed by the commit "Remove the rest of the level editor".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H01: "Null pointers on blank lines and unlit weapon models". MAP.md H01 "Null pointers used while reading bitmaps.tbl" (Gameplay, original main/bmread.c:497, D1X main/bmread.c:524, confidence high): A blank line, or an unlit animated texture on a weapon model, makes the parser use a null pointer. DOS lets this pass because address 0 is accessible; elsewhere it crashes. Only in builds that parse bitmaps.tbl (editor, shareware). The file is gone.
+
+### C0168. Level without reactor and boss writes shields into Objects[-1]
+
+`main/cntrlcen.c` init_controlcen_for_level, line 388 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 1e653e5c2](https://github.com/InsanityBringer/ChocolateDescent/commit/1e653e5c2bc9e30ba780d2c5f67a6d3fc0acd789)
+
+Fixed by the commit "Handle levels without a reactor object".
+
+The early return for a missing reactor is inside #ifndef NDEBUG and our build defines NDEBUG. With cntrlcen_objnum == -1 and no boss (or a boss in a multiplayer game without robots) the else branch runs: gun points are computed from Objects[-1], Objects[-1].shields is written (4 bytes of the global before Objects) and Control_center_present becomes 1. Trigger: a custom level without reactor object, e.g. one left through an exit trigger. Also, a boss level without reactor object leaves Control_center_present at the previous level's value (first branch does nothing).
 
 ### C0213. CRLF descent.cfg from the DOS game: last pilot and mission are not preselected
 
