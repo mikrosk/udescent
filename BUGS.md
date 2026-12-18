@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-55 fixed, 280 open, 83 open and waiting for a decision.
+56 fixed, 279 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -81,7 +81,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0110 | `main/ai.c` do_ai_frame | Station robot on a reset path reads Point_segs[-2] | DXX-Rebirth, DXX-Retro | open |
 | C0116 | `main/ai.c` do_ai_frame | Damaged savegame: brain robot door side indexes side vertex table out of bounds | DXX-Rebirth | open |
 | C0106 | `main/ai.c` do_ai_frame | Damaged savegame AI states index the robot state table out of bounds | DXX-Rebirth | open |
-| C0140 | `main/ai.c` process_awareness_events | Awareness events of the old level wake robots in the next level |  | open |
+| C0140 | `main/ai.c` process_awareness_events | Awareness events of the old level wake robots in the next level |  | fixed |
 | C0141 | `main/ai.c` set_player_awareness_all | Dead robots read New_awareness[-1] every frame | DXX-Rebirth, DXX-Retro | open |
 | C0105 | `main/ai.c` ai_restore_state | Boss loses its looping presence sound after loading a savegame until it teleports | DXX-Rebirth | open |
 | C0151 | `main/aipath.c` create_path_points | Robot path search through a door on an unconnected side writes visited[-1/-2] | DXX-Rebirth | open |
@@ -1530,32 +1530,6 @@ if (ailp->player_awareness_type) {
 	else
 		new_goal_state = AIS_REST;
 (better: clamp the three fields once after loading in state_restore_all_sub)
-```
-
-### C0140. Awareness events of the old level wake robots in the next level
-
-`main/ai.c` process_awareness_events, line 3616 · wrong game behaviour · normal play, 1.5 data
-
-Awareness events are queued during object_move_all (robots firing, weapon hits) and processed by do_ai_frame_all later in the same frame. When the level ends during the move (GameLoop returns when Endlevel_sequence starts, and an exit trigger ends the level in the move as well) or the game is left or restored, the queued events stay. Nothing clears Num_awareness_events at level start, so the first do_ai_frame_all of the next level runs pae_aux on the old segment numbers and alerts robots around those segment numbers in the new level (or walks stale segment data above Highest_segment_index).
-
-Ours:
-```c
-for (i=0; i<Num_awareness_events; i++)
-	pae_aux(Awareness_events[i].segnum, Awareness_events[i].type, 1);
-...
-void init_robots_for_level(void)
-{
-	Overall_agitation = 0;
-}
-```
-
-Proposed repair:
-```c
-void init_robots_for_level(void)
-{
-	Overall_agitation = 0;
-	Num_awareness_events = 0;
-}
 ```
 
 ### C0141. Dead robots read New_awareness[-1] every frame
@@ -7467,6 +7441,14 @@ raw_data is allocated w*h bytes, but for ILBM parse_body stores ((w+7)/8)*nplane
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and height passed on unset". MAP.md H22 "IFF reader passes an uninitialised width and height to the parser" (Engine, original iff/iff.c:879, D1X iff/iff.c:874, confidence high): Width and height are only set when a bitmap buffer is supplied, but are always copied later. The copies are only compared when a buffer exists, so the result is correct; it only upsets memory checkers. The fix sets them to 0 when no buffer is supplied.
+
+### C0140. Awareness events of the old level wake robots in the next level
+
+`main/ai.c` process_awareness_events, line 3616 · wrong game behaviour · normal play, 1.5 data
+
+Fixed by the commit "Drop pending awareness events at level start".
+
+Awareness events are queued during object_move_all (robots firing, weapon hits) and processed by do_ai_frame_all later in the same frame. When the level ends during the move (GameLoop returns when Endlevel_sequence starts, and an exit trigger ends the level in the move as well) or the game is left or restored, the queued events stay. Nothing clears Num_awareness_events at level start, so the first do_ai_frame_all of the next level runs pae_aux on the old segment numbers and alerts robots around those segment numbers in the new level (or walks stale segment data above Highest_segment_index).
 
 ### H11. Automap view turns too slowly at very high frame rates
 

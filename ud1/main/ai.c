@@ -3752,6 +3752,7 @@ void do_ai_frame_all(void)
 void init_robots_for_level(void)
 {
 	Overall_agitation = 0;
+	Num_awareness_events = 0;
 }
 
 int ai_save_state( FILE * fp )
