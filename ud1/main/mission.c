@@ -376,6 +376,7 @@ int load_mission(int mission_num)
 					n_levels = atoi(v);
 					if (n_levels > MAX_LEVELS_PER_MISSION)
 						n_levels = MAX_LEVELS_PER_MISSION;
+					Last_level = 0;			//names start at 0 again
 
 					for (i=0;i<n_levels && mfgets(buf,80,mfile);i++) {
 
@@ -397,6 +398,7 @@ int load_mission(int mission_num)
 					n_secret_levels = atoi(v);
 					if (n_secret_levels > MAX_SECRET_LEVELS_PER_MISSION)
 						n_secret_levels = MAX_SECRET_LEVELS_PER_MISSION;
+					Last_secret_level = 0;	//names start at 0 again
 
 					for (i=0;i<n_secret_levels && mfgets(buf,80,mfile);i++) {
 						char *t;
