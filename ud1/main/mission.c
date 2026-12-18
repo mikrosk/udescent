@@ -442,12 +442,25 @@ int load_mission(int mission_num)
 int load_mission_by_name(char *mission_name)
 {
 	int n,i;
+	char old_filename[sizeof(Mission_list[0].filename)];
+
+	old_filename[0] = 0;
+	if (Current_mission_num > 0)
+		strcpy(old_filename,Mission_list[Current_mission_num].filename);
 
 	n = build_mission_list(1);
 
 	for (i=0;i<n;i++)
 		if (!stricmp(mission_name,Mission_list[i].filename))
 			return load_mission(i);
+
+	//build_mission_list() loaded the built-in mission, so reload the old one
+	if (old_filename[0])
+		for (i=1;i<n;i++)
+			if (!stricmp(old_filename,Mission_list[i].filename)) {
+				load_mission(i);
+				break;
+			}
 
 	return 0;		//couldn't find mission
 }
