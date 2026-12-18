@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-77 fixed, 260 open, 81 open and waiting for a decision.
+78 fixed, 259 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -261,7 +261,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0485 | `main/mission.c` load_mission | Mission with more than 30 levels or 5 secret levels overwrites global arrays | Chocolate Descent, DXX-Rebirth | fixed |
 | C0496 | `main/mission.c` load_mission | Two num_levels or num_secrets blocks push the level count past the name arrays | DXX-Rebirth | fixed |
 | H06 | `main/modem.c` com_send_ptr | Serial link framing depends on 'char' being unsigned | D1X bugfix | left as is, see REVIEW.md |
-| C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | open |
+| C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | fixed |
 | C0501 | `main/morph.c` draw_morph_object | Level object with render type RT_MORPH crashes the renderer | DXX-Rebirth | open |
 | C0506 | `main/multi.c` map_objnum_local_to_remote | Remote object number from a packet writes outside remote_to_local |  | fixed |
 | C0545 | `main/multi.c` multi_sort_kill_list | Demo with more than 8 players makes the kill list sort write past sorted_kills | DXX-Rebirth | open |
@@ -4107,31 +4107,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
 ```
 
-### C0500. Demo playback draws a stale extra copy of a materialising robot
-
-`main/morph.c` find_morph_data, line 157 · wrong drawing · demo file · source: [DXX-Rebirth bcf06623a](https://github.com/dxx-rebirth/dxx-rebirth/commit/bcf06623a5ae16e31bb00736b522b783f66c50f0)
-
-While recording, a morphing robot is written twice per frame: by draw_morph_object as ND_EVENT_MORPH_FRAME (played back as RT_POLYOBJ) and by render_object as ND_EVENT_RENDER_OBJECT with render_type RT_MORPH, which nd_read_object keeps. On playback the RT_MORPH copy goes to draw_morph_object, and find_morph_data returns morph_objects[0] whose morph_vecs, submodel_active and submodel_startpoints are whatever the last real morph in slot 0 left (the demo copy of that data is #if 0). draw_model always draws submodel 0 from those vectors: all points at the origin if slot 0 was never used, the finished shape of an earlier robot model otherwise, which with a different model gives garbage polygons over the correct copy.
-
-Ours:
-```c
-#ifdef NEWDEMO
-if (Newdemo_state == ND_STATE_PLAYBACK) {
-	morph_objects[0].obj = obj;
-	return &morph_objects[0];
-}
-#endif
-```
-
-Proposed repair:
-```c
-draw_morph_object:
-#ifdef NEWDEMO
-if (Newdemo_state == ND_STATE_PLAYBACK)
-	return;		//the MORPH_FRAME copy is drawn as RT_POLYOBJ
-#endif
-```
-
 ### C0501. Level object with render type RT_MORPH crashes the renderer
 
 `main/morph.c` draw_morph_object, line 553 · crash or hang · damaged or hostile file · source: [DXX-Rebirth cac5f1da5](https://github.com/dxx-rebirth/dxx-rebirth/commit/cac5f1da56c5b64bfda5fa082dae147e6933de9a)
@@ -7261,6 +7236,14 @@ num_levels and num_secrets are taken with atoi and used only as loop bounds; the
 Fixed by the commit "Count levels of a repeated num_levels block anew".
 
 Each num_levels block writes names from index 0 again, but Last_level is incremented across all blocks (Last_secret_level decremented likewise). A .MSN with two blocks of 20 names leaves 20 names in Level_names and Last_level = 40. Playing on to level 31 reads Level_names[30..] past the 30-entry array (Assert is compiled out) and opens a garbage file name; two num_secrets blocks make the loops over -Last_secret_level read Secret_level_table and Secret_level_names past 5 entries. The clamp of the overflow cluster does not cover this, because the counter is not the loop index.
+
+### C0500. Demo playback draws a stale extra copy of a materialising robot
+
+`main/morph.c` find_morph_data, line 157 · wrong drawing · demo file · source: [DXX-Rebirth bcf06623a](https://github.com/dxx-rebirth/dxx-rebirth/commit/bcf06623a5ae16e31bb00736b522b783f66c50f0)
+
+Fixed by the commit "Draw a morphing robot only once in demo playback".
+
+While recording, a morphing robot is written twice per frame: by draw_morph_object as ND_EVENT_MORPH_FRAME (played back as RT_POLYOBJ) and by render_object as ND_EVENT_RENDER_OBJECT with render_type RT_MORPH, which nd_read_object keeps. On playback the RT_MORPH copy goes to draw_morph_object, and find_morph_data returns morph_objects[0] whose morph_vecs, submodel_active and submodel_startpoints are whatever the last real morph in slot 0 left (the demo copy of that data is #if 0). draw_model always draws submodel 0 from those vectors: all points at the origin if slot 0 was never used, the finished shape of an earlier robot model otherwise, which with a different model gives garbage polygons over the correct copy.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 

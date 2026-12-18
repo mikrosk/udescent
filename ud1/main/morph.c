@@ -550,6 +550,11 @@ void draw_morph_object(object *obj)
 	fix light;
 	morph_data *md;
 
+	#ifdef NEWDEMO
+	if (Newdemo_state == ND_STATE_PLAYBACK)
+		return;		//the morph frame event of this object is drawn as RT_POLYOBJ
+	#endif
+
 	md = find_morph_data(obj);
 	Assert(md != NULL);
 
