@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-100 fixed, 235 open, 83 open and waiting for a decision.
+101 fixed, 234 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -405,7 +405,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0774 | `main/wall.c` wall_open_door | Door without a wall on its back side writes Walls[-1] when opened and closed | DXX-Rebirth | fixed |
 | C0772 | `main/wall.c` wall_illusion_off | Trigger switching a one-sided illusion wall writes Walls[-1].flags | DXX-Rebirth | fixed |
 | C0780 | `main/wall.c` wall_toggle | Trigger or demo with a bad segment/side number toggles memory outside the level | DXX-Rebirth | open |
-| C0762 | `main/wall.c` remove_obsolete_stuck_objects | Flare stuck in door wall 0 stays hanging in the doorway after it opens | DXX-Rebirth | open |
+| C0762 | `main/wall.c` remove_obsolete_stuck_objects | Flare stuck in door wall 0 stays hanging in the doorway after it opens | DXX-Rebirth | fixed |
 | C0767 | `main/wall.c` kill_stuck_objects | Opening door can cut short an unrelated shot that reused a dead flare's slot | DXX-Rebirth | open |
 | B08 | `main/weapon.c` player_has_weapon | Fusion cannon without energy stayed selected instead of switching weapon | D1X bugfix | open, see REVIEW.md |
 | B03 | `main/weapon.c` select_weapon | Fusion cannon kept its charge when switching to another weapon | D1X bugfix | open, see REVIEW.md |
@@ -5914,36 +5914,6 @@ if (seg < Segments || seg-Segments > Highest_segment_index || side < 0 || side >
 }
 ```
 
-### C0762. Flare stuck in door wall 0 stays hanging in the doorway after it opens
-
-`main/wall.c` remove_obsolete_stuck_objects, line 961 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth aae5279bf](https://github.com/dxx-rebirth/dxx-rebirth/commit/aae5279bfd88d0896e0c0d033236d1938e821df9), [DXX-Rebirth b1bdf4aa5](https://github.com/dxx-rebirth/dxx-rebirth/commit/b1bdf4aa53ed0b01b0bffbc917c2169018e3ee32)
-
-Stuck_objects[] is never initialised or cleared (no other file touches it), so all entries start with wallnum 0. remove_obsolete_stuck_objects() works around that by treating wallnum 0 as obsolete, which also drops real entries for wall 0; Num_stuck_objects goes to -32 at start (harmless, kill_stuck_objects() recounts). Wall 0 is a door in 20 of the 30 stock levels (checked). A flare stuck in that door is removed from the table within 32 frames, so kill_stuck_objects(0) does not find it when the door opens and the flare floats in the open doorway until it burns out. Entries from the previous level or from before a savegame load also stay (their slot keeps its old signature because reset_objects() does not clear it), see the kill_stuck_objects entry.
-
-Ours:
-```c
-stuckobj	Stuck_objects[MAX_STUCK_OBJECTS];
-...
-if (Stuck_objects[objnum].wallnum != -1)
-	if ((Stuck_objects[objnum].wallnum == 0) || (Objects[Stuck_objects[objnum].objnum].signature != Stuck_objects[objnum].signature)) {
-		Num_stuck_objects--;
-		Stuck_objects[objnum].wallnum = -1;
-```
-
-Proposed repair:
-```c
-wall.c:
-void init_stuck_objects(void)
-{
-	int i;
-	for (i=0; i<MAX_STUCK_OBJECTS; i++)
-		Stuck_objects[i].wallnum = -1;
-	Num_stuck_objects = 0;
-}
-gamesave.c load_game_data, after Num_open_doors = ...: init_stuck_objects();
-remove_obsolete_stuck_objects: drop the (wallnum == 0) || test.
-```
-
 ### C0767. Opening door can cut short an unrelated shot that reused a dead flare's slot
 
 `main/wall.c` kill_stuck_objects, line 982 · minor · normal play, 1.5 data · source: [DXX-Rebirth 57334255a](https://github.com/dxx-rebirth/dxx-rebirth/commit/57334255acf6decd5d4ea84c8ee509327f13fd04)
@@ -7052,6 +7022,14 @@ wall_open_door() sets Walls[csegp->sides[Connectside].wall_num].state and stores
 Fixed by the commit "Handle illusion walls without a back side wall".
 
 wall_illusion_off()/wall_illusion_on() (called from switch.c triggers) check only the front wall_num; the back side's wall_num and cside are not checked (cside only by Assert). For an illusion wall without a wall on the connected side, Walls[-1].flags is changed. The connecting segment is looked up before the wall_num test, but that is only a read of Segments[-1] when the side has no child, followed by the return. Not in stock levels or the add-ons in ~/descent1/missions (checked).
+
+### C0762. Flare stuck in door wall 0 stays hanging in the doorway after it opens
+
+`main/wall.c` remove_obsolete_stuck_objects, line 961 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth aae5279bf](https://github.com/dxx-rebirth/dxx-rebirth/commit/aae5279bfd88d0896e0c0d033236d1938e821df9), [DXX-Rebirth b1bdf4aa5](https://github.com/dxx-rebirth/dxx-rebirth/commit/b1bdf4aa53ed0b01b0bffbc917c2169018e3ee32)
+
+Fixed by the commit "Empty the stuck object list when a level is loaded".
+
+Stuck_objects[] is never initialised or cleared (no other file touches it), so all entries start with wallnum 0. remove_obsolete_stuck_objects() works around that by treating wallnum 0 as obsolete, which also drops real entries for wall 0; Num_stuck_objects goes to -32 at start (harmless, kill_stuck_objects() recounts). Wall 0 is a door in 20 of the 30 stock levels (checked). A flare stuck in that door is removed from the table within 32 frames, so kill_stuck_objects(0) does not find it when the door opens and the flare floats in the open doorway until it burns out. Entries from the previous level or from before a savegame load also stay (their slot keeps its old signature because reset_objects() does not clear it), see the kill_stuck_objects entry.
 
 ### W07. Memory statistic reads before the allocated block, so it is garbage
 

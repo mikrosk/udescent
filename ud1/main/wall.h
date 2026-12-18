@@ -275,6 +275,7 @@ extern stuckobj	Stuck_objects[MAX_STUCK_OBJECTS];
 extern void add_stuck_object(object *objp, int segnum, int sidenum);
 extern void kill_stuck_objects(int wallnum);
 extern void remove_obsolete_stuck_objects(void);
+extern void init_stuck_objects(void);
 
 //set the tmap_num or tmap_num2 field for a wall/door
 extern void wall_set_tmap_num(segment *seg,int side,segment *csegp,int cside,int anim_num,int frame_num);
