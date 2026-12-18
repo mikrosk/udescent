@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-126 fixed, 209 open, 83 open and waiting for a decision.
+127 fixed, 208 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -88,7 +88,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0147 | `main/aipath.c` create_path_points | Path search reads seg_queue[-1] from the stack when nothing was queued | DXX-Rebirth, Chocolate Descent | open |
 | C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | open |
 | C0146 | `main/aipath.c` ai_path_set_orient_and_vel | Path-following robots turn their velocity faster at high frame rates | DXX-Rebirth | open |
-| C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | open |
+| C0145 | `main/aipath.c` ai_path_garbage_collect | Matcen robot follows other robots' path points after morphing, can teleport | DXX-Rebirth | fixed |
 | C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | fixed |
 | H11 | `main/automap.c` do_automap | Automap view turns too slowly at very high frame rates | D1X bugfix | fixed |
 | C0155 | `main/automap.c` add_segment_edges | Automap reads sides[-1] and a wild Walls[] entry for a door not linked back | DXX-Rebirth | open |
@@ -1628,26 +1628,6 @@ fix	scale = fixmul(FrameTime, F1_0*30)/2;	//	1/2 at 30 frames per second
 norm_cur_vel.x += fixmul(norm_vec_to_goal.x, scale);
 norm_cur_vel.y += fixmul(norm_vec_to_goal.y, scale);
 norm_cur_vel.z += fixmul(norm_vec_to_goal.z, scale);
-```
-
-### C0145. Matcen robot follows other robots' path points after morphing, can teleport
-
-`main/aipath.c` ai_path_garbage_collect, line 1151 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth, since its first commit](https://github.com/dxx-rebirth/dxx-rebirth/blob/5bdea2b5a41e71a9e5315ed559f1b2021e1c0a98/main/aipath.c)
-
-create_morph_robot() (fuelcen.c:519) gives the new robot a 6 point path, then morph_start() sets control_type to CT_MORPH (morph.c:427) until the morph ends. ai_path_garbage_collect() keeps only paths of CT_AI robots, so a collection during the morph compacts other paths over the robot's range and may move Point_segs_free_ptr below it. After the morph hide_index points at another robot's points: far from the player move_object_to_goal() puts it straight onto them (hop across the level); otherwise it flies toward them, or the check at line 846 resets all robots' paths. ai_reset_all_paths() also skips CT_MORPH. Trigger: a garbage collection (every 256 frames above half full, 16 frames above 3/4) while a matcen robot morphs. Descent 2's original code keeps CT_MORPH paths here.
-
-Ours:
-```c
-if ((objp->type == OBJ_ROBOT) && (objp->control_type == CT_AI)) {
-	ai_static	*aip = &objp->ctype.ai_info;
-
-	if (aip->path_length) {
-```
-
-Proposed repair:
-```c
-if ((objp->type == OBJ_ROBOT) && ((objp->control_type == CT_AI) || (objp->control_type == CT_MORPH))) {
-(and the same test in ai_reset_all_paths)
 ```
 
 ### C0155. Automap reads sides[-1] and a wild Walls[] entry for a door not linked back
@@ -5805,6 +5785,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and heig
 Fixed by the commit "Drop pending awareness events at level start".
 
 Awareness events are queued during object_move_all (robots firing, weapon hits) and processed by do_ai_frame_all later in the same frame. When the level ends during the move (GameLoop returns when Endlevel_sequence starts, and an exit trigger ends the level in the move as well) or the game is left or restored, the queued events stay. Nothing clears Num_awareness_events at level start, so the first do_ai_frame_all of the next level runs pae_aux on the old segment numbers and alerts robots around those segment numbers in the new level (or walks stale segment data above Highest_segment_index).
+
+### C0145. Matcen robot follows other robots' path points after morphing, can teleport
+
+`main/aipath.c` ai_path_garbage_collect, line 1151 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth, since its first commit](https://github.com/dxx-rebirth/dxx-rebirth/blob/5bdea2b5a41e71a9e5315ed559f1b2021e1c0a98/main/aipath.c)
+
+Fixed by the commit "Keep morphing robots' paths in garbage collection".
+
+create_morph_robot() (fuelcen.c:519) gives the new robot a 6 point path, then morph_start() sets control_type to CT_MORPH (morph.c:427) until the morph ends. ai_path_garbage_collect() keeps only paths of CT_AI robots, so a collection during the morph compacts other paths over the robot's range and may move Point_segs_free_ptr below it. After the morph hide_index points at another robot's points: far from the player move_object_to_goal() puts it straight onto them (hop across the level); otherwise it flies toward them, or the check at line 846 resets all robots' paths. ai_reset_all_paths() also skips CT_MORPH. Trigger: a garbage collection (every 256 frames above half full, 16 frames above 3/4) while a matcen robot morphs. Descent 2's original code keeps CT_MORPH paths here.
 
 ### C0153. More than 100 command line arguments overwrite globals after Args[]
 
