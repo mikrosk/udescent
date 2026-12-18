@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-297 fixed, 47 open, 74 open and waiting for a decision.
+298 fixed, 46 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -349,7 +349,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0653 | `main/piggy.c` piggy_init | Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables | DXX-Rebirth | fixed |
 | C0658 | `main/piggy.c` piggy_is_needed | AltSounds values 250 to 254 read past Sounds[] with -lowmem | DXX-Rebirth | fixed |
 | C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | fixed |
-| C0650 | `main/piggy.c` piggy_bitmap_page_in | Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache | DXX-Rebirth | open |
+| C0650 | `main/piggy.c` piggy_bitmap_page_in | Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache | DXX-Rebirth | fixed |
 | H12 | `main/playsave.c` read_player_file | Pilot file opened with a name padded by spaces | D1X bugfix | fixed |
 | C0660 | `main/playsave.c` read_player_file | Highest-level count in a pilot file overflows highest_levels[] | DXX-Rebirth | open |
 | H18 | `main/playsave.c` read_player_file | Builds without network support skip the wrong length in pilot files | D1X bugfix | fixed |
@@ -1465,32 +1465,6 @@ if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num = 0;
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0650. Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache
-
-`main/piggy.c` piggy_bitmap_page_in, line 799 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-zsize is read from the pig without a check. If Piggy_bitmap_cache_next+zsize >= Piggy_bitmap_cache_size even with an empty cache (zsize >= 2 MB), page_out_all resets the cache and goto ReDoIt reads the same zsize again: endless loop. If zsize < 4, zsize-4 becomes a huge size_t; cfread's bound test raw_position+elsize*nelem wraps and passes, so fread copies the rest of the file (descent.pig is 4.9 MB) into the 2 MB cache, and Piggy_bitmap_cache_next is moved backwards.
-
-Ours:
-```c
-cfread( &zsize, 1, sizeof(int), Piggy_fp );
-...
-if ( Piggy_bitmap_cache_next+zsize >= Piggy_bitmap_cache_size )	{
-	piggy_bitmap_page_out_all();
-	goto ReDoIt;
-}
-memcpy( &Piggy_bitmap_cache_data[Piggy_bitmap_cache_next], &zsize, sizeof(int) );
-Piggy_bitmap_cache_next += sizeof(int);
-cfread( &Piggy_bitmap_cache_data[Piggy_bitmap_cache_next], 1, zsize-4, Piggy_fp );
-```
-
-Proposed repair:
-```c
-cfread( &zsize, 1, sizeof(int), Piggy_fp );
-if ( zsize < 4 || zsize >= Piggy_bitmap_cache_size )
-	Error( "Bad bitmap size %d in pig file\n", zsize );
 ```
 
 ### C0660. Highest-level count in a pilot file overflows highest_levels[]
@@ -3522,6 +3496,14 @@ AltSounds[] comes from bitmaps.bin in the pig. The test < 255 lets 250..254 thro
 Fixed by the commit "Ignore low-memory bitmap entries past the table".
 
 GameBitmapXlat[MAX_BITMAP_FILES] is read raw from the pig (piggy_init line 621) and with -lowmem replaces the bitmap index without a range check. A value >= MAX_BITMAP_FILES (up to 65535) makes bmp point past GameBitmaps[1800]; bm_data and bm_flags are then written there, and GameBitmapOffset/GameBitmapFlags are read past their arrays. Only with -lowmem; the stock table is valid. The raw ushort read is also a big-endian point for the m68k port.
+
+### C0650. Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache
+
+`main/piggy.c` piggy_bitmap_page_in, line 799 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Refuse bitmap sizes the pig cache cannot hold".
+
+zsize is read from the pig without a check. If Piggy_bitmap_cache_next+zsize >= Piggy_bitmap_cache_size even with an empty cache (zsize >= 2 MB), page_out_all resets the cache and goto ReDoIt reads the same zsize again: endless loop. If zsize < 4, zsize-4 becomes a huge size_t; cfread's bound test raw_position+elsize*nelem wraps and passes, so fread copies the rest of the file (descent.pig is 4.9 MB) into the 2 MB cache, and Piggy_bitmap_cache_next is moved backwards.
 
 ### H12. Pilot file opened with a name padded by spaces
 
