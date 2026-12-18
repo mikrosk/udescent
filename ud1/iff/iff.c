@@ -643,7 +643,7 @@ int iff_parse_ilbm_pbm(FFILE *ifile,long form_type,iff_bitmap_header *bmheader,i
 				switch (sig) {
 
 					case bmhd_sig: {
-						int ret;
+						int ret,size;
 						int save_w=bmheader->w,save_h=bmheader->h;
 
 						//printf("Parsing header\n");
@@ -653,6 +653,9 @@ int iff_parse_ilbm_pbm(FFILE *ifile,long form_type,iff_bitmap_header *bmheader,i
 						if (ret != IFF_NO_ERROR)
 							return ret;
 
+						if (bmheader->type == TYPE_ILBM && (bmheader->nplanes < 1 || bmheader->nplanes > 8))
+							return IFF_CORRUPT;
+
 						if (bmheader->raw_data) {
 
 							if (save_w != bmheader->w  ||  save_h != bmheader->h)
@@ -661,8 +664,13 @@ int iff_parse_ilbm_pbm(FFILE *ifile,long form_type,iff_bitmap_header *bmheader,i
 						}
 						else {
 
+							//parse_body stores (w+7)/8 bytes per plane and row for ILBM
+							if (bmheader->type == TYPE_ILBM)
+								size = (bmheader->w+7)/8 * bmheader->nplanes * bmheader->h;
+							else
+								size = bmheader->w * bmheader->h;
 							//MALLOC( bmheader->raw_data, ubyte, bmheader->w * bmheader->h );//Hack by KRB
-							bmheader->raw_data=(ubyte *)malloc((bmheader->w * bmheader->h)*sizeof(ubyte));
+							bmheader->raw_data=(ubyte *)malloc(size*sizeof(ubyte));
 							if (!bmheader->raw_data)
 								return IFF_NO_MEM;
 						}
@@ -753,7 +761,7 @@ int convert_ilbm_to_pbm(iff_bitmap_header *bmheader)
 
 	destptr = new_data;
 
-	bytes_per_row = 2*((bmheader->w+15)/16);
+	bytes_per_row = (bmheader->w+7)/8;
 
 	for (y=0;y<bmheader->h;y++) {
 
