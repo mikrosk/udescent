@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-73 fixed, 262 open, 83 open and waiting for a decision.
+74 fixed, 261 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -259,7 +259,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0479 | `main/mission.c` build_mission_list | Failed in-game restore switches the running custom mission to the built-in one | DXX-Rebirth | fixed |
 | C0497 | `main/mission.c` load_mission | hog line without '=' or with a long name overruns stack and AltHogFilename | DXX-Rebirth | fixed |
 | C0485 | `main/mission.c` load_mission | Mission with more than 30 levels or 5 secret levels overwrites global arrays | Chocolate Descent, DXX-Rebirth | fixed |
-| C0496 | `main/mission.c` load_mission | Two num_levels or num_secrets blocks push the level count past the name arrays | DXX-Rebirth | open |
+| C0496 | `main/mission.c` load_mission | Two num_levels or num_secrets blocks push the level count past the name arrays | DXX-Rebirth | fixed |
 | H06 | `main/modem.c` com_send_ptr | Serial link framing depends on 'char' being unsigned | D1X bugfix | left as is, see REVIEW.md |
 | C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | open |
 | C0501 | `main/morph.c` draw_morph_object | Level object with render type RT_MORPH crashes the renderer | DXX-Rebirth | open |
@@ -4136,31 +4136,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
 ```
 
-### C0496. Two num_levels or num_secrets blocks push the level count past the name arrays
-
-`main/mission.c` load_mission, line 381 · crash or hang · third-party levels or missions · source: [DXX-Rebirth e6ff0390c](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6ff0390c98fca0c3406a26017b2152cd35168e3)
-
-Each num_levels block writes names from index 0 again, but Last_level is incremented across all blocks (Last_secret_level decremented likewise). A .MSN with two blocks of 20 names leaves 20 names in Level_names and Last_level = 40. Playing on to level 31 reads Level_names[30..] past the 30-entry array (Assert is compiled out) and opens a garbage file name; two num_secrets blocks make the loops over -Last_secret_level read Secret_level_table and Secret_level_names past 5 entries. The clamp of the overflow cluster does not cover this, because the counter is not the loop index.
-
-Ours:
-```c
-for (i=0;i<n_levels && mfgets(buf,80,mfile);i++) {
-	add_term(buf);
-	if (strlen(buf) <= 12) {
-		strcpy(Level_names[i],buf);
-		Last_level++;
-...
-		Last_secret_level--;
-```
-
-Proposed repair:
-```c
-Before each block reset the counter so the last block wins:
-Last_level = 0;
-for (i=0;i<n_levels && mfgets(buf,80,mfile);i++) {
-and Last_secret_level = 0; before the num_secrets loop.
-```
-
 ### C0500. Demo playback draws a stale extra copy of a materialising robot
 
 `main/morph.c` find_morph_data, line 157 · wrong drawing · demo file · source: [DXX-Rebirth bcf06623a](https://github.com/dxx-rebirth/dxx-rebirth/commit/bcf06623a5ae16e31bb00736b522b783f66c50f0)
@@ -7283,6 +7258,14 @@ istok matches any line that starts with 'hog' (case-insensitive prefix). Without
 Fixed by the commit "Limit mission level counts to the name arrays".
 
 num_levels and num_secrets are taken with atoi and used only as loop bounds; the loops stop at end of file, a name longer than 12 characters or (secrets) a bad level number, never at the array size. A .MSN with num_levels=40 and 40 short names writes Level_names[30..39] (13 bytes each) past the 30-entry array into the following globals; with 6 or more valid secret lines Secret_level_names[5..] and the int Secret_level_table[5..] (gameseq.c) are written before the range check of the level number. Last_level/Last_secret_level then exceed the arrays as well, so later reads go out of bounds too.
+
+### C0496. Two num_levels or num_secrets blocks push the level count past the name arrays
+
+`main/mission.c` load_mission, line 381 · crash or hang · third-party levels or missions · source: [DXX-Rebirth e6ff0390c](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6ff0390c98fca0c3406a26017b2152cd35168e3)
+
+Fixed by the commit "Count levels of a repeated num_levels block anew".
+
+Each num_levels block writes names from index 0 again, but Last_level is incremented across all blocks (Last_secret_level decremented likewise). A .MSN with two blocks of 20 names leaves 20 names in Level_names and Last_level = 40. Playing on to level 31 reads Level_names[30..] past the 30-entry array (Assert is compiled out) and opens a garbage file name; two num_secrets blocks make the loops over -Last_secret_level read Secret_level_table and Secret_level_names past 5 entries. The clamp of the overflow cluster does not cover this, because the counter is not the loop index.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 
