@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-273 fixed, 71 open, 74 open and waiting for a decision.
+274 fixed, 70 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -378,7 +378,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0711 | `main/state.c` state_restore_all_sub | Door and trigger counts from a savegame overflow ActiveDoors and Triggers | Chocolate Descent | fixed |
 | C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | fixed |
 | C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | fixed |
-| C0732 | `main/switch.c` do_link | Trigger links with bad segment or side numbers index out of bounds | DXX-Rebirth | open |
+| C0732 | `main/switch.c` do_link | Trigger links with bad segment or side numbers index out of bounds | DXX-Rebirth | fixed |
 | C0730 | `main/switch.c` check_trigger_sub | Energy drain trigger makes player energy negative | DXX-Rebirth | fixed |
 | C0728 | `main/switch.c` check_trigger | One-shot trigger clears a bit in memory before Triggers[] in custom levels | DXX-Rebirth | fixed |
 | C0737 | `main/terrain.c` load_terrain | Terrain height map larger than 64 overflows save_row[] | DXX-Rebirth | fixed |
@@ -2214,29 +2214,6 @@ after the object loop, for each object != OBJ_NONE:
  if (obj->control_type==CT_AI && (obj->ctype.ai_info.CURRENT_STATE >= AI_MAX_STATE || obj->ctype.ai_info.GOAL_STATE >= AI_MAX_STATE))
   obj->ctype.ai_info.CURRENT_STATE = obj->ctype.ai_info.GOAL_STATE = AIS_REST;
 (same pattern for vclip_num, type)
-```
-
-### C0732. Trigger links with bad segment or side numbers index out of bounds
-
-`main/switch.c` do_link, line 204 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth fbe3bbd0f](https://github.com/dxx-rebirth/dxx-rebirth/commit/fbe3bbd0fa79a520d33c8ba2ec68cc3ca30286b2), [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
-
-load_game_data copies num_links, seg[] and side[] from the level file without checks. do_link, do_il_on and do_il_off pass &Segments[seg[i]] and side[i] on; wall_toggle only Asserts the range (removed by NDEBUG) and reads seg->sides[side].wall_num, then opens or destroys that wall, which writes Walls[] and ActiveDoors[] for a wall number read from outside the segment array. num_links above MAX_WALLS_PER_LINK (10) reads past seg[] into side[] and the next trigger. do_matcen passes the same seg[i] to trigger_matcen (Segments[segnum]).
-
-Ours:
-```c
-for (i=0;i<Triggers[trigger_num].num_links;i++) {
-	wall_toggle(&Segments[Triggers[trigger_num].seg[i]], Triggers[trigger_num].side[i]);
-```
-
-Proposed repair:
-```c
-in load_game_data after reading a trigger:
-if (Triggers[i].num_links < 0 || Triggers[i].num_links > MAX_WALLS_PER_LINK)
-	Triggers[i].num_links = 0;
-for (j=0; j<Triggers[i].num_links; j++)
-	if (Triggers[i].seg[j] < 0 || Triggers[i].seg[j] > Highest_segment_index ||
-	    Triggers[i].side[j] < 0 || Triggers[i].side[j] >= MAX_SIDES_PER_SEGMENT)
-		Triggers[i].num_links = j;
 ```
 
 ### C0764. Level side texture number of 800 or more read out of Textures[]
@@ -4144,6 +4121,14 @@ Num_robot_centers and Num_fuelcenters are read from the file and used as fread l
 Fixed by the commit "Switch off cheats before restoring a savegame".
 
 The restore overwrites Cheats_enabled and Game_turbo_mode, and for version 7 saves also Laser_rapid_fire, Ugly_robot_cheat, Ugly_robot_texture and Physics_cheat_flag, but Lunacy is only switched on, never off, and game_disable_cheats() is not called. With Lunacy active, Alt-F3 restore of a save made without it leaves Lunacy=1 with the old Diff_save; the next save stores Lunacy=1, and switching Lunacy off with the cheat sets Difficulty_level to the previous game's level. Version 6 saves (STATE_COMPATIBLE_VERSION) keep all the in-session cheat flags. Reverse effect seen in the code: after a restore from the main menu, game() runs do_lunacy_on(); do_lunacy_off(); and drops a Lunacy that the save switched on.
+
+### C0732. Trigger links with bad segment or side numbers index out of bounds
+
+`main/switch.c` do_link, line 204 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth fbe3bbd0f](https://github.com/dxx-rebirth/dxx-rebirth/commit/fbe3bbd0fa79a520d33c8ba2ec68cc3ca30286b2), [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
+
+Fixed by the commit "Drop trigger links that point outside the level".
+
+load_game_data copies num_links, seg[] and side[] from the level file without checks. do_link, do_il_on and do_il_off pass &Segments[seg[i]] and side[i] on; wall_toggle only Asserts the range (removed by NDEBUG) and reads seg->sides[side].wall_num, then opens or destroys that wall, which writes Walls[] and ActiveDoors[] for a wall number read from outside the segment array. num_links above MAX_WALLS_PER_LINK (10) reads past seg[] into side[] and the next trigger. do_matcen passes the same seg[i] to trigger_matcen (Segments[segnum]).
 
 ### C0730. Energy drain trigger makes player energy negative
 
