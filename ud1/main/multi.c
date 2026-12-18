@@ -1846,6 +1846,7 @@ void multi_do_save_game(char *buf)
 	slot = *(ubyte *)(buf+count);		count += 1;
 	id = *(uint *)(buf+count);		count += 4;
 	memcpy( desc, &buf[count], 20 );	count += 20;
+	desc[20] = 0;
 
 	multi_save_game( slot, id, desc );
 }
