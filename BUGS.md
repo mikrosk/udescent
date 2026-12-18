@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-62 fixed, 273 open, 83 open and waiting for a decision.
+63 fixed, 272 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -384,7 +384,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0737 | `main/terrain.c` load_terrain | Terrain height map larger than 64 overflows save_row[] | DXX-Rebirth | open |
 | C0736 | `main/terrain.c` load_terrain | Non-square terrain height map wider than tall corrupts the heap | DXX-Rebirth | open |
 | H10 | `main/terrain.c` get_pnt | Exit sequence terrain lighting reads past the end of the height map | D1X bugfix | fixed |
-| C0735 | `main/terrain.c` get_avg_light | Terrain vertex light averages two wrong triangles |  | open |
+| C0735 | `main/terrain.c` get_avg_light | Terrain vertex light averages two wrong triangles |  | fixed |
 | C0733 | `main/terrain.c` build_light_table | Exit sequence terrain edges drawn with random brightness | DXX-Rebirth | open |
 | H15 | `main/text.c` load_text | Text file buffer has no terminator and can be overrun by one byte | D1X bugfix | fixed |
 | S03 | `main/text.c` load_text | Overlapping strcpy when expanding escape sequences |  | fixed |
@@ -6494,24 +6494,6 @@ if (grid_w != grid_h)
 	Error("Terrain height map %s is not square",filename);
 ```
 
-### C0735. Terrain vertex light averages two wrong triangles
-
-`main/terrain.c` get_avg_light, line 481 · minor · normal play, 1.5 data
-
-The six neighbours p[0..5] go round the vertex in order, so face f should be (pp, p[f], p[(f+1)%6]). With %5, face 4 uses (p[4], p[0]) instead of (p[4], p[5]) and face 5 uses (p[5], p[1]) instead of (p[5], p[0]). Both substitutes still wind the same way (angles of 90 and 135 degrees), so the shading stays plausible but the average is not the one intended. The DOS game has the same values, so repairing it changes the look of the exit sequence compared with the original.
-
-Ours:
-```c
-for (f=0,sum=0;f<6;f++)
-	sum += get_face_light(&pp,&p[f],&p[(f+1)%5]);
-```
-
-Proposed repair:
-```c
-for (f=0,sum=0;f<6;f++)
-	sum += get_face_light(&pp,&p[f],&p[(f+1)%6]);
-```
-
 ### C0733. Exit sequence terrain edges drawn with random brightness
 
 `main/terrain.c` build_light_table, line 505 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth fc92651eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/fc92651eb28c2548399205513e5cf7c7bc80ac22)
@@ -7617,6 +7599,14 @@ do_lunacy_on sets Difficulty_level = NDL-1 and keeps the real value in Diff_save
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H10: "Reads past the end of the height map in the exit sequence". MAP.md H10 "Exit sequence terrain lighting reads past the end of the height map" (Main loop, HUD, original main/terrain.c:440, D1X main/terrain.c:447, confidence high, partly): The light table looks at neighbouring cells, so for the last row it reads up to one row beyond the allocated height data. Under DOS this only gives random heights at the edge, which can also shift the overall terrain brightness because minimum and maximum are taken from the same values; elsewhere it can crash. D1X clamps the row, and the column on the last row. Our fix clamps the same way in get_pnt.
+
+### C0735. Terrain vertex light averages two wrong triangles
+
+`main/terrain.c` get_avg_light, line 481 · minor · normal play, 1.5 data
+
+Fixed by the commit "Average the light of the six terrain faces".
+
+The six neighbours p[0..5] go round the vertex in order, so face f should be (pp, p[f], p[(f+1)%6]). With %5, face 4 uses (p[4], p[0]) instead of (p[4], p[5]) and face 5 uses (p[5], p[1]) instead of (p[5], p[0]). Both substitutes still wind the same way (angles of 90 and 135 degrees), so the shading stays plausible but the average is not the one intended. The DOS game has the same values, so repairing it changes the look of the exit sequence compared with the original.
 
 ### H15. Text file buffer has no terminator and can be overrun by one byte
 
