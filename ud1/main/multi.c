@@ -2146,7 +2146,7 @@ multi_send_destroy_controlcen(int objnum, int player)
 {
 	if (player == Player_num)
 		HUD_init_message(TXT_YOU_DEST_CONTROL);
-	else if ((player > 0) && (player < N_players))
+	else if ((player >= 0) && (player < N_players))
 		HUD_init_message("%s %s", Players[player].callsign, TXT_HAS_DEST_CONTROL);
 	else
 		HUD_init_message(TXT_CONTROL_DESTROYED);
