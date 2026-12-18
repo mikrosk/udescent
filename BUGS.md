@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-181 fixed, 154 open, 83 open and waiting for a decision.
+182 fixed, 153 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -69,7 +69,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0123 | `main/ai.c` init_ai_object | Robots reusing an object slot inherit the previous robot's AI timers and joint goals | DXX-Rebirth | fixed |
 | C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | open |
 | C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | open |
-| C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | open |
+| C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | fixed |
 | C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | fixed |
 | C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | fixed |
 | C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | open |
@@ -1123,31 +1123,6 @@ In state_restore_all after reading the objects:
 			if ((ubyte)aip->GOAL_STATE > AIS_ERR_) aip->GOAL_STATE = AIS_REST;
 			if ((ubyte)aip->CURRENT_STATE > AIS_ERR_) aip->CURRENT_STATE = AIS_REST;
 		}
-```
-
-### C0103. Robot joint animation speed depends on frame rate and direction
-
-`main/ai.c` ai_frame_animation, line 1190 · wrong drawing · high frame rate · source: [DXX-Rebirth 03f5cbf3a](https://github.com/dxx-rebirth/dxx-rebirth/commit/03f5cbf3a40556b5f09f775231b06699800288a6)
-
-delta_angles are ANIM_RATE/DELTA_ANG_SCALE = 256 (x4 when flinching, x24 for attack robots). fixmul (imul + shrd, rounds towards minus infinity) is applied before the *16, so the step loses up to 15/16 of a unit times 16 per frame. At 150 fps (FrameTime 436, the game.c cap) fixmul(256,436) = 1 gives 2400 angle units/s instead of 4096 (59%), while fixmul(-256,436) = -2 gives 4800/s (117%); at 30 fps it is 94%/105%. So joints move slower one way and faster the other, more so at high frame rates; at_goal and with it CURRENT_STATE and achieved_state (which gates the homing-robot shot) follow the animation. It never stalls completely here because FrameTime is limited to 1/150 s.
-
-Ours:
-```c
-scaled_delta_angle = fixmul(deltaangp->p, FrameTime) * DELTA_ANG_SCALE;
-curangp->p += scaled_delta_angle;
-...
-scaled_delta_angle = fixmul(deltaangp->b, FrameTime) * DELTA_ANG_SCALE;
-...
-scaled_delta_angle = fixmul(deltaangp->h, FrameTime) * DELTA_ANG_SCALE;
-```
-
-Proposed repair:
-```c
-scaled_delta_angle = fixmul(deltaangp->p * DELTA_ANG_SCALE, FrameTime);
-...
-scaled_delta_angle = fixmul(deltaangp->b * DELTA_ANG_SCALE, FrameTime);
-...
-scaled_delta_angle = fixmul(deltaangp->h * DELTA_ANG_SCALE, FrameTime);
 ```
 
 ### C0101. Exit path cheat reads Walls[-1] for every solid side the path search tests
@@ -4501,6 +4476,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and heig
 Fixed by the commit "Clear the AI state of a robot when it is created".
 
 Ai_local_info[] is never cleared (only written by init_ai_object field by field and by ai_restore_state); obj_create clears only the object. init_ai_object leaves next_fire, rapidfire_count, retry_count, consecutive_retries, wait_time, goal_segment (for normal behaviour), goal_angles, delta_angles, goal_state and achieved_state of the slot's previous occupant. It runs for matcen robots (fuelcen.c create_morph_robot), boss gate robots and, from level 2 on, for level robots in reused slots. do_silly_animation only rewrites goal_angles of a joint whose target differs from the current angle, so a joint with target 0 keeps the stale goal and ai_frame_animation turns it towards it until the next state change; stale achieved_state/next_fire/rapidfire_count change when the robot can first fire.
+
+### C0103. Robot joint animation speed depends on frame rate and direction
+
+`main/ai.c` ai_frame_animation, line 1190 · wrong drawing · high frame rate · source: [DXX-Rebirth 03f5cbf3a](https://github.com/dxx-rebirth/dxx-rebirth/commit/03f5cbf3a40556b5f09f775231b06699800288a6)
+
+Fixed by the commit "Scale robot joint steps before multiplying by time".
+
+delta_angles are ANIM_RATE/DELTA_ANG_SCALE = 256 (x4 when flinching, x24 for attack robots). fixmul (imul + shrd, rounds towards minus infinity) is applied before the *16, so the step loses up to 15/16 of a unit times 16 per frame. At 150 fps (FrameTime 436, the game.c cap) fixmul(256,436) = 1 gives 2400 angle units/s instead of 4096 (59%), while fixmul(-256,436) = -2 gives 4800/s (117%); at 30 fps it is 94%/105%. So joints move slower one way and faster the other, more so at high frame rates; at_goal and with it CURRENT_STATE and achieved_state (which gates the homing-robot shot) follow the animation. It never stalls completely here because FrameTime is limited to 1/150 s.
 
 ### C0133. Robot evasion direction changes faster at high frame rates
 
