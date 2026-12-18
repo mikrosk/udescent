@@ -2571,6 +2571,7 @@ void ReadControls()
 					Game_turbo_mode ^= 1;
 					HUD_init_message("%s %s!", "Turbo mode", Game_turbo_mode?TXT_ON:TXT_OFF);
 					digi_play_sample( SOUND_CHEATER, F1_0);
+					cheat_turbomode_index = 0;
 				}
 			}
 			else

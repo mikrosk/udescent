@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-124 fixed, 213 open, 81 open and waiting for a decision.
+125 fixed, 212 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -165,7 +165,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B20 | `main/game.c` ReadControls | Typing a multiplayer message while dead ends the death sequence at once | D1X bugfix | open, see REVIEW.md |
 | C0314 | `main/game.c` ReadControls | Demo fast forward and rewind speed scales with the frame rate | DXX-Rebirth | open, see REVIEW.md |
 | C0311 | `main/game.c` ReadControls | Typing 10 characters into the level warp cheat writes past the stack buffer | DXX-Rebirth | fixed |
-| C0310 | `main/game.c` ReadControls | After the turbo cheat the next key is compared with a byte past new_cheats | DXX-Rebirth | open |
+| C0310 | `main/game.c` ReadControls | After the turbo cheat the next key is compared with a byte past new_cheats | DXX-Rebirth | fixed |
 | M01 | `main/game.c` GameLoop | The game clock overflows after 9.1 hours of play | descent-source mailing list, 1998 | open |
 | C0299 | `main/game.c` GameLoop | After a demo the fusion cannon charges silently and never overcharges for a long time | DXX-Rebirth | open |
 | G16 | `main/game.c` GameLoop | Other players hear a fusion cannon being overcharged | D1X bugfix | open, see REVIEW.md |
@@ -1985,28 +1985,6 @@ Proposed repair:
 ```c
 if ((ubyte)Objects[i].matcen_creator == (my_station_num | 0x80))
 	count++;
-```
-
-### C0310. After the turbo cheat the next key is compared with a byte past new_cheats
-
-`main/game.c` ReadControls, line 2556 · minor · normal play, 1.5 data · source: [DXX-Rebirth c1e4e9c3d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c1e4e9c3d7a4c0b5b126f5b9a62645f3c4cce56c)
-
-The turbo branch is the only cheat that does not reset its index on success, so cheat_turbomode_index stays 6. The next key is compared with new_cheats[6*5+0] = new_cheats[30], one past the 30 byte array; the index is reset only if that byte does not match. The read hits the neighbouring global; the only visible effect is that typing 'buggin' twice in a row does not toggle the mode back.
-
-Ours:
-```c
-if (++cheat_turbomode_index == CHEAT_TURBOMODE_LENGTH) {
-	Game_turbo_mode ^= 1;
-	HUD_init_message("%s %s!", "Turbo mode", Game_turbo_mode?TXT_ON:TXT_OFF);
-	digi_play_sample( SOUND_CHEATER, F1_0);
-}
-```
-
-Proposed repair:
-```c
-	digi_play_sample( SOUND_CHEATER, F1_0);
-	cheat_turbomode_index = 0;
-}
 ```
 
 ### M01. The game clock overflows after 9.1 hours of play
@@ -6228,6 +6206,14 @@ check_rear_view runs during playback with Controls zeroed. The static leave_mode
 Fixed by the commit "Make room for the terminator of level inputs", together with another entry.
 
 newmenu accepts a character while value < text_len, stores it at text[value++] and the terminator at text[value]. With char text[10] and text_len = 10, the tenth character goes to text[9] and the 0 to text[10], one byte past the array on the stack. Reached through the 'farmerjoe' cheat after cheats are enabled. The same pattern under KEY_ALTED+KEY_6 is in debug code that RELEASE compiles out.
+
+### C0310. After the turbo cheat the next key is compared with a byte past new_cheats
+
+`main/game.c` ReadControls, line 2556 · minor · normal play, 1.5 data · source: [DXX-Rebirth c1e4e9c3d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c1e4e9c3d7a4c0b5b126f5b9a62645f3c4cce56c)
+
+Fixed by the commit "Restart the turbo cheat after it is entered".
+
+The turbo branch is the only cheat that does not reset its index on success, so cheat_turbomode_index stays 6. The next key is compared with new_cheats[6*5+0] = new_cheats[30], one past the 30 byte array; the index is reset only if that byte does not match. The read hits the neighbouring global; the only visible effect is that typing 'buggin' twice in a row does not toggle the mode back.
 
 ### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
 
