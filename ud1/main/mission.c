@@ -167,9 +167,10 @@ char *get_value(char *buf)
 {
 	char *t;
 
-	t = strchr(buf,'=')+1;
+	t = strchr(buf,'=');
 
 	if (t) {
+		t++;
 		while (*t && isspace(*t)) t++;
 
 		if (*t)

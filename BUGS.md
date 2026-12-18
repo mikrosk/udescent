@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-69 fixed, 266 open, 83 open and waiting for a decision.
+70 fixed, 265 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -255,7 +255,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0605 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp cheat writes past a stack buffer | DXX-Rebirth | fixed |
 | C0478 | `main/mission.c` mfgets | DOS line ends of mission files stay in mission name and hog file name | DXX-Rebirth, Chocolate Descent | fixed |
 | C0499 | `main/mission.c` mfgets | Mission file line starting with a NUL byte reads one byte before the buffer |  | fixed |
-| C0481 | `main/mission.c` get_value | Mission file line without '=' crashes the mission list | Chocolate Descent, DXX-Rebirth | open |
+| C0481 | `main/mission.c` get_value | Mission file line without '=' crashes the mission list | Chocolate Descent, DXX-Rebirth | fixed |
 | C0479 | `main/mission.c` build_mission_list | Failed in-game restore switches the running custom mission to the built-in one | DXX-Rebirth | open |
 | C0497 | `main/mission.c` load_mission | hog line without '=' or with a long name overruns stack and AltHogFilename | DXX-Rebirth | open |
 | C0485 | `main/mission.c` load_mission | Mission with more than 30 levels or 5 secret levels overwrites global arrays | Chocolate Descent, DXX-Rebirth | open |
@@ -4136,33 +4136,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
 ```
 
-### C0481. Mission file line without '=' crashes the mission list
-
-`main/mission.c` get_value, line 166 · crash or hang · third-party levels or missions · source: [Chocolate Descent ab4a675a2](https://github.com/InsanityBringer/ChocolateDescent/commit/ab4a675a2911735cda2fdb4dc12a18cd86830c0b), [DXX-Rebirth e19d43f92](https://github.com/dxx-rebirth/dxx-rebirth/commit/e19d43f92f01353d653037d1fd6de027239a3891), [DXX-Rebirth 731576aa0](https://github.com/dxx-rebirth/dxx-rebirth/commit/731576aa0c08255fc1777a2ac5ab7c0e04c49582)
-
-strchr returns NULL when the line has no '=', and NULL+1 is not NULL, so the if (t) test always passes and *t reads address 1. get_parm_value calls get_value for the first line of every *.MSN when it starts with 'name' (and for the next line with 'type'), so a single .MSN in the directory whose first line is e.g. 'name Foo' kills build_mission_list, which runs on New Game, on loading a savegame and on demo playback. load_mission hits the same path for briefing, ending, num_levels and num_secrets lines without '='.
-
-Ours:
-```c
-t = strchr(buf,'=')+1;
-
-if (t) {
-	while (*t && isspace(*t)) t++;
-
-	if (*t)
-		return t;
-}
-```
-
-Proposed repair:
-```c
-t = strchr(buf,'=');
-
-if (t) {
-	t++;
-	while (*t && isspace(*t)) t++;
-```
-
 ### C0479. Failed in-game restore switches the running custom mission to the built-in one
 
 `main/mission.c` build_mission_list, line 273 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth d9e23370f](https://github.com/dxx-rebirth/dxx-rebirth/commit/d9e23370f9046ce14be9bcc11f27a7434a804262)
@@ -7367,6 +7340,14 @@ Third-party .MSN files are DOS text with CRLF; fopen(...,"rt") on Linux does not
 Fixed by the commit "Strip DOS line ends from mission files", together with another entry.
 
 fgets copies a NUL byte like any other, so for a line beginning with 0 strlen(s) is 0 and s[strlen(s)-1] is s[-1]: the byte before the static buf of get_parm_value or before the stack buf of load_mission. If that byte happens to be '\n' it is overwritten with 0. Needs a damaged or binary .MSN; the effect is a one-byte read and possibly a one-byte write outside the buffer.
+
+### C0481. Mission file line without '=' crashes the mission list
+
+`main/mission.c` get_value, line 166 · crash or hang · third-party levels or missions · source: [Chocolate Descent ab4a675a2](https://github.com/InsanityBringer/ChocolateDescent/commit/ab4a675a2911735cda2fdb4dc12a18cd86830c0b), [DXX-Rebirth e19d43f92](https://github.com/dxx-rebirth/dxx-rebirth/commit/e19d43f92f01353d653037d1fd6de027239a3891), [DXX-Rebirth 731576aa0](https://github.com/dxx-rebirth/dxx-rebirth/commit/731576aa0c08255fc1777a2ac5ab7c0e04c49582)
+
+Fixed by the commit "Check for a missing '=' in mission file lines".
+
+strchr returns NULL when the line has no '=', and NULL+1 is not NULL, so the if (t) test always passes and *t reads address 1. get_parm_value calls get_value for the first line of every *.MSN when it starts with 'name' (and for the next line with 'type'), so a single .MSN in the directory whose first line is e.g. 'name Foo' kills build_mission_list, which runs on New Game, on loading a savegame and on demo playback. load_mission hits the same path for briefing, ending, num_levels and num_secrets lines without '='.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 
