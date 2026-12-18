@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-131 fixed, 204 open, 83 open and waiting for a decision.
+132 fixed, 203 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -359,7 +359,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B07 | `main/powerup.c` do_powerup | Multiplayer: a second vulcan cannon was used up as ammunition | D1X bugfix | open, see REVIEW.md |
 | C0683 | `main/render.c` render_face | Level side with texture number past the table draws with out of range Textures index | DXX-Rebirth | fixed |
 | D02 | `main/render.c` rotate_list | Reads a short at an odd address: faults on a 68000, fine on 68020+ |  | open, see REVIEW.md |
-| C0688 | `main/render.c` rotate_list | After 32767 rendered frames the vertex rotation cache never hits again | DXX-Rebirth | open |
+| C0688 | `main/render.c` rotate_list | After 32767 rendered frames the vertex rotation cache never hits again | DXX-Rebirth | fixed |
 | H09 | `main/render.c` build_object_lists | Object sorting uses an inconsistent compare function | D1X bugfix | fixed |
 | H08 | `main/render.c` render_mine | Segments are drawn more than once if char is signed | D1X bugfix | left as is, see REVIEW.md |
 | C0690 | `main/robot.c` calc_gun_point | Gun position walk trusts submodel numbers from the pig: overrun or endless loop | DXX-Rebirth | open |
@@ -4707,34 +4707,6 @@ if (vci->framenum >= vc->num_frames)
 /* and in verify_object for OBJ_POWERUP: vclip_num = Powerup_info[obj->id].vclip_num */
 ```
 
-### C0688. After 32767 rendered frames the vertex rotation cache never hits again
-
-`main/render.c` rotate_list, line 726 · minor · long session · source: [DXX-Rebirth c102a507d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c102a507df0358b0f28b9e101161663ff9f134ab)
-
-RL_framecount is an int, incremented once per render_start_frame (game frame and automap frame), and is only reset when it wraps to 0 after 2^32 frames. Rotated_last[] is short, so from RL_framecount 32768 on the stored truncated value can never equal it and every rotate_list call rotates all 8 vertices again; render_mine calls it several times per segment per frame. Results stay the same, only the work grows, for the rest of the session (about 18 minutes at 30 fps, counted across levels and menus with the automap). Matters for the slow m68k target.
-
-Ours:
-```c
-int RL_framecount=-1;
-short Rotated_last[MAX_VERTICES];
-...
-	RL_framecount++;
-
-	if (RL_framecount==0) {		//wrap!
-...
-		if (Rotated_last[pnum] != RL_framecount) {
-```
-
-Proposed repair:
-```c
-	RL_framecount++;
-
-	if (RL_framecount<=0 || RL_framecount>0x7fff) {		//wrap!
-		memset(Rotated_last,0,sizeof(Rotated_last));
-		RL_framecount=1;
-	}
-```
-
 ### C0690. Gun position walk trusts submodel numbers from the pig: overrun or endless loop
 
 `main/robot.c` calc_gun_point, line 196 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 0faa33d3d](https://github.com/dxx-rebirth/dxx-rebirth/commit/0faa33d3df9a5abe31260ea7936abfe3b56c7d9d)
@@ -6356,6 +6328,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H18: "Builds without
 Fixed by the commit "Draw sides with bad texture numbers as texture 0".
 
 load_mine_data_compiled stores tmap_num as temp_ushort & 0x7fff (0..32767) and tmap_num2 raw, with no check against NumTextures. render_face notices tmap1 >= NumTextures, resets the side's stored tmap_num to 0, but keeps drawing with the local tmap1: Textures[tmap1] (MAX_TEXTURES 800 entries) is read up to 64 KB past its end, the garbage bitmap_index goes to GameBitmaps[] and PIGGY_PAGE_IN, and texmerge_get_cached_bitmap does the same. tmap2 (Textures[tmap_top&0x3FFF]) is never checked. Trigger: a level whose side texture number is >= NumTextures (>= 800 for an actual overrun), e.g. made for other data. Severity is a guess: depends on what lies after Textures and on piggy paging in a garbage index. Only the first frame is affected for tmap1; a bad tmap2 stays.
+
+### C0688. After 32767 rendered frames the vertex rotation cache never hits again
+
+`main/render.c` rotate_list, line 726 · minor · long session · source: [DXX-Rebirth c102a507d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c102a507df0358b0f28b9e101161663ff9f134ab)
+
+Fixed by the commit "Wrap the vertex rotation frame counter at 32767".
+
+RL_framecount is an int, incremented once per render_start_frame (game frame and automap frame), and is only reset when it wraps to 0 after 2^32 frames. Rotated_last[] is short, so from RL_framecount 32768 on the stored truncated value can never equal it and every rotate_list call rotates all 8 vertices again; render_mine calls it several times per segment per frame. Results stay the same, only the work grows, for the rest of the session (about 18 minutes at 30 fps, counted across levels and menus with the automap). Matters for the slow m68k target.
 
 ### H09. Object sorting uses an inconsistent compare function
 

@@ -704,7 +704,7 @@ void render_start_frame()
 {
 	RL_framecount++;
 
-	if (RL_framecount==0) {		//wrap!
+	if (RL_framecount==0 || RL_framecount>0x7fff) {		//wrap!
 
 		memset(Rotated_last,0,sizeof(Rotated_last));		//clear all to zero
 		RL_framecount=1;											//and set this frame to 1
