@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-169 fixed, 166 open, 83 open and waiting for a decision.
+170 fixed, 165 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -66,7 +66,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0091 | `iff/iff.c` iff_parse_ilbm_pbm | IFF with a CMAP chunk over 768 bytes overwrites the stack | DXX-Rebirth | open |
 | C0090 | `iff/iff.c` iff_parse_bitmap | IFF picture without CMAP chunk gets random colours | Chocolate Descent | fixed |
 | H22 | `iff/iff.c` iff_parse_bitmap | IFF reader passes an uninitialised width and height to the parser | D1X bugfix | fixed |
-| C0123 | `main/ai.c` init_ai_object | Robots reusing an object slot inherit the previous robot's AI timers and joint goals | DXX-Rebirth | open |
+| C0123 | `main/ai.c` init_ai_object | Robots reusing an object slot inherit the previous robot's AI timers and joint goals | DXX-Rebirth | fixed |
 | C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | open |
 | C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | open |
 | C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | open |
@@ -1078,34 +1078,6 @@ Proposed repair:
 ```c
 	if (len < 0 || len > 768 || ifile->position + len > ifile->length)
 		return IFF_CORRUPT;
-```
-
-### C0123. Robots reusing an object slot inherit the previous robot's AI timers and joint goals
-
-`main/ai.c` init_ai_object, line 615 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth 53fca9dd4](https://github.com/dxx-rebirth/dxx-rebirth/commit/53fca9dd4401df2aa009e501d0a23856fa8a69bb)
-
-Ai_local_info[] is never cleared (only written by init_ai_object field by field and by ai_restore_state); obj_create clears only the object. init_ai_object leaves next_fire, rapidfire_count, retry_count, consecutive_retries, wait_time, goal_segment (for normal behaviour), goal_angles, delta_angles, goal_state and achieved_state of the slot's previous occupant. It runs for matcen robots (fuelcen.c create_morph_robot), boss gate robots and, from level 2 on, for level robots in reused slots. do_silly_animation only rewrites goal_angles of a joint whose target differs from the current angle, so a joint with target 0 keeps the stale goal and ai_frame_animation turns it towards it until the next state change; stale achieved_state/next_fire/rapidfire_count change when the robot can first fire.
-
-Ours:
-```c
-ai_local		*ailp = &Ai_local_info[objnum];
-
-	if (behavior == 0) {
-...
-	ailp->mode = AIM_STILL;
-
-	ailp->previous_visibility = 0;
-```
-
-Proposed repair:
-```c
-#include <string.h>
-...
-	ai_local		*ailp = &Ai_local_info[objnum];
-
-	memset(ailp, 0, sizeof(ai_local));
-
-	if (behavior == 0) {
 ```
 
 ### C0108. Robot with turn_time 0 in a modified pig crashes with a division by zero
@@ -4799,6 +4771,14 @@ bmheader is a stack local; only raw_data, w and h are set before parsing. If the
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and height passed on unset". MAP.md H22 "IFF reader passes an uninitialised width and height to the parser" (Engine, original iff/iff.c:879, D1X iff/iff.c:874, confidence high): Width and height are only set when a bitmap buffer is supplied, but are always copied later. The copies are only compared when a buffer exists, so the result is correct; it only upsets memory checkers. The fix sets them to 0 when no buffer is supplied.
+
+### C0123. Robots reusing an object slot inherit the previous robot's AI timers and joint goals
+
+`main/ai.c` init_ai_object, line 615 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth 53fca9dd4](https://github.com/dxx-rebirth/dxx-rebirth/commit/53fca9dd4401df2aa009e501d0a23856fa8a69bb)
+
+Fixed by the commit "Clear the AI state of a robot when it is created".
+
+Ai_local_info[] is never cleared (only written by init_ai_object field by field and by ai_restore_state); obj_create clears only the object. init_ai_object leaves next_fire, rapidfire_count, retry_count, consecutive_retries, wait_time, goal_segment (for normal behaviour), goal_angles, delta_angles, goal_state and achieved_state of the slot's previous occupant. It runs for matcen robots (fuelcen.c create_morph_robot), boss gate robots and, from level 2 on, for level robots in reused slots. do_silly_animation only rewrites goal_angles of a joint whose target differs from the current angle, so a joint with target 0 keeps the stale goal and ai_frame_animation turns it towards it until the next state change; stale achieved_state/next_fire/rapidfire_count change when the robot can first fire.
 
 ### C0140. Awareness events of the old level wake robots in the next level
 
