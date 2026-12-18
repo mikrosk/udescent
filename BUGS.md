@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-96 fixed, 239 open, 83 open and waiting for a decision.
+97 fixed, 238 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -396,7 +396,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0743 | `main/titles.c` get_message_name | Long $N/$O/$B name in a briefing overflows the 32 byte name buffers | DXX-Rebirth | open |
 | C0752 | `main/titles.c` show_briefing_message | Briefing $C colour outside 1..2 reads past the two-entry colour tables | DXX-Rebirth, Chocolate Descent | listed as MAP.md F81 |
 | C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | fixed |
-| C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | open |
+| C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | fixed |
 | H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | fixed |
 | C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | open |
 | C0764 | `main/wall.c` check_transparency | Level side texture number of 800 or more read out of Textures[] | DXX-Rebirth | open |
@@ -5821,31 +5821,6 @@ void get_message_name(char **message, char *result)
 			*result++ = **message;
 ```
 
-### C0741. Briefing without the requested $S screen is read past the end of its heap block
-
-`main/titles.c` get_briefing_message, line 931 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 9eb82f312](https://github.com/dxx-rebirth/dxx-rebirth/commit/9eb82f312b853c4bb1ecb499ef8b10da2984ce37)
-
-load_screen_text() allocates exactly the file length and stores no terminating 0. get_briefing_message() stops only at a 0 byte or at the requested $S number, and show_briefing_message() stops only at $S (never at 0). do_briefing_screens() always uses the built-in Briefing_screens table (messages 1-40) for the current level number, so an add-on briefing that has fewer $S sections (e.g. only $S1-$S5, then level 2 asks for 6) makes the search run off the end of the block into heap memory and the text loop then prints heap bytes until it meets a '$S' or faults. Stock briefing.txb has $S1-$S43 and endreg.txb $S1-$S4 (checked), so stock data does not trigger it; the add-on briefings in ~/descent1/missions are copies of the stock one and do not either.
-
-Ours:
-```c
-*buf=(char *)malloc(len*sizeof(char));//My hack -KRB
-cfread(*buf, 1, len, ifile);
-...
-while ( (*tptr != 0 ) && (screen_num != cur_screen)) {
-	ch = *tptr++;
-...
-return tptr;
-```
-
-Proposed repair:
-```c
-load_screen_text: *buf=(char *)malloc(len+1); ... after the decode loop: (*buf)[len] = 0;
-get_briefing_message: if (screen_num != cur_screen) return NULL; before return tptr;
-show_briefing_text: if (message_ptr == NULL) return 0;
-show_briefing_message, after ch = *message++;: if (ch == 0) break;
-```
-
 ### C0760. Weapon vclip with play_time 0 in damaged data hangs the renderer
 
 `main/vclip.c` draw_weapon_vclip, line 113 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 7d36df315](https://github.com/dxx-rebirth/dxx-rebirth/commit/7d36df315e5a9d1691ab316aaba54afcf59966fd), [DXX-Rebirth 1f333868e](https://github.com/dxx-rebirth/dxx-rebirth/commit/1f333868eb16a5d4e30842926ac21adc0dfb461c)
@@ -7118,6 +7093,14 @@ title_save_game() (reached through Alt-F2 in local_key_inkey() and in show_brief
 Fixed by the commit "Skip briefing $B pictures that cannot be loaded".
 
 Only guy_bitmap.bm_data is set to NULL before iff_read_bitmap(). When the .bbm is missing, open_fake_file() returns IFF_NO_FILE before anything touches the bitmap, so bm_w, bm_h, bm_type and bm_rowsize stay uninitialised stack values. The error check is an Assert (compiled out), and show_briefing_bitmap() calls gr_bitmapm() with these garbage sizes and data NULL, which reads through a NULL pointer. Stock briefings use $B only for endguy, which is in descent.hog; an add-on briefing naming a .bbm it does not ship triggers it.
+
+### C0741. Briefing without the requested $S screen is read past the end of its heap block
+
+`main/titles.c` get_briefing_message, line 931 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 9eb82f312](https://github.com/dxx-rebirth/dxx-rebirth/commit/9eb82f312b853c4bb1ecb499ef8b10da2984ce37)
+
+Fixed by the commit "Stop briefing text at the end of the file".
+
+load_screen_text() allocates exactly the file length and stores no terminating 0. get_briefing_message() stops only at a 0 byte or at the requested $S number, and show_briefing_message() stops only at $S (never at 0). do_briefing_screens() always uses the built-in Briefing_screens table (messages 1-40) for the current level number, so an add-on briefing that has fewer $S sections (e.g. only $S1-$S5, then level 2 asks for 6) makes the search run off the end of the block into heap memory and the text loop then prints heap bytes until it meets a '$S' or faults. Stock briefing.txb has $S1-$S43 and endreg.txb $S1-$S4 (checked), so stock data does not trigger it; the add-on briefings in ~/descent1/missions are copies of the stock one and do not either.
 
 ### H13. Briefing file name without an extension writes through a null pointer
 
