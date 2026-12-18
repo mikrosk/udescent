@@ -880,7 +880,7 @@ multi_do_create_robot(char *buf)
 	vms_vector cur_object_loc, direction;
 	object *obj;
 
-	if ((pnum < 0) || (objnum < 0) || (fuelcen_num < 0) || (fuelcen_num >= Num_fuelcenters) || (pnum >= N_players))
+	if ((pnum < 0) || (objnum < 0) || (objnum >= MAX_OBJECTS) || (type >= N_robot_types) || (fuelcen_num < 0) || (fuelcen_num >= Num_fuelcenters) || (pnum >= N_players))
 	{
 		Int3(); // Bogus data
 		return;
