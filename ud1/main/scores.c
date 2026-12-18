@@ -318,6 +318,7 @@ void scores_read()
 {
 	FILE * fp;
 	int fsize;
+	int i;
 
 	// clear score array...
 	memset( &Scores, 0, sizeof(all_scores) );
@@ -353,6 +354,9 @@ void scores_read()
 	// Read 'em in...
 	fread( &Scores, sizeof(all_scores),1, fp );
 	fclose(fp);
+	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
+	for (i=0; i<MAX_HIGH_SCORES; i++)
+		Scores.stats[i].name[CALLSIGN_LEN] = 0;
 
 	if ( (Scores.version!=VERSION_NUMBER)||(Scores.signature[0]!='D')||(Scores.signature[1]!='H')||(Scores.signature[2]!='S') )	{
 		memset( &Scores, 0, sizeof(all_scores) );
