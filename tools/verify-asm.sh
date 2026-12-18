@@ -17,7 +17,7 @@ modules="2d/lbitblt 2d/linear 2d/scalea 3d/clipper 3d/draw 3d/globvars
 3d/instance 3d/interp 3d/matrix 3d/points 3d/rod 3d/setup fix/fix
 texmap/tmap_per texmap/tmap_lin texmap/tmap_ll texmap/tmap_flt texmap/tmapfade
 vecmat/vecmat"
-fixed="clipper draw interp linear points rod tmap_lin tmapfade vecmat"
+fixed="clipper draw interp linear points rod tmap_lin tmap_per tmapfade vecmat"
 
 rm -rf "$out"
 mkdir -p "$out/inc"
