@@ -658,6 +658,7 @@ void title_save_game()
 	
 	gr_set_current_canvas(save_canv);
 	gr_ubitmap(0,0,&save_canv_data->cv_bitmap);
+	gr_free_canvas(save_canv_data);
 	gr_palette_load( palette );
 	gr_set_curfont(save_font);
 }

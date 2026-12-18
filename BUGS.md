@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-53 fixed, 282 open, 83 open and waiting for a decision.
+54 fixed, 281 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -392,7 +392,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0757 | `main/titles.c` show_spinning_robot_frame | Briefing $R robot number of 30 or more reads past Robot_info | DXX-Rebirth | open |
 | H14 | `main/titles.c` load_briefing_screen | Missing briefing picture calls printf with a null format string | D1X bugfix | fixed |
 | C0742 | `main/titles.c` get_message_num | Briefing parser loops skip to newline without an end test and run off the text | DXX-Rebirth | open |
-| C0759 | `main/titles.c` title_save_game | Each Alt-F2 save from a briefing leaks a full-screen canvas |  | open |
+| C0759 | `main/titles.c` title_save_game | Each Alt-F2 save from a briefing leaks a full-screen canvas |  | fixed |
 | C0743 | `main/titles.c` get_message_name | Long $N/$O/$B name in a briefing overflows the 32 byte name buffers | DXX-Rebirth | open |
 | C0752 | `main/titles.c` show_briefing_message | Briefing $C colour outside 1..2 reads past the two-entry colour tables | DXX-Rebirth, Chocolate Descent | listed as MAP.md F81 |
 | C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | open |
@@ -6769,29 +6769,6 @@ $F and ';': while (*message && *message++ != 10) ;
 $P: while (*message && *message != 10) message++; if (*message) message++;
 ```
 
-### C0759. Each Alt-F2 save from a briefing leaks a full-screen canvas
-
-`main/titles.c` title_save_game, line 649 · minor · normal play, 1.5 data
-
-title_save_game() (reached through Alt-F2 in local_key_inkey() and in show_briefing_message()) copies the screen into a canvas from gr_create_canvas(), which mallocs the canvas struct and w*h bytes, restores the screen from it and returns without gr_free_canvas(). Every save from a briefing screen loses about 64 KB at 320x200.
-
-Ours:
-```c
-save_canv_data = gr_create_canvas( grd_curcanv->cv_bitmap.bm_w, grd_curcanv->cv_bitmap.bm_h );
-...
-gr_set_current_canvas(save_canv);
-gr_ubitmap(0,0,&save_canv_data->cv_bitmap);
-gr_palette_load( palette );
-gr_set_curfont(save_font);
-```
-
-Proposed repair:
-```c
-gr_ubitmap(0,0,&save_canv_data->cv_bitmap);
-gr_free_canvas(save_canv_data);
-gr_palette_load( palette );
-```
-
 ### C0743. Long $N/$O/$B name in a briefing overflows the 32 byte name buffers
 
 `main/titles.c` get_message_name, line 672 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth f837cc967](https://github.com/dxx-rebirth/dxx-rebirth/commit/f837cc9675400bb662efaa37f9740879aa521d1e)
@@ -7798,6 +7775,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H14: "printf with a null format string". MAP.md H14 "Missing briefing picture calls printf with a null format string" (Menus, controls, original main/titles.c:623, D1X main/titles.c:665, confidence high, checked): A debug line written as printf(0, ...) instead of mprintf((0, ...)) runs when a briefing PCX cannot be loaded. DOS prints whatever is at address 0; elsewhere it crashes. Only reachable with missing or broken data files. D1X commented it out. The fix turns it into mprintf((0, ...)).
+
+### C0759. Each Alt-F2 save from a briefing leaks a full-screen canvas
+
+`main/titles.c` title_save_game, line 649 · minor · normal play, 1.5 data
+
+Fixed by the commit "Free the screen copy after saving from a briefing".
+
+title_save_game() (reached through Alt-F2 in local_key_inkey() and in show_briefing_message()) copies the screen into a canvas from gr_create_canvas(), which mallocs the canvas struct and w*h bytes, restores the screen from it and returns without gr_free_canvas(). Every save from a briefing screen loses about 64 KB at 320x200.
 
 ### H13. Briefing file name without an extension writes through a null pointer
 
