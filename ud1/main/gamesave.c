@@ -471,6 +471,11 @@ void verify_object( object * obj )	{
 			obj->mtype.phys_info.mass = Robot_info[obj->id].mass;
 			obj->mtype.phys_info.drag = Robot_info[obj->id].drag;
 		}
+
+		// Make sure the gun number indexes the gun state arrays
+		if (obj->control_type == CT_AI &&
+		    (obj->ctype.ai_info.CURRENT_GUN < 0 || obj->ctype.ai_info.CURRENT_GUN >= MAX_SUBMODELS))
+			obj->ctype.ai_info.CURRENT_GUN = 0;
 	}
 	else {		//Robots taken care of above
 
