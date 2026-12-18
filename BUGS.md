@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-109 fixed, 228 open, 81 open and waiting for a decision.
+110 fixed, 227 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -110,7 +110,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0188 | `main/collide.c` collide_object_with_wall | Level with a moving reactor or clutter object ends the game with an error | DXX-Rebirth | open, see REVIEW.md |
 | C0210 | `main/config.c` ReadConfigFile | descent.cfg line without value or made only of '=' crashes the game at start | DXX-Rebirth | open |
 | C0212 | `main/config.c` ReadConfigFile | Out of range detail values in descent.cfg index the detail tables out of bounds | DXX-Rebirth | open |
-| C0213 | `main/config.c` ReadConfigFile | CRLF descent.cfg from the DOS game: last pilot and mission are not preselected | DXX-Rebirth | open |
+| C0213 | `main/config.c` ReadConfigFile | CRLF descent.cfg from the DOS game: last pilot and mission are not preselected | DXX-Rebirth | fixed |
 | C0214 | `main/config.c` ReadConfigFile | Option -volume, -text, -piggy or -socket given last on the command line crashes | DXX-Rebirth | open |
 | G17 | `main/controls.c` read_flying_controls | Player can turn the view while dead; weapon and thrust input is ignored | D1X bugfix | open, see REVIEW.md |
 | C0216 | `main/controls.c` read_flying_controls | Idle ship wiggle grows with the frame rate and shrinks on slow machines | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
@@ -1856,27 +1856,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 ...
 if (count == 7 && oc>=0 && oc<NDL && od>=0 && od<NDL && wd>=0 && wd<NDL
     && wrd>=0 && wrd<NDL && da>=0 && da<NDL && sc>=0 && sc<NDL) {
-```
-
-### C0213. CRLF descent.cfg from the DOS game: last pilot and mission are not preselected
-
-`main/config.c` ReadConfigFile, line 200 · minor · older or shareware data · source: [DXX-Rebirth 3bf16e57d](https://github.com/dxx-rebirth/dxx-rebirth/commit/3bf16e57dc6c263db8c2f197b5abdecf016766ea)
-
-The DOS game wrote descent.cfg in text mode, so its lines end in CR LF. On Linux fopen "rt" keeps the CR and only '\n' is cut, so config_last_player becomes "NAME\r" (if the name is shorter than 8 characters) and config_last_mission gets a trailing CR. The pilot list then does not find the last pilot and stricmp in the mission menus does not match the last mission; the first entry is preselected instead. Numeric values are unaffected (strtol and sscanf stop at CR). Trigger: a descent.cfg shared with or copied from the DOS version.
-
-Ours:
-```c
-strncpy( config_last_player, value, CALLSIGN_LEN );
-p = strchr( config_last_player, '\n');
-if ( p ) *p = 0;
-```
-
-Proposed repair:
-```c
-strncpy( config_last_player, value, CALLSIGN_LEN );
-p = strpbrk( config_last_player, "\r\n");
-if ( p ) *p = 0;
-(same for config_last_mission)
 ```
 
 ### C0214. Option -volume, -text, -piggy or -socket given last on the command line crashes
@@ -6286,6 +6265,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H11: "Turning nearly
 Fixed by the commit "Remove the rest of the level editor".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H01: "Null pointers on blank lines and unlit weapon models". MAP.md H01 "Null pointers used while reading bitmaps.tbl" (Gameplay, original main/bmread.c:497, D1X main/bmread.c:524, confidence high): A blank line, or an unlit animated texture on a weapon model, makes the parser use a null pointer. DOS lets this pass because address 0 is accessible; elsewhere it crashes. Only in builds that parse bitmaps.tbl (editor, shareware). The file is gone.
+
+### C0213. CRLF descent.cfg from the DOS game: last pilot and mission are not preselected
+
+`main/config.c` ReadConfigFile, line 200 · minor · older or shareware data · source: [DXX-Rebirth 3bf16e57d](https://github.com/dxx-rebirth/dxx-rebirth/commit/3bf16e57dc6c263db8c2f197b5abdecf016766ea)
+
+Fixed by the commit "Cut CR from the last pilot and mission names".
+
+The DOS game wrote descent.cfg in text mode, so its lines end in CR LF. On Linux fopen "rt" keeps the CR and only '\n' is cut, so config_last_player becomes "NAME\r" (if the name is shorter than 8 characters) and config_last_mission gets a trailing CR. The pilot list then does not find the last pilot and stricmp in the mission menus does not match the last mission; the first entry is preselected instead. Numeric values are unaffected (strtol and sscanf stop at CR). Trigger: a descent.cfg shared with or copied from the DOS version.
 
 ### W15. entry_side unset on the first segment of the exit flythrough
 
