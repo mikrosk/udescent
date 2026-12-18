@@ -1604,6 +1604,7 @@ void StartLevel(int random)
 	reset_rear_view();
 	Auto_fire_fusion_cannon_time = 0;
 	Fusion_charge = 0;
+	Global_laser_firing_count = 0;
 
 	Robot_firing_enabled = 1;
 }
