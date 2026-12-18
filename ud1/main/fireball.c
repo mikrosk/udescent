@@ -877,6 +877,7 @@ mprintf((0, "Object %2i, Scatter vector = [%7.3f %7.3f %7.3f]\n", objnum, f2fl(n
 				obj->shields = Robot_info[obj->id].strength;
 
 				obj->ctype.ai_info.behavior = AIB_NORMAL;
+				memset(&Ai_local_info[obj-Objects], 0, sizeof(ai_local));
 				Ai_local_info[obj-Objects].player_awareness_type = PA_WEAPON_ROBOT_COLLISION;
 				Ai_local_info[obj-Objects].player_awareness_time = F1_0*3;
 				obj->ctype.ai_info.CURRENT_STATE = AIS_LOCK;
