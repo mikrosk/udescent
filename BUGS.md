@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-86 fixed, 249 open, 83 open and waiting for a decision.
+87 fixed, 248 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -135,7 +135,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | fixed |
 | C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | open |
 | C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | fixed |
-| C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | open |
+| C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | fixed |
 | C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | open |
 | C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | open |
 | C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | fixed |
@@ -2197,29 +2197,6 @@ In read_object (gamesave.c) after reading the three bytes:
 if ((obj->contains_type == OBJ_POWERUP && (obj->contains_id < 0 || obj->contains_id >= N_powerup_types)) ||
     (obj->contains_type == OBJ_ROBOT && (obj->contains_id < 0 || obj->contains_id >= N_robot_types)))
 	obj->contains_count = 0;
-```
-
-### C0256. Robots dropped by robots are not counted, so matcens exceed their robot limit
-
-`main/fireball.c` object_create_egg, line 830 · minor · normal play, 1.5 data · source: [DXX-Rebirth c6770c3dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/c6770c3dde4cc301760dbddf434ee35a9b2ff644)
-
-num_robots_level is set from count_number_of_robots at level start and raised for matcen and boss gate robots, but not for robots created by object_create_egg; killing one still raises num_kills_level (collide.c:1259). robotmaker_proc (fuelcen.c:587) estimates living robots as num_robots_level - num_kills_level, so every killed egg robot lowers the estimate by one more than it should and matcens may produce beyond Gamesave_num_org_robots + 15. Stock: robot 2 drops up to 4 robots of id 14. D1 shows no kill ratio, so the limit is the only consequence found.
-
-Ours:
-```c
-objnum = obj_create(OBJ_ROBOT, objp->contains_id, objp->segnum, &new_pos, &vmd_identity_matrix, ...);
-...
-if ( objnum < 0 ) {
-	...
-	return objnum;
-}
-```
-
-Proposed repair:
-```c
-after the objnum < 0 test in the OBJ_ROBOT case:
-Players[Player_num].num_robots_level++;
-Players[Player_num].num_robots_total++;
 ```
 
 ### C0257. Robot egg in multiplayer writes past Net_create_objnums
@@ -6824,6 +6801,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Size robots dropped by robots by their own model".
 
 The size argument is Polygon_models[Robot_info[ObjId[objp->contains_type]].model_num].rad. ObjId is the editor object table, indexed here by the object type OBJ_ROBOT (2). In the 1.5 descent.pig ObjId[2] is 1, so every dropped robot gets the radius of robot 1's model 2 (5.63) whatever its own model is. Stock case: robot 2 contains up to 4 robots of id 14 (probability 12/16), whose model 22 has radius 3.47, so they collide as a much larger object.
+
+### C0256. Robots dropped by robots are not counted, so matcens exceed their robot limit
+
+`main/fireball.c` object_create_egg, line 830 · minor · normal play, 1.5 data · source: [DXX-Rebirth c6770c3dd](https://github.com/dxx-rebirth/dxx-rebirth/commit/c6770c3dde4cc301760dbddf434ee35a9b2ff644)
+
+Fixed by the commit "Count robots released by destroyed robots".
+
+num_robots_level is set from count_number_of_robots at level start and raised for matcen and boss gate robots, but not for robots created by object_create_egg; killing one still raises num_kills_level (collide.c:1259). robotmaker_proc (fuelcen.c:587) estimates living robots as num_robots_level - num_kills_level, so every killed egg robot lowers the estimate by one more than it should and matcens may produce beyond Gamesave_num_org_robots + 15. Stock: robot 2 drops up to 4 robots of id 14. D1 shows no kill ratio, so the limit is the only consequence found.
 
 ### C0249. Wall explosion from the last level continues on a side of the next level
 
