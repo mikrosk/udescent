@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-266 fixed, 78 open, 74 open and waiting for a decision.
+267 fixed, 77 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -370,7 +370,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0707 | `main/state.c` state_get_save_file | Savegame description without terminator overruns the stack when that slot is saved over | DXX-Rebirth | fixed |
 | C0120 | `main/state.c` state_save_all_sub | Loading a game saved with the lunacy cheat on turns the difficulty into Insane |  | fixed |
 | C0722 | `main/state.c` state_restore_all_sub | Mission name from a savegame read without terminator | DXX-Rebirth | fixed |
-| C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | open |
+| C0712 | `main/state.c` state_restore_all_sub | Level number from a savegame indexes the level name tables out of bounds | DXX-Rebirth | fixed |
 | C0715 | `main/state.c` state_restore_all_sub | Difficulty and selected weapons from a savegame index tables out of bounds | DXX-Rebirth | open |
 | C0710 | `main/state.c` state_restore_all_sub | Object count from a savegame is not checked, overflows Objects[350] | Chocolate Descent | open |
 | C0708 | `main/state.c` state_restore_all_sub | Damaged savegame object fields index AI, model and vclip tables out of bounds | DXX-Rebirth | open |
@@ -2221,32 +2221,6 @@ Proposed repair:
 	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
 	for (i=0; i<MAX_HIGH_SCORES; i++)
 		Scores.stats[i].name[CALLSIGN_LEN] = 0;
-```
-
-### C0712. Level number from a savegame indexes the level name tables out of bounds
-
-`main/state.c` state_restore_all_sub, line 869 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 7df6125eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/7df6125ebe56e09946297b13fa07d464f509e32c)
-
-current_level and next_level are read from the file and passed to StartNewLevelSub (and next_level to do_briefing_screens). LoadLevel only Asserts level_num <= Last_level && level_num >= Last_secret_level && level_num != 0, which NDEBUG removes, then takes Level_names[level_num-1] or Secret_level_names[-level_num-1]. 0, a value above Last_level or below Last_secret_level reads a name outside the loaded mission (or outside the arrays), and load_level is called with it. A savegame of a mission whose .msn later lost levels hits the same path with a stale name.
-
-Ours:
-```c
-fread( &current_level, sizeof(int), 1, fp );
-fread( &next_level, sizeof(int), 1, fp );
-...
-StartNewLevelSub(current_level, 0);
-```
-
-Proposed repair:
-```c
-fread( &current_level, sizeof(int), 1, fp );
-fread( &next_level, sizeof(int), 1, fp );
-if ( current_level == 0 || current_level > Last_level || current_level < Last_secret_level ||
-     next_level == 0 || next_level > Last_level || next_level < Last_secret_level ) {
-	nm_messagebox( NULL, 1, "Ok", "Error!\nBad level number in saved game" );
-	fclose(fp);
-	return 0;
-}
 ```
 
 ### C0715. Difficulty and selected weapons from a savegame index tables out of bounds
@@ -4254,6 +4228,14 @@ do_lunacy_on sets Difficulty_level = NDL-1 and keeps the real value in Diff_save
 Fixed by the commit "Terminate the mission name read from a savegame".
 
 mission is an uninitialised char[16] and fread copies 9 bytes. Our own saves write Mission_list[].filename, a char[9] that holds its NUL, so stock files are fine. If byte 8 of a damaged file is not 0, stricmp in load_mission_by_name and the '%s' of the error message box read on into the uninitialised bytes 9..15 and beyond. The comparison then fails, so the effect is a garbled error message.
+
+### C0712. Level number from a savegame indexes the level name tables out of bounds
+
+`main/state.c` state_restore_all_sub, line 869 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 7df6125eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/7df6125ebe56e09946297b13fa07d464f509e32c)
+
+Fixed by the commit "Reject savegames with a level outside the mission".
+
+current_level and next_level are read from the file and passed to StartNewLevelSub (and next_level to do_briefing_screens). LoadLevel only Asserts level_num <= Last_level && level_num >= Last_secret_level && level_num != 0, which NDEBUG removes, then takes Level_names[level_num-1] or Secret_level_names[-level_num-1]. 0, a value above Last_level or below Last_secret_level reads a name outside the loaded mission (or outside the arrays), and load_level is called with it. A savegame of a mission whose .msn later lost levels hits the same path with a stale name.
 
 ### C0713. Restoring a game keeps Lunacy on, later sets the old game's difficulty
 

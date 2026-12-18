@@ -875,6 +875,9 @@ int state_restore_all_sub(char *filename, int multi)
 //Read level info
 	fread( &current_level, sizeof(int), 1, fp );
 	fread( &next_level, sizeof(int), 1, fp );
+	i = between_levels ? next_level : current_level;
+	if ( i == 0 || i > Last_level || i < Last_secret_level )
+		Error( "Bad level number %d in saved game", i );
 
 //Restore GameTime
 	fread( &GameTime, sizeof(fix), 1, fp );
