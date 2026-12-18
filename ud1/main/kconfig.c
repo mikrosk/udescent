@@ -1780,10 +1780,11 @@ void controls_read_all()
 
 //----------- Read stupid-cruise-control-type of throttle.
 	{
-		if ( kc_keyboard[38].value < 255 ) Cruise_speed += fixdiv(speed_factor*key_down_time(kc_keyboard[38].value)*5,FrameTime);
-		if ( kc_keyboard[39].value < 255 ) Cruise_speed += fixdiv(speed_factor*key_down_time(kc_keyboard[39].value)*5,FrameTime);
-		if ( kc_keyboard[40].value < 255 ) Cruise_speed -= fixdiv(speed_factor*key_down_time(kc_keyboard[40].value)*5,FrameTime);
-		if ( kc_keyboard[41].value < 255 ) Cruise_speed -= fixdiv(speed_factor*key_down_time(kc_keyboard[41].value)*5,FrameTime);
+		// 5% per frame at 31 fps, at any frame rate
+		if ( kc_keyboard[38].value < 255 ) Cruise_speed += speed_factor*key_down_time(kc_keyboard[38].value)*5*31;
+		if ( kc_keyboard[39].value < 255 ) Cruise_speed += speed_factor*key_down_time(kc_keyboard[39].value)*5*31;
+		if ( kc_keyboard[40].value < 255 ) Cruise_speed -= speed_factor*key_down_time(kc_keyboard[40].value)*5*31;
+		if ( kc_keyboard[41].value < 255 ) Cruise_speed -= speed_factor*key_down_time(kc_keyboard[41].value)*5*31;
 		if ( (kc_keyboard[42].value < 255) && (key_down_count(kc_keyboard[42].value)) )
 			Cruise_speed = 0;
 		if ( (kc_keyboard[43].value < 255) && (key_down_count(kc_keyboard[43].value)) )
