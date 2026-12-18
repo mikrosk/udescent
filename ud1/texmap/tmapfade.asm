@@ -84,7 +84,7 @@ asm_tmap_scanline_shaded_:
 ; set edi = address of first pixel to modify
 	mov	edi,_fx_y
  cmp edi,_window_bottom
- jae _none_to_do
+ ja _none_to_do
 
 	imul	edi,_bytes_per_row
 	mov	eax,_fx_xleft

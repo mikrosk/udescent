@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-221 fixed, 114 open, 83 open and waiting for a decision.
+222 fixed, 113 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -423,7 +423,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0815 | `texmap/tmap_per.asm` asm_tmap_scanline_per_ | Lit transparent textures in perspective: light gradient stalls on every transparent pixel | Chocolate Descent | open |
 | C0032 | `texmap/tmap_per.asm` DoEndPixels_nolight | Unlit perspective textures get garbage pixels at span ends when extrapolated z goes negative | Chocolate Descent | fixed |
 | A13 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object span wider than 320 pixels (640 modes): DOS darkens only the first 320 |  | fixed |
-| C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | open |
+| C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | fixed |
 | C0029 | `texmap/tmapflat.c` tmap_scanline_flat | Flat and cloaked polygon spans starting at x = -1 are one pixel too wide | DXX-Rebirth | fixed |
 | C0041 | `vecmat/vecmat.asm` vm_vec_avg | Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot | DXX-Rebirth | open |
 | G26 | `vecmat/vecmat.asm` vm_vec_avg | C vector average rounds towards zero, original rounds down | D1X bugfix | open, see REVIEW.md |
@@ -3295,26 +3295,6 @@ skipa1:
 (same at skipa2)
 ```
 
-### C0033. Cloaked object darkening skips the bottom row of the view window
-
-`texmap/tmapfade.asm` asm_tmap_scanline_shaded, line 86 · wrong drawing · normal play, 1.5 data · source: DXX-Rebirth, current code
-
-window_bottom is bm_h-1 (init_interface_vars_to_assembler). tmapfade uses jae, so a span with fx_y == window_bottom is not drawn; tmap_flt, tmap_lin and tmap_ll use ja. texture_map_flat does not clamp boty, so polygons reaching the bottom edge do call it for that row. A cloaked robot or the cloaking boss touching the bottom of the 3D view leaves its last row undarkened.
-
-Ours:
-```asm
-	mov	edi,_fx_y
- cmp edi,_window_bottom
- jae _none_to_do
-```
-
-Proposed repair:
-```asm
-	mov	edi,_fx_y
-	cmp	edi,_window_bottom
-	ja	_none_to_do
-```
-
 ### C0041. Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot
 
 `vecmat/vecmat.asm` vm_vec_avg, line 305 · wrong game behaviour · third-party levels or missions · source: [DXX-Rebirth f2994a314](https://github.com/dxx-rebirth/dxx-rebirth/commit/f2994a314f9add217fb342c1e9050782364753a2)
@@ -5092,6 +5072,14 @@ For the 1-15 pixels after the last 16-pixel block, z is extrapolated by a full b
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A13 (texmap/tmapfade.asm:127): a span of a cloaked object wider than 320 pixels (640 wide modes): DOS darkens only its first 320 pixels; on Linux the int 3 there kills the program. The fix sets num_iters to 640 so that spans as wide as the 640x480 mode are drawn.
+
+### C0033. Cloaked object darkening skips the bottom row of the view window
+
+`texmap/tmapfade.asm` asm_tmap_scanline_shaded, line 86 · wrong drawing · normal play, 1.5 data · source: DXX-Rebirth, current code
+
+Fixed by the commit "Darken the bottom row of the view for cloaking".
+
+window_bottom is bm_h-1 (init_interface_vars_to_assembler). tmapfade uses jae, so a span with fx_y == window_bottom is not drawn; tmap_flt, tmap_lin and tmap_ll use ja. texture_map_flat does not clamp boty, so polygons reaching the bottom edge do call it for that row. A cloaked robot or the cloaking boss touching the bottom of the 3D view leaves its last row undarkened.
 
 ### C0029. Flat and cloaked polygon spans starting at x = -1 are one pixel too wide
 
