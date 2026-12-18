@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-248 fixed, 96 open, 74 open and waiting for a decision.
+249 fixed, 95 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -248,7 +248,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0472 | `main/lighting.c` apply_light | Dim dynamic lights flicker between single and double brightness every frame | DXX-Rebirth | open, see REVIEW.md |
 | C0461 | `main/lighting.c` cast_muzzle_flash_light | Stale robot muzzle flash lights up the next level after a load | DXX-Rebirth | fixed |
 | C0468 | `main/lighting.c` cast_muzzle_flash_light | Muzzle flash lights up again, up to 2.5x brighter, after a pause or long frame |  | fixed |
-| C0470 | `main/lighting.c` set_dynamic_light | Fireball object with a bad id reads light values past the Vclip table | DXX-Rebirth | open |
+| C0470 | `main/lighting.c` set_dynamic_light | Fireball object with a bad id reads light values past the Vclip table | DXX-Rebirth | fixed |
 | C0469 | `main/lighting.c` compute_object_light | Object light ramps from a stale value after viewer change or slot reuse | DXX-Rebirth | open, see REVIEW.md |
 | C0477 | `main/menu.c` set_custom_detail_vars | Out-of-range detail values in descent.cfg index the detail tables out of bounds |  | fixed |
 | C0474 | `main/menu.c` do_new_game_menu | Typing 10 digits for start level or level warp writes past a stack buffer | Chocolate Descent | fixed |
@@ -1838,32 +1838,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0470. Fireball object with a bad id reads light values past the Vclip table
-
-`main/lighting.c` set_dynamic_light, line 300 · minor · damaged or hostile file · source: [DXX-Rebirth c0d45ab0d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c0d45ab0d41cfddaab7e6490a60d752e11305cf1)
-
-Vclip has VCLIP_MAXNUM (70) entries; only id 0xff is excluded. verify_object in gamesave.c checks the id of robots, powerups, weapons and hostages, not of OBJ_FIREBALL, and savegames and demos restore object ids unchecked. A level, savegame or demo with a fireball object of id 70..254 in a rendered segment reads play_time and light_value past the array. Loaded level objects get lifeleft IMMORTAL_TIME and take the plain light_value branch; with lifeleft < 4 s (savegame, demo) fixdiv divides by the garbage play_time, and fixdiv is an idiv, so 0 or an overflowing quotient raises SIGFPE (guess: depends on what lies behind Vclip).
-
-Ours:
-```c
-case OBJ_FIREBALL:
-	if (obj->id != 0xff) {
-		if (obj->lifeleft < F1_0*4)
-			obj_intensity = fixmul(fixdiv(obj->lifeleft, Vclip[obj->id].play_time), Vclip[obj->id].light_value);
-		else
-			obj_intensity = Vclip[obj->id].light_value;
-	} else
-		obj_intensity = 0;
-```
-
-Proposed repair:
-```c
-if (obj->id < Num_vclips && Vclip[obj->id].play_time) {
-	...
-} else
-	obj_intensity = 0;
 ```
 
 ### C0501. Level object with render type RT_MORPH crashes the renderer
@@ -4026,6 +4000,14 @@ Muzzle_data is never cleared, and an entry is only switched off by a frame drawn
 Fixed by the commit "Keep the full age of a muzzle flash".
 
 time_since_flash is a short, but current_time - create_time is a fix from the real-time timer (arch/sdl/timer.c). The flash is only switched off by a rendered frame that sees 0x5555 <= diff <= 0x7FFF (0.33 to 0.5 s). If no frame is rendered in that window (pause or menu right after a shot, level change right after a shot, frames slower than 0.17 s), the diff truncated to 16 bits is negative (0x8000..0xFFFF) or small again (wraps every second), passes the < FLASH_LEN test, and apply_light gets (0x5555 - t)*9 = up to 491517 (7.5) instead of at most 196605 (3.0). The flash stays lit until a later frame happens to land in the 0.17 s window. Muzzle_data is also never cleared at level start, so a stale entry lights a segment number of the previous level.
+
+### C0470. Fireball object with a bad id reads light values past the Vclip table
+
+`main/lighting.c` set_dynamic_light, line 300 · minor · damaged or hostile file · source: [DXX-Rebirth c0d45ab0d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c0d45ab0d41cfddaab7e6490a60d752e11305cf1)
+
+Fixed by the commit "Ignore fireball objects with an unknown vclip id".
+
+Vclip has VCLIP_MAXNUM (70) entries; only id 0xff is excluded. verify_object in gamesave.c checks the id of robots, powerups, weapons and hostages, not of OBJ_FIREBALL, and savegames and demos restore object ids unchecked. A level, savegame or demo with a fireball object of id 70..254 in a rendered segment reads play_time and light_value past the array. Loaded level objects get lifeleft IMMORTAL_TIME and take the plain light_value branch; with lifeleft < 4 s (savegame, demo) fixdiv divides by the garbage play_time, and fixdiv is an idiv, so 0 or an overflowing quotient raises SIGFPE (guess: depends on what lies behind Vclip).
 
 ### C0477. Out-of-range detail values in descent.cfg index the detail tables out of bounds
 

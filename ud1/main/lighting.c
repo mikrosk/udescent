@@ -297,8 +297,8 @@ void set_dynamic_light(void)
 	
 			switch (objtype) {
 				case OBJ_FIREBALL:
-					if (obj->id != 0xff) {
-						if (obj->lifeleft < F1_0*4)
+					if (obj->id < VCLIP_MAXNUM) {
+						if (obj->lifeleft < F1_0*4 && Vclip[obj->id].play_time)
 							obj_intensity = fixmul(fixdiv(obj->lifeleft, Vclip[obj->id].play_time), Vclip[obj->id].light_value);
 						else
 							obj_intensity = Vclip[obj->id].light_value;
