@@ -781,7 +781,8 @@ int show_briefing_message(int screen_num, char *message)
 				iff_error = iff_read_bitmap(bitmap_name, &guy_bitmap, BM_LINEAR, temp_palette);
 				Assert(iff_error == IFF_NO_ERROR);
 
-				show_briefing_bitmap(&guy_bitmap);
+				if (iff_error == IFF_NO_ERROR)
+					show_briefing_bitmap(&guy_bitmap);
 				free(guy_bitmap.bm_data);
 				prev_ch = 10;
 //			} else if (ch == 'B') {
