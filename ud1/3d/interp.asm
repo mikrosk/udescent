@@ -266,6 +266,10 @@ op_defp_start:	xor	ecx,ecx
 ;draw a flat-shaded polygon
 op_flatpoly:	xor	ecx,ecx
 	mov	cx,2[ebp]	;num verts
+	cmp	ecx,3	;too few or too many?
+	jb	flat_not_facing
+	cmp	ecx,MAX_POINTS_PER_POLY
+	ja	flat_not_facing
 	lea	esi,4[ebp]	;point
 	lea	edi,16[ebp]	;vector
 	call	g3_check_normal_facing
@@ -331,6 +335,10 @@ skip_glow:	add	ebp,4
 ;draw a texture map
 op_tmappoly:	xor	ecx,ecx
 	mov	cx,2[ebp]	;num verts
+	cmp	ecx,3	;too few or too many?
+	jb	tmap_not_facing
+	cmp	ecx,MAX_POINTS_PER_POLY
+	ja	tmap_not_facing
 	lea	esi,4[ebp]	;point
 	lea	edi,16[ebp]	;normal
 	call	g3_check_normal_facing
@@ -799,6 +807,7 @@ morph_flatpoly:	xor	ecx,ecx
 
 	cmp	ecx,3	;3 points is good!
 	je	flat_got3
+	jl	flat_done_draw	;something is bad, abort
 	sub	ecx,2	;tri count
 
 flat_tri_loop:	xor	edi,edi	;no normal, must compute
