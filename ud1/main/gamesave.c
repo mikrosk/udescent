@@ -897,6 +897,11 @@ int load_game_data(CFILE *LoadFile)
 	game_fileinfo.matcen_howmany = read_int(LoadFile);
 	game_fileinfo.matcen_sizeof = read_int(LoadFile);
 
+	if (game_fileinfo.object_howmany > MAX_OBJECTS || game_fileinfo.walls_howmany > MAX_WALLS ||
+	    game_fileinfo.doors_howmany > MAX_DOORS || game_fileinfo.triggers_howmany > MAX_TRIGGERS ||
+	    game_fileinfo.matcen_howmany > MAX_ROBOT_CENTERS)
+		Error( "Too many objects, walls, doors, triggers or matcens in %s", Gamesave_current_filename );
+
 //	if (cfread( &game_fileinfo, game_top_fileinfo.fileinfo_sizeof, 1, LoadFile )!=1)
 //		Error( "Error reading game_fileinfo in gamesave.c" );
 

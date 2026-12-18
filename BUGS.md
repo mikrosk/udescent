@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-75 fixed, 260 open, 83 open and waiting for a decision.
+77 fixed, 258 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -182,8 +182,8 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | open |
 | C0325 | `main/gamesave.c` load_game_data | POF name count from the level file overruns Save_pof_names | Chocolate Descent, DXX-Redux, DXX-Rebirth | open |
 | C0357 | `main/gamesave.c` load_game_data | Level pof name count and model numbers unchecked: global overrun and out-of-range name read | DXX-Rebirth | open |
-| C0324 | `main/gamesave.c` load_game_data | Level with too many objects, walls, doors, triggers or matcens overruns the global arrays | Chocolate Descent, DXX-Redux | open |
-| C0783 | `main/gamesave.c` load_game_data | Level with more than 175 walls overwrites memory behind Walls[] while loading | DXX-Rebirth, DXX-Redux | open |
+| C0324 | `main/gamesave.c` load_game_data | Level with too many objects, walls, doors, triggers or matcens overruns the global arrays | Chocolate Descent, DXX-Redux | fixed |
+| C0783 | `main/gamesave.c` load_game_data | Level with more than 175 walls overwrites memory behind Walls[] while loading | DXX-Rebirth, DXX-Redux | fixed |
 | C0346 | `main/gamesave.c` load_game_data | Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters | DXX-Rebirth | open |
 | C0354 | `main/gamesave.c` load_game_data | Level trigger links unchecked: bad segment, side or link count corrupts memory when triggered | DXX-Rebirth | open |
 | C0335 | `main/gamesave.c` load_game_data | Reactor and wall trigger link counts and segment/side values are not checked | DXX-Rebirth | open |
@@ -2962,59 +2962,6 @@ cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
 /* verify_object */
 if ( obj->render_type == RT_POLYOBJ && obj->rtype.pobj_info.model_num >= 0
      && obj->rtype.pobj_info.model_num < N_save_pof_names ) {
-```
-
-### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
-
-`main/gamesave.c` load_game_data, line 928 · crash or hang · third-party levels or missions · source: [Chocolate Descent a5fb1613b](https://github.com/InsanityBringer/ChocolateDescent/commit/a5fb1613b7bcc3decdc1ed9d191c45618b1a84c5), [DXX-Redux e52ad2d34](https://github.com/dxx-redux/dxx-redux/commit/e52ad2d346ed35ae1f7a4e7b3cf666e9671fe8a1)
-
-object_howmany, walls_howmany, doors_howmany, triggers_howmany and matcen_howmany are read with read_int and used directly as loop bounds writing Objects[350], Walls[175], ActiveDoors[50], Triggers[100] and RobotCenters[20]; Assert is compiled out and nothing else checks them. The reads Error() only at end of file, so a file that holds the records is read in full past the array ends. Stock 1.5 levels stay below (most walls: level26 with 172). D1X/Rebirth/Redux raised MAX_WALLS to 254 for D1, so levels built for those ports can exceed 175 (that such levels exist is a guess from the raised limit). reset_objects() and Num_walls/Num_triggers/Num_robot_centers then also take the oversized counts.
-
-Ours:
-```c
-for (i=0;i<game_fileinfo.object_howmany;i++)	{
-	read_object(&Objects[i],LoadFile,game_top_fileinfo.fileinfo_version);
-...
-for (i=0;i<game_fileinfo.walls_howmany;i++) {
-...
-for (i=0;i<game_fileinfo.doors_howmany;i++) {
-...
-for (i=0;i<game_fileinfo.triggers_howmany;i++)	{
-...
-for (i=0;i<game_fileinfo.matcen_howmany;i++) {
-```
-
-Proposed repair:
-```c
-/* after reading game_fileinfo */
-if (game_fileinfo.object_howmany > MAX_OBJECTS || game_fileinfo.walls_howmany > MAX_WALLS ||
-    game_fileinfo.doors_howmany > MAX_DOORS || game_fileinfo.triggers_howmany > MAX_TRIGGERS ||
-    game_fileinfo.matcen_howmany > MAX_ROBOT_CENTERS)
-	Error("Level %s exceeds the object, wall, door, trigger or matcen limit", Gamesave_current_filename);
-```
-
-### C0783. Level with more than 175 walls overwrites memory behind Walls[] while loading
-
-`main/gamesave.c` load_game_data, line 943 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth fd2c8df74](https://github.com/dxx-rebirth/dxx-rebirth/commit/fd2c8df74efb44b5c6d270ee69652c663df8dc60), [DXX-Redux 642aae729](https://github.com/dxx-redux/dxx-redux/commit/642aae729c7a33db568cc3844e3737b6af206332)
-
-load_game_data reads game_fileinfo.walls_howmany records into Walls[MAX_WALLS=175] with no bound (the sizeof check is an Assert, compiled out), then sets Num_walls to it; reset_walls then skips its loop. A custom level with more than 175 walls (Rebirth raised the limit to 255 for the BRDECON level) or a damaged count writes past Walls[] into the following globals. side.wall_num is a short, so the level format itself allows more. Same pattern for fuel centres: fuelcen_create/matcen_create append to Station[MAX_NUM_FUELCENS=50] guarded only by an Assert, so a level with more than 50 special segments overruns Station[]. Only state.c checks Num_walls (for savegames). Raising the limits alone (their fix) is not enough against damaged files; a bound check is needed.
-
-Ours:
-```c
-for (i=0;i<game_fileinfo.walls_howmany;i++) {
-	if (game_top_fileinfo.fileinfo_version >= 20) {
-		Assert(sizeof(Walls[i]) == game_fileinfo.walls_sizeof);
-		if (cfread(&Walls[i], game_fileinfo.walls_sizeof, 1,LoadFile)!=1)
-...
-Num_walls = game_fileinfo.walls_howmany;
-```
-
-Proposed repair:
-```c
-if (game_fileinfo.walls_howmany < 0 || game_fileinfo.walls_howmany > MAX_WALLS)
-	Error("Level has %d walls, max is %d", game_fileinfo.walls_howmany, MAX_WALLS);
-/* optionally MAX_WALLS 254 (wall_num 255 must stay free in ubyte users), MAX_NUM_FUELCENS 70;
-   fuelcen_create/matcen_create: if (Num_fuelcenters >= MAX_NUM_FUELCENS) Error(...) */
 ```
 
 ### C0346. Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters
@@ -7113,6 +7060,22 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Make room for the terminator of level inputs", together with another entry.
 
 newmenu accepts a character while value < text_len, stores it at text[value++] and the terminator at text[value]. With char text[10] and text_len = 10, the tenth character goes to text[9] and the 0 to text[10], one byte past the array on the stack. Reached through the 'farmerjoe' cheat after cheats are enabled. The same pattern under KEY_ALTED+KEY_6 is in debug code that RELEASE compiles out.
+
+### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
+
+`main/gamesave.c` load_game_data, line 928 · crash or hang · third-party levels or missions · source: [Chocolate Descent a5fb1613b](https://github.com/InsanityBringer/ChocolateDescent/commit/a5fb1613b7bcc3decdc1ed9d191c45618b1a84c5), [DXX-Redux e52ad2d34](https://github.com/dxx-redux/dxx-redux/commit/e52ad2d346ed35ae1f7a4e7b3cf666e9671fe8a1)
+
+Fixed by the commit "Reject levels that exceed the object or wall limits".
+
+object_howmany, walls_howmany, doors_howmany, triggers_howmany and matcen_howmany are read with read_int and used directly as loop bounds writing Objects[350], Walls[175], ActiveDoors[50], Triggers[100] and RobotCenters[20]; Assert is compiled out and nothing else checks them. The reads Error() only at end of file, so a file that holds the records is read in full past the array ends. Stock 1.5 levels stay below (most walls: level26 with 172). D1X/Rebirth/Redux raised MAX_WALLS to 254 for D1, so levels built for those ports can exceed 175 (that such levels exist is a guess from the raised limit). reset_objects() and Num_walls/Num_triggers/Num_robot_centers then also take the oversized counts.
+
+### C0783. Level with more than 175 walls overwrites memory behind Walls[] while loading
+
+`main/gamesave.c` load_game_data, line 943 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth fd2c8df74](https://github.com/dxx-rebirth/dxx-rebirth/commit/fd2c8df74efb44b5c6d270ee69652c663df8dc60), [DXX-Redux 642aae729](https://github.com/dxx-redux/dxx-redux/commit/642aae729c7a33db568cc3844e3737b6af206332)
+
+Fixed by the commit "Reject levels that exceed the object or wall limits", together with another entry.
+
+load_game_data reads game_fileinfo.walls_howmany records into Walls[MAX_WALLS=175] with no bound (the sizeof check is an Assert, compiled out), then sets Num_walls to it; reset_walls then skips its loop. A custom level with more than 175 walls (Rebirth raised the limit to 255 for the BRDECON level) or a damaged count writes past Walls[] into the following globals. side.wall_num is a short, so the level format itself allows more. Same pattern for fuel centres: fuelcen_create/matcen_create append to Station[MAX_NUM_FUELCENS=50] guarded only by an Assert, so a level with more than 50 special segments overruns Station[]. Only state.c checks Num_walls (for savegames). Raising the limits alone (their fix) is not enough against damaged files; a bound check is needed.
 
 ### P01. Stray ';' after two for loops: reactor triggers of non-42-byte records read wrongly
 
