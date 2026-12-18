@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-71 fixed, 264 open, 83 open and waiting for a decision.
+72 fixed, 263 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -257,7 +257,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0499 | `main/mission.c` mfgets | Mission file line starting with a NUL byte reads one byte before the buffer |  | fixed |
 | C0481 | `main/mission.c` get_value | Mission file line without '=' crashes the mission list | Chocolate Descent, DXX-Rebirth | fixed |
 | C0479 | `main/mission.c` build_mission_list | Failed in-game restore switches the running custom mission to the built-in one | DXX-Rebirth | fixed |
-| C0497 | `main/mission.c` load_mission | hog line without '=' or with a long name overruns stack and AltHogFilename | DXX-Rebirth | open |
+| C0497 | `main/mission.c` load_mission | hog line without '=' or with a long name overruns stack and AltHogFilename | DXX-Rebirth | fixed |
 | C0485 | `main/mission.c` load_mission | Mission with more than 30 levels or 5 secret levels overwrites global arrays | Chocolate Descent, DXX-Rebirth | open |
 | C0496 | `main/mission.c` load_mission | Two num_levels or num_secrets blocks push the level count past the name arrays | DXX-Rebirth | open |
 | H06 | `main/modem.c` com_send_ptr | Serial link framing depends on 'char' being unsigned | D1X bugfix | left as is, see REVIEW.md |
@@ -4136,38 +4136,6 @@ if (Detail_level < 0 || Detail_level >= NUM_DETAIL_LEVELS)
 and before set_custom_detail_vars clamp each of oc,od,wd,wrd,da,sc to 0..NUM_DETAIL_LEVELS-2.
 ```
 
-### C0497. hog line without '=' or with a long name overruns stack and AltHogFilename
-
-`main/mission.c` load_mission, line 346 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 9eb82f312](https://github.com/dxx-rebirth/dxx-rebirth/commit/9eb82f312b853c4bb1ecb499ef8b10da2984ce37)
-
-istok matches any line that starts with 'hog' (case-insensitive prefix). Without '=' the scan runs past the terminator of the 80-byte stack buf, through leftovers of earlier lines and further up the stack until some byte is '='. Whatever string starts there is passed to cfile_use_alternate_hogfile, which does strcpy into char AltHogFilename[64]: a long run before the next zero byte, or simply a legal 'hog=' value longer than 63 characters (the line may hold up to 79), overflows that global. The value is also not cut at trailing blanks or '\r', so such a name fails to open.
-
-Ours:
-```c
-else if (istok(buf,"hog")) {
-	char	*bufp = buf;
-
-	while (*(bufp++) != '=')
-		;
-
-	if (*bufp == ' ')
-		while (*(++bufp) == ' ')
-			;
-
-	cfile_use_alternate_hogfile(bufp);
-```
-
-Proposed repair:
-```c
-else if (istok(buf,"hog")) {
-	if ((v = get_value(buf)) != NULL) {
-		add_term(v);
-		if (strlen(v) < 13)
-			cfile_use_alternate_hogfile(v);
-	}
-}
-```
-
 ### C0485. Mission with more than 30 levels or 5 secret levels overwrites global arrays
 
 `main/mission.c` load_mission, line 376 · memory or data corruption · third-party levels or missions · source: [Chocolate Descent 905262f74](https://github.com/InsanityBringer/ChocolateDescent/commit/905262f74c0cf6ced651b1e77fcdddb301127697), [DXX-Rebirth f6702eee8](https://github.com/dxx-rebirth/dxx-rebirth/commit/f6702eee8e0741f59b75a330460c6b63cb2cf054), [DXX-Rebirth 5402e8c54](https://github.com/dxx-rebirth/dxx-rebirth/commit/5402e8c546e2785c6d321796cb46e49967db07d5), [DXX-Rebirth 1c4c33513](https://github.com/dxx-rebirth/dxx-rebirth/commit/1c4c33513b1a3bef461bcfb4350bcfe600e56ab9), [DXX-Rebirth a230d2422](https://github.com/dxx-rebirth/dxx-rebirth/commit/a230d24226a2ea40826eda56104accf5961dadd4), [DXX-Rebirth e6ff0390c](https://github.com/dxx-rebirth/dxx-rebirth/commit/e6ff0390c98fca0c3406a26017b2152cd35168e3)
@@ -7332,6 +7300,14 @@ strchr returns NULL when the line has no '=', and NULL+1 is not NULL, so the if 
 Fixed by the commit "Keep the old mission if a named one is missing".
 
 load_mission_by_name always calls build_mission_list, which ends with load_mission(0): Level_names, Last_level, secret table and briefing names of the built-in mission, and cfile_use_alternate_hogfile(NULL). state_restore_all_sub calls it during an in-game restore; if the savegame's mission is not on disk (renamed or deleted .MSN), it shows 'Unable to load mission' and returns 0, and the game goes on in the current level of the custom mission with the mission HOG closed and the built-in level list active. The next level change loads LEVELnn.RDL of the built-in mission (or fails to find files of the custom HOG). Demo and network joins call it from the menu, where nothing is running.
+
+### C0497. hog line without '=' or with a long name overruns stack and AltHogFilename
+
+`main/mission.c` load_mission, line 346 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 9eb82f312](https://github.com/dxx-rebirth/dxx-rebirth/commit/9eb82f312b853c4bb1ecb499ef8b10da2984ce37)
+
+Fixed by the commit "Parse the hog line of mission files safely".
+
+istok matches any line that starts with 'hog' (case-insensitive prefix). Without '=' the scan runs past the terminator of the 80-byte stack buf, through leftovers of earlier lines and further up the stack until some byte is '='. Whatever string starts there is passed to cfile_use_alternate_hogfile, which does strcpy into char AltHogFilename[64]: a long run before the next zero byte, or simply a legal 'hog=' value longer than 63 characters (the line may hold up to 79), overflows that global. The value is also not cut at trailing blanks or '\r', so such a name fails to open.
 
 ### C0506. Remote object number from a packet writes outside remote_to_local
 

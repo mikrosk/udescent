@@ -347,17 +347,13 @@ int load_mission(int mission_num)
 			else if (istok(buf,"type"))
 				continue;						//already have name, go to next line				
 			else if (istok(buf,"hog")) {
-				char	*bufp = buf;
-
-				while (*(bufp++) != '=')
-					;
-
-				if (*bufp == ' ')
-					while (*(++bufp) == ' ')
-						;
-
-				cfile_use_alternate_hogfile(bufp);
-				mprintf((0, "Hog file override = [%s]\n", bufp));
+				if ((v = get_value(buf)) != NULL) {
+					add_term(v);
+					if (strlen(v) < 64) {		//size of AltHogFilename in cfile.c
+						cfile_use_alternate_hogfile(v);
+						mprintf((0, "Hog file override = [%s]\n", v));
+					}
+				}
 			} else if (istok(buf,"briefing")) {
 				if ((v = get_value(buf)) != NULL) {
 					add_term(v);
