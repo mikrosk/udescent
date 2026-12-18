@@ -266,6 +266,8 @@ int gr_internal_string0(int x, int y, char *s )
 					if ((r==FBASELINE+2) || (r==FBASELINE+3))
 						underline = 1;
 					text_ptr++;
+					if ((*text_ptr == 0) || (*text_ptr == '\n'))
+						continue;
 				}
 
 				get_char_width(text_ptr[0],text_ptr[1],&width,&spacing);
@@ -361,6 +363,8 @@ int gr_internal_string0m(int x, int y, char *s )
 					if ((r==FBASELINE+2) || (r==FBASELINE+3))
 						underline = 1;
 					text_ptr++;
+					if ((*text_ptr == 0) || (*text_ptr == '\n'))
+						continue;
 				}
 
 				get_char_width(text_ptr[0],text_ptr[1],&width,&spacing);
@@ -774,6 +778,8 @@ int gr_internal_string_clipped(int x, int y, char *s )
 					if ((r==FBASELINE+2) || (r==FBASELINE+3))
 						underline = 1;
 					text_ptr++;
+					if ((*text_ptr == 0) || (*text_ptr == '\n'))
+						continue;
 				}
 
 				get_char_width(text_ptr[0],text_ptr[1],&width,&spacing);
@@ -861,6 +867,8 @@ int gr_internal_string_clipped_m(int x, int y, char *s )
 					if ((r==FBASELINE+2) || (r==FBASELINE+3))
 						underline = 1;
 					text_ptr++;
+					if ((*text_ptr == 0) || (*text_ptr == '\n'))
+						continue;
 				}
 
 				get_char_width(text_ptr[0],text_ptr[1],&width,&spacing);
