@@ -754,6 +754,7 @@ static char rcsid[] = "$Id: newdemo.c 2.7 1995/05/26 16:16:06 john Exp $";
 #include "aistruct.h"
 #include "mission.h"
 #include "piggy.h"
+#include "textures.h"
 
 //#include "nocfile.h"
 
@@ -1280,6 +1281,9 @@ void nd_read_object(object *obj)
 					nd_read_angvec(&obj->rtype.pobj_info.anim_angles[i]);
 
 			nd_read_int(&tmo);
+
+			if (tmo < -1 || tmo >= NumTextures)
+				tmo = -1;
 
 			obj->rtype.pobj_info.tmap_override	= tmo;
 
