@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-137 fixed, 198 open, 83 open and waiting for a decision.
+139 fixed, 196 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -198,7 +198,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0378 | `main/gameseg.c` trace_segs | trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out | Chocolate Descent, DXX-Rebirth | open |
 | C0373 | `main/gameseg.c` set_segment_depths | Automap reads Automap_visited[-2] at the exit side; other layouts write out of bounds | DXX-Rebirth | fixed |
 | C0374 | `main/gameseg.c` set_segment_depths | Segments over 255 steps away vanish from the automap and lose their visited flag | DXX-Rebirth | fixed |
-| C0383 | `main/gameseq.c` gameseq_init_network_players | Level with more than 8 player starts writes past Player_init and Players | DXX-Rebirth | open |
+| C0383 | `main/gameseq.c` gameseq_init_network_players | Level with more than 8 player starts writes past Player_init and Players | DXX-Rebirth | fixed |
 | C0385 | `main/gameseq.c` init_player_stats_level | After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time | DXX-Rebirth | fixed |
 | C0394 | `main/gameseq.c` set_sound_sources | Overlay texture number from the level file indexes TmapInfo out of bounds | DXX-Rebirth | open |
 | W14 | `main/gameseq.c` | strncpy leaves a text unterminated when it fills the buffer |  | fixed |
@@ -285,7 +285,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | open |
 | C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | open |
 | C0541 | `main/multi.c` multi_send_destroy_controlcen | Reactor kill by player 0 shows the generic message instead of his name | DXX-Redux | open |
-| C0537 | `main/multi.c` multi_prep_level | Level with more than 8 player starts makes multi_prep_level write past Players[] | DXX-Rebirth | open |
+| C0537 | `main/multi.c` multi_prep_level | Level with more than 8 player starts makes multi_prep_level write past Players[] | DXX-Rebirth | fixed |
 | C0536 | `main/multi.c` multi_prep_level | Powerups changed into shield orbs keep the old type's size | DXX-Rebirth | open |
 | C0558 | `main/multibot.c` multi_send_robot_position | Forced robot position never marks the packet urgent (bitwise & instead of &&) |  | fixed |
 | C0553 | `main/multibot.c` multi_do_robot_position | Robot position packet with bad segment number corrupts segment links | DXX-Rebirth | open |
@@ -2407,32 +2407,6 @@ int trace_segs(vms_vector *p0,int oldsegnum,int depth)
 		newseg = trace_segs(p,segnum,0);
 ```
 
-### C0383. Level with more than 8 player starts writes past Player_init and Players
-
-`main/gameseq.c` gameseq_init_network_players, line 414 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 5a64ee513](https://github.com/dxx-rebirth/dxx-rebirth/commit/5a64ee5132fb6028f987bf46f5ab125fcda0a735)
-
-Every OBJ_PLAYER/OBJ_GHOST object of the level (in single player and anarchy; in coop the first one plus all OBJ_COOP) is stored at index k++ without a bound. Player_init and Players have MAX_PLAYERS = 8 entries (gameseq.c:338-339). A level file with 9 or more player objects writes Player_init[8..] over the globals that follow (MaxNumNetPlayers, NumNetPlayerPositions, ...) and Players[8..].objnum past the Players array, and NumNetPlayerPositions becomes larger than 8, which later loops use as a bound.
-
-Ours:
-```c
-Player_init[k].pos = Objects[i].pos;
-Player_init[k].orient = Objects[i].orient;
-Player_init[k].segnum = Objects[i].segnum;
-Players[k].objnum = i;
-Objects[i].id = k;
-k++;
-```
-
-Proposed repair:
-```c
-if (k < MAX_PLAYERS) {
-	Player_init[k].pos = Objects[i].pos;
-	...
-	k++;
-} else
-	obj_delete(i);
-```
-
 ### C0394. Overlay texture number from the level file indexes TmapInfo out of bounds
 
 `main/gameseq.c` set_sound_sources, line 704 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
@@ -3403,31 +3377,6 @@ else if ((player > 0) && (player < N_players))
 Proposed repair:
 ```c
 else if ((player >= 0) && (player < N_players))
-```
-
-### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
-
-`main/multi.c` multi_prep_level, line 2571 · memory or data corruption · multiplayer (not reachable now) · source: DXX-Rebirth, current code
-
-NumNetPlayerPositions is the uncapped count of player objects from gameseq_init_network_players (gameseq.c:428), already confirmed as C0383 (custom level with 9+ player starts writes past Player_init and Players). multi_prep_level loops to that count over Players[MAX_PLAYERS] and LastPacketTime[MAX_PLAYERS], so it reads Players[8..].objnum and writes LastPacketTime[8..] and objects at those numbers. Only with a custom level; capping the count in gameseq_init_network_players repairs both places.
-
-Ours:
-```c
-for (i = 0; i < NumNetPlayerPositions; i++)
-{
-	if (i != Player_num)
-		Objects[Players[i].objnum].control_type = CT_REMOTE;
-	Objects[Players[i].objnum].movement_type = MT_PHYSICS;
-	multi_reset_player_object(&Objects[Players[i].objnum]);
-	LastPacketTime[i] = 0;
-}
-```
-
-Proposed repair:
-```c
-/* gameseq_init_network_players: treat player objects beyond the
-   first MAX_PLAYERS like unused ones */
-if (k >= MAX_PLAYERS) { obj_delete(i); continue; }
 ```
 
 ### C0536. Powerups changed into shield orbs keep the old type's size
@@ -5966,6 +5915,14 @@ Fixed by the commit "Cap automap segment depths at 255".
 
 The BFS depths are written into Automap_visited itself (ubyte). A visited segment 255 steps from the player gets parent_depth+1 = 256, stored as 0, which means 'not visited': the automap does not draw it, its children restart at depth 1, and the 0 stays in Automap_visited (and in savegames, state.c:756) until the segment is rendered again. The 'if (depth == 0) depth = 255' after the first store tests the wrong variable and never fires. Needs a chain of more than 255 seen segments; whether a stock level has one was not checked, a user level with a long tunnel has.
 
+### C0383. Level with more than 8 player starts writes past Player_init and Players
+
+`main/gameseq.c` gameseq_init_network_players, line 414 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 5a64ee513](https://github.com/dxx-rebirth/dxx-rebirth/commit/5a64ee5132fb6028f987bf46f5ab125fcda0a735)
+
+Fixed by the commit "Delete player starts beyond MAX_PLAYERS".
+
+Every OBJ_PLAYER/OBJ_GHOST object of the level (in single player and anarchy; in coop the first one plus all OBJ_COOP) is stored at index k++ without a bound. Player_init and Players have MAX_PLAYERS = 8 entries (gameseq.c:338-339). A level file with 9 or more player objects writes Player_init[8..] over the globals that follow (MaxNumNetPlayers, NumNetPlayerPositions, ...) and Players[8..].objnum past the Players array, and NumNetPlayerPositions becomes larger than 8, which later loops use as a bound.
+
 ### C0385. After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time
 
 `main/gameseq.c` init_player_stats_level, line 569 · wrong game behaviour · demo file · source: [DXX-Rebirth 34db780db](https://github.com/dxx-rebirth/dxx-rebirth/commit/34db780dbf47f70e84dbf5e44cfe2a45c2496d1c)
@@ -6173,6 +6130,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Terminate received chat text before using it".
 
 multi_send_message terminates the field (multibuf[loc-1] = 0), but the receiver relies on it: strrchr and HUD_init_message('%s') run on buf+2 without a bound. A packet from another client or a damaged one without a NUL in the 35 bytes makes them read into the following messages of the frame and beyond. Needs a damaged or hostile packet.
+
+### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
+
+`main/multi.c` multi_prep_level, line 2571 · memory or data corruption · multiplayer (not reachable now) · source: DXX-Rebirth, current code
+
+Fixed by the commit "Delete player starts beyond MAX_PLAYERS", together with another entry.
+
+NumNetPlayerPositions is the uncapped count of player objects from gameseq_init_network_players (gameseq.c:428), already confirmed as C0383 (custom level with 9+ player starts writes past Player_init and Players). multi_prep_level loops to that count over Players[MAX_PLAYERS] and LastPacketTime[MAX_PLAYERS], so it reads Players[8..].objnum and writes LastPacketTime[8..] and objects at those numbers. Only with a custom level; capping the count in gameseq_init_network_players repairs both places.
 
 ### C0558. Forced robot position never marks the packet urgent (bitwise & instead of &&)
 
