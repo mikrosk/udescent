@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-95 fixed, 240 open, 83 open and waiting for a decision.
+96 fixed, 239 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -395,7 +395,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0759 | `main/titles.c` title_save_game | Each Alt-F2 save from a briefing leaks a full-screen canvas |  | fixed |
 | C0743 | `main/titles.c` get_message_name | Long $N/$O/$B name in a briefing overflows the 32 byte name buffers | DXX-Rebirth | open |
 | C0752 | `main/titles.c` show_briefing_message | Briefing $C colour outside 1..2 reads past the two-entry colour tables | DXX-Rebirth, Chocolate Descent | listed as MAP.md F81 |
-| C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | open |
+| C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | fixed |
 | C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | open |
 | H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | fixed |
 | C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | open |
@@ -5821,31 +5821,6 @@ void get_message_name(char **message, char *result)
 			*result++ = **message;
 ```
 
-### C0754. Briefing $B picture that cannot be loaded is drawn from a NULL bitmap
-
-`main/titles.c` show_briefing_message, line 776 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 96eb8b824](https://github.com/dxx-rebirth/dxx-rebirth/commit/96eb8b824af2d56028f63a03fae47696ab41d7e6)
-
-Only guy_bitmap.bm_data is set to NULL before iff_read_bitmap(). When the .bbm is missing, open_fake_file() returns IFF_NO_FILE before anything touches the bitmap, so bm_w, bm_h, bm_type and bm_rowsize stay uninitialised stack values. The error check is an Assert (compiled out), and show_briefing_bitmap() calls gr_bitmapm() with these garbage sizes and data NULL, which reads through a NULL pointer. Stock briefings use $B only for endguy, which is in descent.hog; an add-on briefing naming a .bbm it does not ship triggers it.
-
-Ours:
-```c
-guy_bitmap.bm_data = NULL;
-iff_error = iff_read_bitmap(bitmap_name, &guy_bitmap, BM_LINEAR, temp_palette);
-Assert(iff_error == IFF_NO_ERROR);
-
-show_briefing_bitmap(&guy_bitmap);
-free(guy_bitmap.bm_data);
-```
-
-Proposed repair:
-```c
-iff_error = iff_read_bitmap(bitmap_name, &guy_bitmap, BM_LINEAR, temp_palette);
-if (iff_error == IFF_NO_ERROR) {
-	show_briefing_bitmap(&guy_bitmap);
-	free(guy_bitmap.bm_data);
-}
-```
-
 ### C0741. Briefing without the requested $S screen is read past the end of its heap block
 
 `main/titles.c` get_briefing_message, line 931 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 03e026756](https://github.com/dxx-rebirth/dxx-rebirth/commit/03e026756ee700702d17dc314847a9f0c62223ff), [DXX-Rebirth 9eb82f312](https://github.com/dxx-rebirth/dxx-rebirth/commit/9eb82f312b853c4bb1ecb499ef8b10da2984ce37)
@@ -7135,6 +7110,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H14: "printf with a 
 Fixed by the commit "Free the screen copy after saving from a briefing".
 
 title_save_game() (reached through Alt-F2 in local_key_inkey() and in show_briefing_message()) copies the screen into a canvas from gr_create_canvas(), which mallocs the canvas struct and w*h bytes, restores the screen from it and returns without gr_free_canvas(). Every save from a briefing screen loses about 64 KB at 320x200.
+
+### C0754. Briefing $B picture that cannot be loaded is drawn from a NULL bitmap
+
+`main/titles.c` show_briefing_message, line 776 · crash or hang · third-party levels or missions · source: [DXX-Rebirth 96eb8b824](https://github.com/dxx-rebirth/dxx-rebirth/commit/96eb8b824af2d56028f63a03fae47696ab41d7e6)
+
+Fixed by the commit "Skip briefing $B pictures that cannot be loaded".
+
+Only guy_bitmap.bm_data is set to NULL before iff_read_bitmap(). When the .bbm is missing, open_fake_file() returns IFF_NO_FILE before anything touches the bitmap, so bm_w, bm_h, bm_type and bm_rowsize stay uninitialised stack values. The error check is an Assert (compiled out), and show_briefing_bitmap() calls gr_bitmapm() with these garbage sizes and data NULL, which reads through a NULL pointer. Stock briefings use $B only for endguy, which is in descent.hog; an add-on briefing naming a .bbm it does not ship triggers it.
 
 ### H13. Briefing file name without an extension writes through a null pointer
 
