@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-83 fixed, 254 open, 81 open and waiting for a decision.
+84 fixed, 253 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -130,7 +130,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W01 | `main/fireball.c` object_create_explosion_sub | Explosion spin force: y and z of the player's own blasts halved once too often |  | fixed |
 | S01 | `main/fireball.c` door_is_openable_by_player | Reads Walls[-1] when a side has no wall |  | fixed |
 | C0262 | `main/fireball.c` pick_connected_segment | Net drop path search follows an openable wall without a child segment | DXX-Rebirth | open |
-| C0244 | `main/fireball.c` choose_drop_segment | Net powerup drop reads Segments[-1].special when no segment is found | DXX-Rebirth, DXX-Redux | open |
+| C0244 | `main/fireball.c` choose_drop_segment | Net powerup drop reads Segments[-1].special when no segment is found | DXX-Rebirth, DXX-Redux | fixed |
 | C0261 | `main/fireball.c` object_nearby_aux | Robot dropping a weapon at the exit walks the object list of Segments[-2] |  | fixed |
 | W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | fixed |
 | C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | open |
@@ -2178,26 +2178,6 @@ if (((wall_num == -1) && (segp->children[snrand] > -1)) || door_is_openable_by_p
 Proposed repair:
 ```c
 if (((wall_num == -1) || door_is_openable_by_player(segp, snrand)) && IS_CHILD(segp->children[snrand])) {
-```
-
-### C0244. Net powerup drop reads Segments[-1].special when no segment is found
-
-`main/fireball.c` choose_drop_segment, line 516 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth abb2c08af](https://github.com/dxx-rebirth/dxx-rebirth/commit/abb2c08af35f2cb78ed1d4fdc484e3f1a65a97b7), [DXX-Rebirth edccaa91f](https://github.com/dxx-rebirth/dxx-rebirth/commit/edccaa91f69e9376c3d88847111bd2efec1ffe57), [DXX-Redux a9ee22e77](https://github.com/dxx-redux/dxx-redux/commit/a9ee22e77e10ad7d271ea3a6e9f5a39cee59e799)
-
-pick_connected_segment returns -1 when the queue runs empty before the wanted depth or the queue is trashed (line 476, 482). choose_drop_segment indexes Segments[segnum].special before testing for -1. The read is of memory before Segments; whatever it holds, segnum stays -1 (or is set to -1), so the loop just continues. Only reached from maybe_drop_net_powerup in non-cooperative multiplayer.
-
-Ours:
-```c
-segnum = pick_connected_segment(&Objects[Players[pnum].objnum], cur_drop_depth);
-if (Segments[segnum].special == SEGMENT_IS_CONTROLCEN)
-	segnum = -1;
-```
-
-Proposed repair:
-```c
-segnum = pick_connected_segment(&Objects[Players[pnum].objnum], cur_drop_depth);
-if ((segnum != -1) && (Segments[segnum].special == SEGMENT_IS_CONTROLCEN))
-	segnum = -1;
 ```
 
 ### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
@@ -6904,6 +6884,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/fireball.c reads Walls[-1] when a side has no wall. The wall type was read before the test for wall_num == -1; the fix reads it after the test. BUGS.md has no ID for this row; S01 is made up.
+
+### C0244. Net powerup drop reads Segments[-1].special when no segment is found
+
+`main/fireball.c` choose_drop_segment, line 516 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth abb2c08af](https://github.com/dxx-rebirth/dxx-rebirth/commit/abb2c08af35f2cb78ed1d4fdc484e3f1a65a97b7), [DXX-Rebirth edccaa91f](https://github.com/dxx-rebirth/dxx-rebirth/commit/edccaa91f69e9376c3d88847111bd2efec1ffe57), [DXX-Redux a9ee22e77](https://github.com/dxx-redux/dxx-redux/commit/a9ee22e77e10ad7d271ea3a6e9f5a39cee59e799)
+
+Fixed by the commit "Check for no segment before testing the drop spot".
+
+pick_connected_segment returns -1 when the queue runs empty before the wanted depth or the queue is trashed (line 476, 482). choose_drop_segment indexes Segments[segnum].special before testing for -1. The read is of memory before Segments; whatever it holds, segnum stays -1 (or is set to -1), so the loop just continues. Only reached from maybe_drop_net_powerup in non-cooperative multiplayer.
 
 ### C0261. Robot dropping a weapon at the exit walks the object list of Segments[-2]
 

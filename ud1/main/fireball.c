@@ -513,7 +513,7 @@ int choose_drop_segment(void)
 		}
 
 		segnum = pick_connected_segment(&Objects[Players[pnum].objnum], cur_drop_depth);
-		if (Segments[segnum].special == SEGMENT_IS_CONTROLCEN)
+		if ((segnum != -1) && (Segments[segnum].special == SEGMENT_IS_CONTROLCEN))
 			segnum = -1;
 		cur_drop_depth--;
 	}
