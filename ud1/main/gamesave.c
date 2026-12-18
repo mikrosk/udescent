@@ -1090,6 +1090,27 @@ int load_game_data(CFILE *LoadFile)
 		}
 	}
 
+	//cut trigger links off at the first segment or side that does not exist
+	for (i=0;i<game_fileinfo.triggers_howmany;i++) {
+		if (Triggers[i].num_links > MAX_WALLS_PER_LINK)
+			Triggers[i].num_links = MAX_WALLS_PER_LINK;
+		for (j=0; j<Triggers[i].num_links; j++)
+			if (Triggers[i].seg[j] < 0 || Triggers[i].seg[j] > Highest_segment_index ||
+			    Triggers[i].side[j] < 0 || Triggers[i].side[j] >= MAX_SIDES_PER_SEGMENT) {
+				Triggers[i].num_links = j;
+				break;
+			}
+	}
+
+	if (ControlCenterTriggers.num_links > MAX_WALLS_PER_LINK)
+		ControlCenterTriggers.num_links = MAX_WALLS_PER_LINK;
+	for (j=0; j<ControlCenterTriggers.num_links; j++)
+		if (ControlCenterTriggers.seg[j] < 0 || ControlCenterTriggers.seg[j] > Highest_segment_index ||
+		    ControlCenterTriggers.side[j] < 0 || ControlCenterTriggers.side[j] >= MAX_SIDES_PER_SEGMENT) {
+			ControlCenterTriggers.num_links = j;
+			break;
+		}
+
 
 	//================ READ MATERIALOGRIFIZATIONATORS INFO ===============
 
