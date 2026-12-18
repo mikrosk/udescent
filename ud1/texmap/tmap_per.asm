@@ -247,10 +247,13 @@ ebx_ok:	add	edi,write_buffer
 ; lighting values are passed in fixed point, but need to be in 8 bit integer, 8 bit fraction so we can easily
 ; get the integer by reading %bh
 	sar	_fx_l, 8
-	sar	_fx_dl_dx,8
-	jns	dl_dx_ok
-	inc	_fx_dl_dx	; round towards 0 for negative deltas
-dl_dx_ok:
+	mov	eax,_fx_dl_dx	; 8.8 from 16.16, rounded towards 0
+	mov	ebx,eax
+	sar	ebx,31
+	and	ebx,255	; add 255 to negative deltas
+	add	eax,ebx
+	sar	eax,8
+	mov	_fx_dl_dx,eax
 
 ; set initial values
 	mov	ebx,_fx_u
