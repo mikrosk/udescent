@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-192 fixed, 143 open, 83 open and waiting for a decision.
+193 fixed, 142 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -15,7 +15,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0063 | `2d/pcx.c` pcx_read_bitmap | Picture buffer leaks when a truncated PCX fails to load | DXX-Rebirth | open, see REVIEW.md |
 | C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | fixed |
 | C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | fixed |
-| C0065 | `2d/rle.c` rle_expand_texture | After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break | DXX-Rebirth | open |
+| C0065 | `2d/rle.c` rle_expand_texture | After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break | DXX-Rebirth | fixed |
 | C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | open |
 | C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | fixed |
 | C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | open |
@@ -466,35 +466,6 @@ if ((nchars <= 0) || ((font->ft_flags & FT_PROPORTIONAL) &&
      ((int)font->ft_data < 0) || ((int)font->ft_data >= datasize))))
 	Error( "Font file %s is damaged", fontname );
 /* and in the loop: if (ptr > (ubyte *)font + datasize) Error(...); */
-```
-
-### C0065. After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break
-
-`2d/rle.c` rle_expand_texture, line 469 · wrong drawing · long session · source: [DXX-Rebirth 75062a8d9](https://github.com/dxx-rebirth/dxx-rebirth/commit/75062a8d96776312454ab15aa8cee949db1836a9)
-
-rle_counter is a signed int that is never reset (not per level, game or flush); it counts every call from ntmap.c, texmerge.c, collide.c and fvi.c. With -fwrapv it wraps to INT_MIN; the wrap test then clears the cache and sets every last_used to 0, but the counter stays negative. The first miss stores INT_MIN+k in one slot; from then on that slot always has the lowest last_used, so every miss reuses it and the cache has one slot for the next 2^31 calls. texmerge_get_cached_bitmap expands top and then bottom: both misses land in the same 64x64 buffer, top_data == bottom_data, and the merged door/wall texture is built from the bottom texture alone; every RLE texture is also decompressed again on each use. How many hours of play the 2^31 calls take depends on the frame rate and scene (a guess: tens of hours).
-
-Ours:
-```c
-lc = rle_counter;
-rle_counter++;
-if ( rle_counter < lc )	{
-	for (i=0; i<MAX_CACHE_BITMAPS; i++ )	{
-		rle_cache[i].rle_bitmap = NULL;
-		rle_cache[i].last_used = 0;
-	}
-}
-```
-
-Proposed repair:
-```c
-if ( rle_counter < lc )	{
-	for (i=0; i<MAX_CACHE_BITMAPS; i++ )	{
-		rle_cache[i].rle_bitmap = NULL;
-		rle_cache[i].last_used = 0;
-	}
-	rle_counter = 1;	// keep new entries above the cleared ones
-}
 ```
 
 ### C0066. Damaged RLE texture in the pig writes past the 64x64 cache bitmap
@@ -4094,6 +4065,14 @@ The image size comes from the header and is never compared with a bitmap the cal
 Fixed by the commit "Fail PCX loads whose palette marker is missing".
 
 After the image data the function reads one byte; if it is not 12 it skips the palette and still returns PCX_ERROR_NONE. state.c (savegame thumbnail, both save paths) passes a local ubyte pcx_palette[768] and then calls gr_remap_bitmap_good with it, so the thumbnail is remapped from uninitialised stack bytes; titles.c keeps the previous New_pal. A briefing picture without the extended palette in a custom mission hog triggers it; the result is wrong colours only.
+
+### C0065. After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break
+
+`2d/rle.c` rle_expand_texture, line 469 · wrong drawing · long session · source: [DXX-Rebirth 75062a8d9](https://github.com/dxx-rebirth/dxx-rebirth/commit/75062a8d96776312454ab15aa8cee949db1836a9)
+
+Fixed by the commit "Restart the RLE cache counter after it wraps".
+
+rle_counter is a signed int that is never reset (not per level, game or flush); it counts every call from ntmap.c, texmerge.c, collide.c and fvi.c. With -fwrapv it wraps to INT_MIN; the wrap test then clears the cache and sets every last_used to 0, but the counter stays negative. The first miss stores INT_MIN+k in one slot; from then on that slot always has the lowest last_used, so every miss reuses it and the cache has one slot for the next 2^31 calls. texmerge_get_cached_bitmap expands top and then bottom: both misses land in the same 64x64 buffer, top_data == bottom_data, and the merged door/wall texture is built from the bottom texture alone; every RLE texture is also decompressed again on each use. How many hours of play the 2^31 calls take depends on the frame rate and scene (a guess: tens of hours).
 
 ### C0793. Scaled-up sprite showing only two texel columns at the screen edge is not drawn
 

@@ -471,6 +471,7 @@ grs_bitmap * rle_expand_texture( grs_bitmap * bmp )
 			rle_cache[i].rle_bitmap = NULL;
 			rle_cache[i].last_used = 0;
 		}
+		rle_counter = 1;
 	}
 
 //	if (((rle_counter % 100)==1) && (rle_hits+rle_misses > 0))
