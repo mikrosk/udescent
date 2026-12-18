@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-290 fixed, 54 open, 74 open and waiting for a decision.
+291 fixed, 53 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -331,7 +331,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0578 | `main/newdemo.c` newdemo_playback_one_frame | Demo playback style chosen from a wrapped fix multiply after 0.42 s | DXX-Rebirth | fixed |
 | C0599 | `main/newdemo.c` newdemo_start_recording | Starting demo recording in an unwritable directory crashes | DXX-Rebirth | fixed |
 | C0584 | `main/newdemo.c` newdemo_start_playback | Demo plays in rear view when the game was quit or the last demo ended in rear view | DXX-Rebirth | fixed |
-| C0601 | `main/newdemo.c` newdemo_start_playback | Demo that fails in its first two frames longjmps to a dead or unset jump buffer | DXX-Rebirth | open |
+| C0601 | `main/newdemo.c` newdemo_start_playback | Demo that fails in its first two frames longjmps to a dead or unset jump buffer | DXX-Rebirth | fixed |
 | S02 | `main/newmenu.c` draw_item | Slider text: sprintf from and into the same buffer, 4 times |  | fixed |
 | C0608 | `main/newmenu.c` nm_messagebox | Message box text formatted into a 300 byte stack buffer without a bound | DXX-Rebirth | listed as MAP.md D11 |
 | W08 | `main/nocomlib.c` HMSendString | HMSendString returns nothing, modem.c uses the result |  | fixed |
@@ -1488,40 +1488,6 @@ if (nd_bad_read || byte_count <= 0) {
 	newdemo_stop_playback();
 	return;
 }
-```
-
-### C0601. Demo that fails in its first two frames longjmps to a dead or unset jump buffer
-
-`main/newdemo.c` newdemo_start_playback, line 3591 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 2ecc4c4a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2ecc4c4a07ca99cc301d0815e31f86ce1f307452)
-
-newdemo_start_playback is called from the main menu, the idle autodemo and the -autodemo start, outside game(). It runs two newdemo_playback_one_frame calls; if newdemo_read_frame_information returns -1 there (truncated file, ND_EVENT_EOF in the first frame of a one-frame demo, level number outside the mission), newdemo_stop_playback does longjmp(LeaveGame). LeaveGame is only set by game() (and the modem/network join code): before the first game it is all zeros, afterwards it points into the stack frame of a game() call that has returned. Either way the jump crashes or resumes in a dead frame.
-
-Ours:
-```c
-	Function_mode = FMODE_GAME;
-	newdemo_playback_one_frame();		// this one loads new level
-	newdemo_playback_one_frame();		// get all of the objects to renderb game
-}
-...
-	Game_mode = GM_GAME_OVER;
-	Function_mode = FMODE_MENU;
-	longjmp(LeaveGame,0);			// Exit game loop
-```
-
-Proposed repair:
-```c
-static int nd_starting = 0;
-...
-	nd_starting = 1;
-	newdemo_playback_one_frame();		// this one loads new level
-	if (Newdemo_state == ND_STATE_PLAYBACK)
-		newdemo_playback_one_frame();
-	nd_starting = 0;
-...
-	Function_mode = FMODE_MENU;
-	if (nd_starting)
-		return;
-	longjmp(LeaveGame,0);
 ```
 
 ### C0613. Texture override number from a level, demo or savegame indexes Textures[] unchecked
@@ -3607,6 +3573,14 @@ fopen("tmpdemo.dem", "wb") in the current directory is not checked. When it fail
 Fixed by the commit "Start and end demo playback with the rear view off".
 
 Rear_view is cleared only by reset_rear_view (StartLevel, death, exit sequence, multi) and by the rear view events of a demo. Tapping the rear view key sets Rear_view=1 until the next press; quitting the game with ESC then leaves it set, and so does a demo that ends between a REARVIEW and a RESTORE_REARVIEW event (newdemo_stop_playback does not touch it). The next demo started from the menu or by autodemo sets Viewer = ConsoleObject = &Objects[0], so render_frame's `Rear_view && (Viewer==ConsoleObject)` draws the view backwards and draw_hud hides the HUD until the demo itself records a rear view event. A new game is not affected because StartLevel calls reset_rear_view.
+
+### C0601. Demo that fails in its first two frames longjmps to a dead or unset jump buffer
+
+`main/newdemo.c` newdemo_start_playback, line 3591 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 2ecc4c4a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2ecc4c4a07ca99cc301d0815e31f86ce1f307452)
+
+Fixed by the commit "Do not longjmp out of a demo that fails to start".
+
+newdemo_start_playback is called from the main menu, the idle autodemo and the -autodemo start, outside game(). It runs two newdemo_playback_one_frame calls; if newdemo_read_frame_information returns -1 there (truncated file, ND_EVENT_EOF in the first frame of a one-frame demo, level number outside the mission), newdemo_stop_playback does longjmp(LeaveGame). LeaveGame is only set by game() (and the modem/network join code): before the first game it is all zeros, afterwards it points into the stack frame of a game() call that has returned. Either way the jump crashes or resumes in a dead frame.
 
 ### S02. Slider text: sprintf from and into the same buffer, 4 times
 

@@ -3584,6 +3584,8 @@ try_again:
 	rename(DEMO_FILENAME, fullname);
 }
 
+static int nd_starting = 0;		// set while newdemo_start_playback reads the first frames
+
 void newdemo_start_playback(char * filename)
 {
 	struct find_t find;
@@ -3650,8 +3652,11 @@ void newdemo_start_playback(char * filename)
 	Newdemo_players_cloaked = 0;
 	playback_style = NORMAL_PLAYBACK;
 	Function_mode = FMODE_GAME;
+	nd_starting = 1;
 	newdemo_playback_one_frame();		// this one loads new level
-	newdemo_playback_one_frame();		// get all of the objects to renderb game
+	if (Newdemo_state == ND_STATE_PLAYBACK)
+		newdemo_playback_one_frame();		// get all of the objects to renderb game
+	nd_starting = 0;
 }
 
 void newdemo_stop_playback()
@@ -3666,6 +3671,8 @@ void newdemo_stop_playback()
 	Cockpit_mode = Newdemo_old_cockpit;
 	Game_mode = GM_GAME_OVER;
 	Function_mode = FMODE_MENU;
+	if (nd_starting)
+		return;					// not in the game loop yet
 	longjmp(LeaveGame,0);			// Exit game loop
 }
 
