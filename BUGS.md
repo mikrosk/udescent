@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-214 fixed, 121 open, 83 open and waiting for a decision.
+215 fixed, 120 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -282,7 +282,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0516 | `main/multi.c` multi_do_cloak | Player number byte of many messages used unchecked as Players[] index | DXX-Rebirth | fixed |
 | C0511 | `main/multi.c` multi_do_controlcen_fire | Reactor-fire packet: gun number and parent object used unchecked | DXX-Rebirth | fixed |
 | C0513 | `main/multi.c` multi_do_create_powerup | Create-powerup packet: powerup type used unchecked as table index | DXX-Rebirth | fixed |
-| C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | open |
+| C0517 | `main/multi.c` multi_do_hostage_door_status | Hostage door packet accepts wall number equal to Num_walls | DXX-Rebirth | fixed |
 | C0524 | `main/multi.c` multi_do_save_game | Save-game packet description not terminated before it is printed | DXX-Rebirth | open |
 | C0541 | `main/multi.c` multi_send_destroy_controlcen | Reactor kill by player 0 shows the generic message instead of his name | DXX-Redux | open |
 | C0537 | `main/multi.c` multi_prep_level | Level with more than 8 player starts makes multi_prep_level write past Players[] | DXX-Rebirth | fixed |
@@ -2179,22 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0517. Hostage door packet accepts wall number equal to Num_walls
-
-`main/multi.c` multi_do_hostage_door_status, line 1789 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 553b31309](https://github.com/dxx-rebirth/dxx-rebirth/commit/553b31309946a6c2d201e17ddac53c4652baf243)
-
-The bound test is wallnum > Num_walls, so wallnum == Num_walls passes and Walls[Num_walls] (an unused entry, possibly left from an earlier level) is checked for WALL_BLASTABLE and damaged through wall_damage with its stale segnum/sidenum. Needs a damaged or hostile packet; the sender only sends valid wall numbers.
-
-Ours:
-```c
-if ((wallnum < 0) || (wallnum > Num_walls) || (hps < 0) || (Walls[wallnum].type != WALL_BLASTABLE))
-```
-
-Proposed repair:
-```c
-if ((wallnum < 0) || (wallnum >= Num_walls) || (hps < 0) || (Walls[wallnum].type != WALL_BLASTABLE))
 ```
 
 ### C0524. Save-game packet description not terminated before it is printed
@@ -4669,6 +4653,14 @@ gun_num (0..255) indexes Gun_pos[MAX_CONTROLCEN_GUNS] and objnum (any short) bec
 Fixed by the commit "Refuse created powerups of unknown types".
 
 powerup_type is a char (unsigned with -funsigned-char, 0..255) taken from the packet and passed to call_object_create_egg, which creates the object with Powerup_info[id].size and later uses Powerup_info[id].vclip_num as a Vclip index; Powerup_info has MAX_POWERUP_TYPES = 29 entries. pnum is not checked either (see C0516). Needs a damaged or hostile packet.
+
+### C0517. Hostage door packet accepts wall number equal to Num_walls
+
+`main/multi.c` multi_do_hostage_door_status, line 1789 · minor · multiplayer (not reachable now) · source: [DXX-Rebirth 553b31309](https://github.com/dxx-rebirth/dxx-rebirth/commit/553b31309946a6c2d201e17ddac53c4652baf243)
+
+Fixed by the commit "Refuse hostage door messages for wall Num_walls".
+
+The bound test is wallnum > Num_walls, so wallnum == Num_walls passes and Walls[Num_walls] (an unused entry, possibly left from an earlier level) is checked for WALL_BLASTABLE and damaged through wall_damage with its stale segnum/sidenum. Needs a damaged or hostile packet; the sender only sends valid wall numbers.
 
 ### C0537. Level with more than 8 player starts makes multi_prep_level write past Players[]
 
