@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-298 fixed, 46 open, 74 open and waiting for a decision.
+299 fixed, 45 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -351,7 +351,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | fixed |
 | C0650 | `main/piggy.c` piggy_bitmap_page_in | Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache | DXX-Rebirth | fixed |
 | H12 | `main/playsave.c` read_player_file | Pilot file opened with a name padded by spaces | D1X bugfix | fixed |
-| C0660 | `main/playsave.c` read_player_file | Highest-level count in a pilot file overflows highest_levels[] | DXX-Rebirth | open |
+| C0660 | `main/playsave.c` read_player_file | Highest-level count in a pilot file overflows highest_levels[] | DXX-Rebirth | fixed |
 | H18 | `main/playsave.c` read_player_file | Builds without network support skip the wrong length in pilot files | D1X bugfix | fixed |
 | C0663 | `main/polyobj.c` draw_polygon_model | Level object with a negative or too large model number crashes the renderer | DXX-Rebirth | open |
 | C0674 | `main/powerup.c` do_powerup_frame | Powerup with a bad vclip from the level file hangs the game or reads past its frames | DXX-Rebirth | open |
@@ -1465,29 +1465,6 @@ if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num = 0;
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0660. Highest-level count in a pilot file overflows highest_levels[]
-
-`main/playsave.c` read_player_file, line 428 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
-
-For saved_game_version > 5 the int n_highest_levels from the .plr file is used as the fread count into the global highest_levels[MAX_MISSIONS] (100 entries of 10 bytes). A value above 100 lets fread write the rest of the file (taunt macros, kconfig and whatever a hostile file appends) past the array; a negative value becomes a huge size_t and reads everything that is left. Afterwards find_hli_entry and write_player_file loop to the bad count as well (the i==MAX_MISSIONS guard is skipped).
-
-Ours:
-```c
-n_highest_levels = info.n_highest_levels;
-
-if (fread(highest_levels,sizeof(hli),n_highest_levels,file) != n_highest_levels) {
-```
-
-Proposed repair:
-```c
-n_highest_levels = info.n_highest_levels;
-if (n_highest_levels < 0 || n_highest_levels > MAX_MISSIONS) {
-	nm_messagebox(TXT_ERROR, 1, TXT_OK, "Invalid player file");
-	fclose(file);
-	return -1;
-}
 ```
 
 ### C0663. Level object with a negative or too large model number crashes the renderer
@@ -3512,6 +3489,14 @@ zsize is read from the pig without a check. If Piggy_bitmap_cache_next+zsize >= 
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H12: "Pilot file name padded with spaces". MAP.md H12 "Pilot file opened with a name padded by spaces" (Menus, controls, original main/playsave.c:374, D1X main/playsave.c:1235, confidence high, checked): read_player_file() builds the name with "%8s.plr", so a pilot called BOB is opened as "     BOB.plr" although it was written as "BOB.plr". The released DOS game loads its pilots, so DOS evidently drops the leading spaces (not tested here); on other systems every callsign shorter than 8 letters fails to load. The fix uses "%s.plr".
+
+### C0660. Highest-level count in a pilot file overflows highest_levels[]
+
+`main/playsave.c` read_player_file, line 428 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Refuse pilot files with too many level entries".
+
+For saved_game_version > 5 the int n_highest_levels from the .plr file is used as the fread count into the global highest_levels[MAX_MISSIONS] (100 entries of 10 bytes). A value above 100 lets fread write the rest of the file (taunt macros, kconfig and whatever a hostile file appends) past the array; a negative value becomes a huge size_t and reads everything that is left. Afterwards find_hli_entry and write_player_file loop to the bad count as well (the i==MAX_MISSIONS guard is skipped).
 
 ### H18. Builds without network support skip the wrong length in pilot files
 
