@@ -1921,6 +1921,9 @@ void kc_set_controls()
 	if ( (Config_control_type>0) && (Config_control_type<5))	{
 		for (i=0; i<NUM_OTHER_CONTROLS; i++ ) {
 			kc_joystick[i].value = kconfig_settings[Config_control_type][i];
+			if (((kc_joystick[i].type == BT_JOY_BUTTON) && (kc_joystick[i].value >= 28)) ||
+			    ((kc_joystick[i].type == BT_JOY_AXIS) && (kc_joystick[i].value >= 4)))
+				kc_joystick[i].value = 255;
 			if (kc_joystick[i].type == BT_INVERT )	{
 				if (kc_joystick[i].value!=1)
 					kc_joystick[i].value	= 0;
@@ -1930,6 +1933,9 @@ void kc_set_controls()
 	} else if (Config_control_type>4) {
 		for (i=0; i<NUM_OTHER_CONTROLS; i++ )	{
 			kc_mouse[i].value = kconfig_settings[Config_control_type][i];
+			if (((kc_mouse[i].type == BT_MOUSE_BUTTON) && (kc_mouse[i].value >= 3)) ||
+			    ((kc_mouse[i].type == BT_MOUSE_AXIS) && (kc_mouse[i].value >= 2)))
+				kc_mouse[i].value = 255;
 			if (kc_mouse[i].type == BT_INVERT )	{
 				if (kc_mouse[i].value!=1)
 					kc_mouse[i].value	= 0;
