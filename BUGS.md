@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-242 fixed, 100 open, 76 open and waiting for a decision.
+243 fixed, 100 open, 75 open and waiting for a decision.
 
 ## Index
 
@@ -233,7 +233,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0442 | `main/laser.c` Laser_create_new | Game hangs when a smart blob reuses the dead boss's object slot | Chocolate Descent, DXX-Rebirth | fixed |
 | C0449 | `main/laser.c` Laser_create_new | Robot homing missiles target object 0 and search for its type | DXX-Rebirth | fixed |
 | C0451 | `main/laser.c` Laser_create_new | Weapon flash_vclip above 69 in descent.pig indexes past Vclip | DXX-Rebirth | open |
-| B01 | `main/laser.c` Laser_create_new | Shots could start on the far side of a closed door | D1X bugfix | open, see REVIEW.md |
+| B01 | `main/laser.c` Laser_create_new | Shots could start on the far side of a closed door | D1X bugfix | fixed |
 | G03 | `main/laser.c` Laser_create_new | Proximity bombs are dropped 3 units further back | D1X bugfix | open, see REVIEW.md |
 | C0462 | `main/laser.c` object_is_trackable | Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored | DXX-Rebirth | fixed |
 | C0467 | `main/laser.c` track_track_goal | Re-search of a missile follows the current occupant of reused parent and goal slots | DXX-Rebirth | fixed |
@@ -4004,6 +4004,14 @@ Smart children are created with the smart missile as parent, and the loop follow
 Fixed by the commit "Choose a goal for homing weapons fired by robots".
 
 Laser_create_new_easy (robots, ai.c:1371) never sets track_goal, so obj_create's memset leaves it 0. Laser_do_weapon_sequence tracks object 0 when it is in the cone, and track_track_goal's robot branch then searches for objects of Objects[0].type. In all 30 stock levels object 0 is the player (type 4, id 0), so stock single player is right. In a user level whose object 0 is a robot or powerup, missiles of robot 16 (weapon 21) and robot 23 (weapon 28) home on that object or on objects of its type. In coop, object 0 is player 0's ship and may be a ghost.
+
+### B01. Shots could start on the far side of a closed door
+
+`main/laser.c` Laser_create_new, line 362 · source: D1X bugfix
+
+Fixed by the commit "Keep new shots on the near side of doors".
+
+BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Shots could start on the far side of a closed door (main/laser.c:1127)". MAP.md B01 (Gameplay, original main/laser.c:1127, D1X main/laser.c:1248, confidence high, checked): Every shot is moved forward by a random 0-1.8 units plus half its own length, and the new position is accepted without testing for a door or wall in between. Close to a door, shots appear behind it. D1X only sets the random part to 0: long (polygon) shots can still get through, and the random start distance of all shots is gone. Our tree: the random part is set in do_laser_firing (laser.c:1129), the move is in Laser_create_new.
 
 ### C0462. Homing tracking in multiplayer: coop drops every lock, remote cloak and ghosts ignored
 

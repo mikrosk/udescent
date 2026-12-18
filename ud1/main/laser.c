@@ -374,16 +374,32 @@ int Laser_create_new( vms_vector * direction, vms_vector * position, int segnum,
 //	if ((Objects[parent].type != OBJ_WEAPON) && (weapon_type != FLARE_ID) ) {
 		vms_vector	end_pos;
 		int			end_segnum;
+		fvi_query	fq;
+		fvi_info		hit_data;
 
 	 	vm_vec_scale_add( &end_pos, &obj->pos, direction, Laser_offset+(laser_length/2) );
-		end_segnum = find_point_seg(&end_pos, obj->segnum);
+
+		//	Trace the move so that a shot never starts on the far side of a wall or closed door.
+		fq.p0						= &obj->pos;
+		fq.startseg				= obj->segnum;
+		fq.p1						= &end_pos;
+		fq.rad					= 0;
+		fq.thisobjnum			= objnum;
+		fq.ignore_obj_list	= NULL;
+		fq.flags					= FQ_TRANSPOINT;
+
+		if (find_vector_intersection(&fq, &hit_data) == HIT_NONE)
+			end_segnum = hit_data.hit_seg;
+		else
+			end_segnum = -1;
+
 		if (end_segnum != obj->segnum) {
 			// mprintf(0, "Warning: Laser tip not in same segment as player.\n");
 			if (end_segnum != -1) {
 				obj->pos = end_pos;
 				obj_relink(obj-Objects, end_segnum);
 			} else
-				mprintf((0, "Warning: Laser tip outside mine.  Laser not being moved to end of gun.\n"));
+				mprintf((0, "Warning: Laser tip outside mine or behind a wall.  Laser not being moved to end of gun.\n"));
 		} else
 			obj->pos = end_pos;
 	}
