@@ -1715,7 +1715,7 @@ multi_do_create_powerup(char *buf)
 	segnum = *(short *)(buf+count); count+=2;
 	objnum = *(short *)(buf+count); count+=2;
 
-	if ((segnum < 0) || (segnum > Highest_segment_index)) {
+	if ((segnum < 0) || (segnum > Highest_segment_index) || ((ubyte)powerup_type >= N_powerup_types)) {
 		Int3();
 		return;
 	}
