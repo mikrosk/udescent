@@ -1189,7 +1189,7 @@ if (Ai_animation_test) {
 			delta_to_goal = 65536 + delta_to_goal;
 
 		if (delta_to_goal) {
-			scaled_delta_angle = fixmul(deltaangp->p, FrameTime) * DELTA_ANG_SCALE;
+			scaled_delta_angle = fixmul(deltaangp->p * DELTA_ANG_SCALE, FrameTime);
 			curangp->p += scaled_delta_angle;
 			if (abs(delta_to_goal) < abs(scaled_delta_angle))
 				curangp->p = goalangp->p;
@@ -1202,7 +1202,7 @@ if (Ai_animation_test) {
 			delta_to_goal = 65536 + delta_to_goal;
 
 		if (delta_to_goal) {
-			scaled_delta_angle = fixmul(deltaangp->b, FrameTime) * DELTA_ANG_SCALE;
+			scaled_delta_angle = fixmul(deltaangp->b * DELTA_ANG_SCALE, FrameTime);
 			curangp->b += scaled_delta_angle;
 			if (abs(delta_to_goal) < abs(scaled_delta_angle))
 				curangp->b = goalangp->b;
@@ -1215,7 +1215,7 @@ if (Ai_animation_test) {
 			delta_to_goal = 65536 + delta_to_goal;
 
 		if (delta_to_goal) {
-			scaled_delta_angle = fixmul(deltaangp->h, FrameTime) * DELTA_ANG_SCALE;
+			scaled_delta_angle = fixmul(deltaangp->h * DELTA_ANG_SCALE, FrameTime);
 			curangp->h += scaled_delta_angle;
 			if (abs(delta_to_goal) < abs(scaled_delta_angle))
 				curangp->h = goalangp->h;
