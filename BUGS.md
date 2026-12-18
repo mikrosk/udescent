@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-317 fixed, 27 open, 74 open and waiting for a decision.
+318 fixed, 26 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -68,7 +68,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H22 | `iff/iff.c` iff_parse_bitmap | IFF reader passes an uninitialised width and height to the parser | D1X bugfix | fixed |
 | C0123 | `main/ai.c` init_ai_object | Robots reusing an object slot inherit the previous robot's AI timers and joint goals | DXX-Rebirth | fixed |
 | C0108 | `main/ai.c` ai_turn_towards_vector | Robot with turn_time 0 in a modified pig crashes with a division by zero | DXX-Rebirth | open |
-| C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | open |
+| C0121 | `main/ai.c` do_silly_animation | Robot AI state out of range in a savegame reads past the animation tables | DXX-Rebirth | fixed |
 | C0103 | `main/ai.c` ai_frame_animation | Robot joint animation speed depends on frame rate and direction | DXX-Rebirth | fixed |
 | C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | fixed |
 | C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | fixed |
@@ -802,30 +802,6 @@ Proposed repair:
 	new_fvec = *goal_vector;
 ```
 
-### C0121. Robot AI state out of range in a savegame reads past the animation tables
-
-`main/ai.c` do_silly_animation, line 1051 · crash or hang · damaged or hostile file · source: [DXX-Rebirth d78c27b32](https://github.com/dxx-rebirth/dxx-rebirth/commit/d78c27b327510881c3873fb70147cc6076a06147)
-
-For level files the claim does not hold: init_ai_objects calls init_ai_object for every CT_AI object, which sets GOAL_STATE = AIS_SRCH and CURRENT_STATE = AIS_REST, and matcen/gate robots get the same; the game itself only stores AIS_* values 0..7. A savegame however restores Objects[] raw (state.c fread( Objects, sizeof(object)*i ...)) after init_ai_objects has run, so GOAL_STATE/CURRENT_STATE (signed bytes) come unchecked from the file. A value outside 0..7 indexes Mike_to_matt_xlate[8], the garbage result indexes anim_states[gun][state] (N_ANIM_STATES 5) and Robot_joints[] with a garbage offset; do_ai_frame also indexes Ai_transition_table[..][CURRENT_STATE][GOAL_STATE]. Whether the out-of-range reads crash is not traced (guess: possible for large offsets). Multiplayer object sync sends whole objects too (mp).
-
-Ours:
-```c
-robot_state = Mike_to_matt_xlate[aip->GOAL_STATE];
-...
-	num_joint_positions = robot_get_anim_state(&jp_list, robot_type, gun_num, robot_state);
-```
-
-Proposed repair:
-```c
-In state_restore_all after reading the objects:
-	for (i=0; i<=Highest_object_index; i++)
-		if (Objects[i].control_type == CT_AI) {
-			ai_static *aip = &Objects[i].ctype.ai_info;
-			if ((ubyte)aip->GOAL_STATE > AIS_ERR_) aip->GOAL_STATE = AIS_REST;
-			if ((ubyte)aip->CURRENT_STATE > AIS_ERR_) aip->CURRENT_STATE = AIS_REST;
-		}
-```
-
 ### C0116. Damaged savegame: brain robot door side indexes side vertex table out of bounds
 
 `main/ai.c` do_ai_frame, line 3352 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9fdf6005d](https://github.com/dxx-rebirth/dxx-rebirth/commit/9fdf6005df970cad6fdbb2f545836ccf0ad6f03a)
@@ -1373,6 +1349,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H22: "Width and heig
 Fixed by the commit "Clear the AI state of a robot when it is created".
 
 Ai_local_info[] is never cleared (only written by init_ai_object field by field and by ai_restore_state); obj_create clears only the object. init_ai_object leaves next_fire, rapidfire_count, retry_count, consecutive_retries, wait_time, goal_segment (for normal behaviour), goal_angles, delta_angles, goal_state and achieved_state of the slot's previous occupant. It runs for matcen robots (fuelcen.c create_morph_robot), boss gate robots and, from level 2 on, for level robots in reused slots. do_silly_animation only rewrites goal_angles of a joint whose target differs from the current angle, so a joint with target 0 keeps the stale goal and ai_frame_animation turns it towards it until the next state change; stale achieved_state/next_fire/rapidfire_count change when the robot can first fire.
+
+### C0121. Robot AI state out of range in a savegame reads past the animation tables
+
+`main/ai.c` do_silly_animation, line 1051 · crash or hang · damaged or hostile file · source: [DXX-Rebirth d78c27b32](https://github.com/dxx-rebirth/dxx-rebirth/commit/d78c27b327510881c3873fb70147cc6076a06147)
+
+Fixed by the commit "Reset bad robot AI states read from a savegame".
+
+For level files the claim does not hold: init_ai_objects calls init_ai_object for every CT_AI object, which sets GOAL_STATE = AIS_SRCH and CURRENT_STATE = AIS_REST, and matcen/gate robots get the same; the game itself only stores AIS_* values 0..7. A savegame however restores Objects[] raw (state.c fread( Objects, sizeof(object)*i ...)) after init_ai_objects has run, so GOAL_STATE/CURRENT_STATE (signed bytes) come unchecked from the file. A value outside 0..7 indexes Mike_to_matt_xlate[8], the garbage result indexes anim_states[gun][state] (N_ANIM_STATES 5) and Robot_joints[] with a garbage offset; do_ai_frame also indexes Ai_transition_table[..][CURRENT_STATE][GOAL_STATE]. Whether the out-of-range reads crash is not traced (guess: possible for large offsets). Multiplayer object sync sends whole objects too (mp).
 
 ### C0103. Robot joint animation speed depends on frame rate and direction
 

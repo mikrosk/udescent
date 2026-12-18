@@ -963,6 +963,12 @@ int state_restore_all_sub(char *filename, int multi)
 				if ( (segnum<0) || (segnum>Highest_segment_index) )
 					Error( "Bad object segment %d in saved game", segnum );
 				obj_link(i,segnum);
+				if ( obj->control_type == CT_AI )	{
+					if ( (ubyte)obj->ctype.ai_info.GOAL_STATE >= AI_MAX_STATE )
+						obj->ctype.ai_info.GOAL_STATE = AIS_REST;
+					if ( (ubyte)obj->ctype.ai_info.CURRENT_STATE >= AI_MAX_STATE )
+						obj->ctype.ai_info.CURRENT_STATE = AIS_REST;
+				}
 				if ( obj->signature > Object_next_signature )
 					Object_next_signature = obj->signature;
 			}
