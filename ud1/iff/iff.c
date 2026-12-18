@@ -325,6 +325,7 @@ int put_long(long n,FILE *f)
 char get_byte(FFILE *f)
 {
 	//return cfgetc(f);
+	if (f->position>=f->length) return EOF;
 	return f->data[f->position++];
 }
 
@@ -441,6 +442,9 @@ int parse_body(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 //			cfread(p, bmheader->w, 1, ifile);
 //			p += bmheader->w;
 
+			if (ifile->position + width*depth > ifile->length)
+				return IFF_CORRUPT;
+
 			for (x=0;x<width*depth;x++)
 				*p++=ifile->data[ifile->position++];
 
@@ -474,6 +478,8 @@ int parse_body(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 			Assert(wid_cnt > end_cnt);
 
 			//n=cfgetc(ifile);
+			if (ifile->position >= ifile->length)
+				return IFF_CORRUPT;
 			n=ifile->data[ifile->position++];
 
 			if (n >= 0) {                       // copy next n+1 bytes from source, they are not compressed
@@ -482,17 +488,25 @@ int parse_body(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 				if (wid_cnt==-1) {--nn; Assert(width&1);}
 				if (plane==depth)	//masking row
 					ifile->position += nn;
-				else
+				else {
+					if (ifile->position + nn > ifile->length || p + nn > data_end)
+						return IFF_CORRUPT;
 					while (nn--) *p++=ifile->data[ifile->position++];
+				}
 				if (wid_cnt==-1) ifile->position++;
 			}
 			else if (n>=-127) {             // next -n + 1 bytes are following byte
+				if (ifile->position >= ifile->length)
+					return IFF_CORRUPT;
 				c=ifile->data[ifile->position++];
 				nn = (int) -n+1;
 				wid_cnt -= nn;
 				if (wid_cnt==-1) {--nn; Assert(width&1);}
-				if (plane!=depth)	//not masking row
-					{memset(p,c,nn); p+=nn;}
+				if (plane!=depth) {	//not masking row
+					if (p + nn > data_end)
+						return IFF_CORRUPT;
+					memset(p,c,nn); p+=nn;
+				}
 			}
 
 			#ifndef NDEBUG
@@ -525,8 +539,12 @@ int parse_body(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 int parse_delta(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 {
 	unsigned char  *p=bmheader->raw_data;
+	unsigned char  *data_end=p + bmheader->w*bmheader->h;
 	int y;
 	long chunk_end = ifile->position + len;
+
+	if (!p)
+		return IFF_CORRUPT;
 
 	get_long(ifile);		//longword, seems to be equal to 4.  Don't know what it is
 
@@ -550,6 +568,8 @@ int parse_delta(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 				cnt -= rep;
 				if (cnt==-1)
 					rep--;
+				if (p + rep > data_end)
+					return IFF_CORRUPT;
 				while (rep--)
 					*p++ = val;
 			}
@@ -563,6 +583,9 @@ int parse_delta(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 				cnt -= code;
 				if (cnt==-1)
 					code--;
+
+				if (p + code > data_end)
+					return IFF_CORRUPT;
 
 				while (code--)
 					*p++ = get_byte(ifile);

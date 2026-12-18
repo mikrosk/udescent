@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-303 fixed, 41 open, 74 open and waiting for a decision.
+304 fixed, 40 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -62,7 +62,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0088 | `iff/iff.c` get_word | IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow | DXX-Rebirth | fixed |
 | W13 | `iff/iff.c` parse_body | Size unset for a picture that is neither PBM nor ILBM |  | fixed |
 | C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | fixed |
-| C0085 | `iff/iff.c` parse_body | Damaged IFF picture reads past the file buffer and writes past the bitmap | DXX-Rebirth | open |
+| C0085 | `iff/iff.c` parse_body | Damaged IFF picture reads past the file buffer and writes past the bitmap | DXX-Rebirth | fixed |
 | C0091 | `iff/iff.c` iff_parse_ilbm_pbm | IFF with a CMAP chunk over 768 bytes overwrites the stack | DXX-Rebirth | open |
 | C0090 | `iff/iff.c` iff_parse_bitmap | IFF picture without CMAP chunk gets random colours | Chocolate Descent | fixed |
 | H22 | `iff/iff.c` iff_parse_bitmap | IFF reader passes an uninitialised width and height to the parser | D1X bugfix | fixed |
@@ -779,35 +779,6 @@ Proposed repair:
 Give gr_rle_decode an end pointer for the destination (dest + row width) and stop the run there:
 int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
-```
-
-### C0085. Damaged IFF picture reads past the file buffer and writes past the bitmap
-
-`iff/iff.c` parse_body, line 486 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 8832e8f70](https://github.com/dxx-rebirth/dxx-rebirth/commit/8832e8f708172bad488ca331b054f22d3694672b)
-
-open_fake_file loads the whole file, but only get_sig/get_word/get_long check position against length. The uncompressed loop of parse_body, the RLE loop, the CMAP loop, get_byte and parse_delta read ifile->data[position++] unchecked, and the RLE loop trusts the chunk length from the file (end_pos), so a truncated or lying file reads past the malloc'd buffer. The RLE loop tests p < data_end only once per run: a literal run (up to 128 bytes) or a repeat run (memset, up to 128 bytes) that starts just before data_end writes up to 127 bytes past raw_data. A DLTA chunk is accepted in any PBM/ILBM form; parse_delta moves p by skip and repeat counts from the file without a bound, and with no BMHD before it raw_data is NULL. Pictures come from mission hogs (briefing robots, exit terrain and satellite).
-
-Ours:
-```c
-n=ifile->data[ifile->position++];
-
-if (n >= 0) {
-	nn = (int) n+1;
-	...
-		while (nn--) *p++=ifile->data[ifile->position++];
-...
-	if (plane!=depth)	//not masking row
-		{memset(p,c,nn); p+=nn;}
-```
-
-Proposed repair:
-```c
-/* parse_body: reject before every copy */
-if (ifile->position + nn > ifile->length || p + nn > data_end)
-	return IFF_CORRUPT;
-/* same test in the uncompressed loop (width*depth per row) and the CMAP loop;
-   end_pos > ifile->length -> IFF_CORRUPT; parse_delta: check p against
-   raw_data + w*h, raw_data != NULL, and position against length */
 ```
 
 ### C0091. IFF with a CMAP chunk over 768 bytes overwrites the stack
@@ -1696,6 +1667,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Allocate ILBM pixel data in the layout it is read".
 
 raw_data is allocated w*h bytes, but for ILBM parse_body stores ((w+7)/8)*nplanes bytes per row and data_end allows that many. With 8 planes that exceeds w for any w not divisible by 8 (w=100: 104 bytes per row), and for nplanes > 8 always, so a valid ILBM file of such width writes past the heap block (uncompressed loop unchecked, RLE loop up to data_end). convert_ilbm_to_pbm then reads rows with a stride of 2*((w+15)/16) per plane, which differs from the (w+7)/8 bytes parse_body stored when (w+7)/8 is odd, so the picture is also garbled. Stock pictures are all PBM.
+
+### C0085. Damaged IFF picture reads past the file buffer and writes past the bitmap
+
+`iff/iff.c` parse_body, line 486 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 8832e8f70](https://github.com/dxx-rebirth/dxx-rebirth/commit/8832e8f708172bad488ca331b054f22d3694672b)
+
+Fixed by the commit "Check IFF body and delta reads against the data".
+
+open_fake_file loads the whole file, but only get_sig/get_word/get_long check position against length. The uncompressed loop of parse_body, the RLE loop, the CMAP loop, get_byte and parse_delta read ifile->data[position++] unchecked, and the RLE loop trusts the chunk length from the file (end_pos), so a truncated or lying file reads past the malloc'd buffer. The RLE loop tests p < data_end only once per run: a literal run (up to 128 bytes) or a repeat run (memset, up to 128 bytes) that starts just before data_end writes up to 127 bytes past raw_data. A DLTA chunk is accepted in any PBM/ILBM form; parse_delta moves p by skip and repeat counts from the file without a bound, and with no BMHD before it raw_data is NULL. Pictures come from mission hogs (briefing robots, exit terrain and satellite).
 
 ### C0090. IFF picture without CMAP chunk gets random colours
 
