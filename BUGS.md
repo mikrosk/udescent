@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-323 fixed, 21 open, 74 open and waiting for a decision.
+324 fixed, 20 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -320,7 +320,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0583 | `main/newdemo.c` newdemo_read_demo_start | Multiplayer demo with bad player count or player number writes outside Players[] | DXX-Rebirth | fixed |
 | C0596 | `main/newdemo.c` newdemo_read_demo_start | Weapon numbers from a demo index ammo arrays and weapon tables unchecked | DXX-Rebirth | fixed |
 | C0580 | `main/newdemo.c` newdemo_pop_ctrlcen_triggers | Reactor trigger on a side without wall or child corrupts memory in demo playback | DXX-Rebirth | fixed |
-| C0624 | `main/newdemo.c` newdemo_read_frame_information | Damaged demo with two viewer records in a frame makes a segment list loop forever | DXX-Redux | open |
+| C0624 | `main/newdemo.c` newdemo_read_frame_information | Damaged demo with two viewer records in a frame makes a segment list loop forever | DXX-Redux | fixed |
 | C0586 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD message text overflows a 60 byte stack buffer and is used as printf format | DXX-Rebirth | fixed |
 | C0585 | `main/newdemo.c` newdemo_read_frame_information | Demo HUD messages shown a frame early and re-posted on every interpolated frame | DXX-Rebirth | fixed |
 | B11 | `main/newdemo.c` newdemo_read_frame_information | Rewinding a demo could show the player cloaked, invulnerable and with all keys | D1X bugfix | open, see REVIEW.md |
@@ -858,39 +858,6 @@ Proposed repair:
 	for (i=0; i<MAX_VERTICES_PER_SEGMENT; i++)
 		if ((ushort)Segments[segnum].verts[i] >= Num_vertices)
 			Error("Segment %d has bad vertex %d", segnum, Segments[segnum].verts[i]);
-```
-
-### C0624. Damaged demo with two viewer records in a frame makes a segment list loop forever
-
-`main/newdemo.c` newdemo_read_frame_information, line 2154 · crash or hang · damaged or hostile file · source: [DXX-Redux d84f358ff](https://github.com/dxx-redux/dxx-redux/commit/d84f358ff75ef6542b5e9c0bf4473ea0b92dc7a0)
-
-At the start of each demo frame all Segments[].objects are set to -1. ND_EVENT_VIEWER_OBJECT reads into Viewer, sets Viewer->next/prev/segnum to -1 and calls obj_link without unlinking. A normal demo has one viewer record per frame (render.c:1495 after each start-frame record), but a damaged demo with a second viewer record in the same frame links Viewer again: if it is the head of that segment, obj_link sets Viewer->next to Viewer itself (if it is deeper in the list, the list becomes a cycle). Every walk of that segment's object list (rendering, collision) then never ends. Redux's guard in obj_link covers only the head case.
-
-Ours:
-```c
-case ND_EVENT_VIEWER_OBJECT:				// Followed by an object structure
-	nd_read_object(Viewer);
-	if (Newdemo_vcr_state != ND_STATE_PAUSED) {
-		if (nd_bad_read) { done = -1; break; }
-		segnum = Viewer->segnum;
-		Viewer->next = Viewer->prev = Viewer->segnum = -1;
-		...
-		obj_link(Viewer-Objects,segnum);
-```
-
-Proposed repair:
-```c
-static int nd_viewer_linked;	/* = 0 where Segments[].objects are reset */
-...
-case ND_EVENT_VIEWER_OBJECT:
-	if (nd_viewer_linked) {
-		obj_unlink(Viewer-Objects);
-		nd_viewer_linked = 0;
-	}
-	nd_read_object(Viewer);
-	...
-		obj_link(Viewer-Objects,segnum);
-		nd_viewer_linked = 1;
 ```
 
 ### C0613. Texture override number from a level, demo or savegame indexes Textures[] unchecked
@@ -2859,6 +2826,14 @@ Primary_weapon and Secondary_weapon are signed bytes read straight from the demo
 Fixed by the commit "Skip reactor triggers on sides without a wall".
 
 Normal play tolerates a reactor trigger on a side without a wall (wall_toggle returns on wall_num == -1), so such levels play fine; Rebirth found them in released levels (Counterstrike 9 and 11, D2). When the reactor is destroyed in demo playback, or a rewind crosses a level change, newdemo_pop_ctrlcen_triggers indexes Segments[-1] for a side without child and Walls[-1].clip_num for a side without wall, then WallAnims[garbage].frames[n-1], and writes the result into tmap_num/tmap_num2 of the side and of csegp->sides[cside], which for Segments[-1] lies before the Segments array.
+
+### C0624. Damaged demo with two viewer records in a frame makes a segment list loop forever
+
+`main/newdemo.c` newdemo_read_frame_information, line 2154 · crash or hang · damaged or hostile file · source: [DXX-Redux d84f358ff](https://github.com/dxx-redux/dxx-redux/commit/d84f358ff75ef6542b5e9c0bf4473ea0b92dc7a0)
+
+Fixed by the commit "Unlink the demo viewer before reading it again".
+
+At the start of each demo frame all Segments[].objects are set to -1. ND_EVENT_VIEWER_OBJECT reads into Viewer, sets Viewer->next/prev/segnum to -1 and calls obj_link without unlinking. A normal demo has one viewer record per frame (render.c:1495 after each start-frame record), but a damaged demo with a second viewer record in the same frame links Viewer again: if it is the head of that segment, obj_link sets Viewer->next to Viewer itself (if it is deeper in the list, the list becomes a cycle). Every walk of that segment's object list (rendering, collision) then never ends. Redux's guard in obj_link covers only the head case.
 
 ### C0586. Demo HUD message text overflows a 60 byte stack buffer and is used as printf format
 

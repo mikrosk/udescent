@@ -2149,12 +2149,14 @@ static int nd_bad_side(int segnum, int side)
 int newdemo_read_frame_information()
 {
 	int done, segnum, side, objnum, soundno, angle, volume, i;
+	int viewer_linked;
 	object *obj;
 	ubyte c;
 	static byte saved_letter_cockpit;
 	static byte saved_rearview_cockpit;
 
 	done = 0;
+	viewer_linked = 0;
 
 	if (Newdemo_vcr_state != ND_STATE_PAUSED)
 		for (segnum=0; segnum <= Highest_segment_index; segnum++)
@@ -2186,6 +2188,10 @@ int newdemo_read_frame_information()
 		}
 
 		case ND_EVENT_VIEWER_OBJECT:				// Followed by an object structure
+			if (viewer_linked) {
+				obj_unlink(Viewer-Objects);
+				viewer_linked = 0;
+			}
 			nd_read_object(Viewer);
 			if (Newdemo_vcr_state != ND_STATE_PAUSED) {
 				if (nd_bad_read) { done = -1; break; }
@@ -2200,6 +2206,7 @@ int newdemo_read_frame_information()
 				if (segnum < 0 || segnum > Highest_segment_index)
 					segnum = 0;
 				obj_link(Viewer-Objects,segnum);
+				viewer_linked = 1;
 			}
 			break;
 
