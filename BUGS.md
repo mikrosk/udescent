@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-232 fixed, 103 open, 83 open and waiting for a decision.
+233 fixed, 102 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -142,7 +142,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | fixed |
 | C0278 | `main/fuelcen.c` trigger_matcen | Matcen trigger aimed at a non-matcen segment writes a random Station entry | DXX-Rebirth | fixed |
 | C0266 | `main/fuelcen.c` create_morph_robot | Failed matcen robot creation still counts a robot | DXX-Rebirth | fixed |
-| C0275 | `main/fuelcen.c` robotmaker_proc | Per-matcen limit of Difficulty+3 living robots never applies | Chocolate Descent | open |
+| C0275 | `main/fuelcen.c` robotmaker_proc | Per-matcen limit of Difficulty+3 living robots never applies | Chocolate Descent | fixed |
 | C0265 | `main/fuelcen.c` controlcen_proc | Ship rocks harder after reactor destruction at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | B04 | `main/fuelcen.c` fuelcen_give_fuel | Energy centre started its sound, and sent a network packet, on every frame | D1X bugfix | open, see REVIEW.md |
 | C0267 | `main/fuelcen.c` disable_matcens | Respawn disables the wrong stations; later matcens keep producing | DXX-Rebirth | fixed |
@@ -1292,26 +1292,6 @@ In read_object (gamesave.c) after reading the three bytes:
 if ((obj->contains_type == OBJ_POWERUP && (obj->contains_id < 0 || obj->contains_id >= N_powerup_types)) ||
     (obj->contains_type == OBJ_ROBOT && (obj->contains_id < 0 || obj->contains_id >= N_robot_types)))
 	obj->contains_count = 0;
-```
-
-### C0275. Per-matcen limit of Difficulty+3 living robots never applies
-
-`main/fuelcen.c` robotmaker_proc, line 625 · wrong game behaviour · normal play, 1.5 data · source: [Chocolate Descent 07fa08023](https://github.com/InsanityBringer/ChocolateDescent/commit/07fa08023a60fb5cc28af5cdf9ec748025fb9585)
-
-matcen_creator is byte, which types.h defines as signed char (-funsigned-char does not change that). It is stored as (station | 0x80), so it reads back negative, e.g. 0x83 = -125; promoted to int and XORed with 0x80 it gives 0xFFFFFF03, never equal to my_station_num. count stays 0 and the 'center has already put out its max' test never stops production; only Capacity and the global robot limit remain. Same in DOS 1.5.
-
-Ours:
-```c
-for (i=0; i<=Highest_object_index; i++)
-	if (Objects[i].type == OBJ_ROBOT)
-		if ((Objects[i].matcen_creator^0x80) == my_station_num)
-			count++;
-```
-
-Proposed repair:
-```c
-if ((ubyte)Objects[i].matcen_creator == (my_station_num | 0x80))
-	count++;
 ```
 
 ### M01. The game clock overflows after 9.1 hours of play
@@ -3615,6 +3595,14 @@ The only check that the triggered segment is a robot maker is an Assert (compile
 Fixed by the commit "Count a matcen robot only once it is created".
 
 num_robots_level/num_robots_total are raised before obj_create. When obj_create fails (all 350 object slots used, obj_allocate returns -1) the function returns NULL but the counts stay raised. robotmaker_proc then believes one more robot is alive (num_robots_level - num_kills_level) and stops producing earlier. Needs a full object table, which is rare.
+
+### C0275. Per-matcen limit of Difficulty+3 living robots never applies
+
+`main/fuelcen.c` robotmaker_proc, line 625 · wrong game behaviour · normal play, 1.5 data · source: [Chocolate Descent 07fa08023](https://github.com/InsanityBringer/ChocolateDescent/commit/07fa08023a60fb5cc28af5cdf9ec748025fb9585)
+
+Fixed by the commit "Apply the per robot maker limit of living robots".
+
+matcen_creator is byte, which types.h defines as signed char (-funsigned-char does not change that). It is stored as (station | 0x80), so it reads back negative, e.g. 0x83 = -125; promoted to int and XORed with 0x80 it gives 0xFFFFFF03, never equal to my_station_num. count stays 0 and the 'center has already put out its max' test never stops production; only Capacity and the global robot limit remain. Same in DOS 1.5.
 
 ### C0267. Respawn disables the wrong stations; later matcens keep producing
 
