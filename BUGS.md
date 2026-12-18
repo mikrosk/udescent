@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-321 fixed, 23 open, 74 open and waiting for a decision.
+322 fixed, 22 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -79,7 +79,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0097 | `main/ai.c` ai_do_actual_firing_stuff | Homing-missile robot out of sight fires from world origin instead of its gun | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
 | C0109 | `main/ai.c` do_ai_frame | Robots wandering near the dead player never path through segment 1 | DXX-Rebirth | fixed |
 | C0110 | `main/ai.c` do_ai_frame | Station robot on a reset path reads Point_segs[-2] | DXX-Rebirth, DXX-Retro | fixed |
-| C0116 | `main/ai.c` do_ai_frame | Damaged savegame: brain robot door side indexes side vertex table out of bounds | DXX-Rebirth | open |
+| C0116 | `main/ai.c` do_ai_frame | Damaged savegame: brain robot door side indexes side vertex table out of bounds | DXX-Rebirth | fixed |
 | C0106 | `main/ai.c` do_ai_frame | Damaged savegame AI states index the robot state table out of bounds | DXX-Rebirth | fixed |
 | C0140 | `main/ai.c` process_awareness_events | Awareness events of the old level wake robots in the next level |  | fixed |
 | C0141 | `main/ai.c` set_player_awareness_all | Dead robots read New_awareness[-1] every frame | DXX-Rebirth, DXX-Retro | fixed |
@@ -781,30 +781,6 @@ int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
 ```
 
-### C0116. Damaged savegame: brain robot door side indexes side vertex table out of bounds
-
-`main/ai.c` do_ai_frame, line 3352 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9fdf6005d](https://github.com/dxx-rebirth/dxx-rebirth/commit/9fdf6005df970cad6fdbb2f545836ccf0ad6f03a)
-
-In the game GOALSIDE is only set together with AIM_OPEN_DOOR from openable_doors_in_segment (0..5), and level files cannot set the mode (init_ai_object resets ailp->mode), so the claim about level data is wrong. A savegame, however, restores Ai_local_info (mode) and the objects (GOALSIDE, a signed byte) raw. With mode AIM_OPEN_DOOR and GOALSIDE e.g. 100, compute_center_point_on_side reads Side_to_verts[100], uses that garbage byte to index sp->verts, and that short to index Vertices; a vertex index up to +-32767 lands up to about 390 KB away, which may fault (guess, not tested).
-
-Ours:
-```c
-case AIM_OPEN_DOOR: {		// trying to open a door.
-	vms_vector	center_point, goal_vector;
-	Assert(obj->id == ROBOT_BRAIN);
-...
-	compute_center_point_on_side(&center_point, &Segments[obj->segnum], aip->GOALSIDE);
-```
-
-Proposed repair:
-```c
-	if ((ubyte)aip->GOALSIDE >= MAX_SIDES_PER_SEGMENT) {
-		ailp->mode = AIM_CHASE_OBJECT;
-		break;
-	}
-	compute_center_point_on_side(&center_point, &Segments[obj->segnum], aip->GOALSIDE);
-```
-
 ### M01. The game clock overflows after 9.1 hours of play
 
 `main/game.c` GameLoop, line 3202 · source: descent-source mailing list, 1998
@@ -1372,6 +1348,14 @@ The third argument of create_n_segment_path is avoid_seg; every other caller pas
 Fixed by the commit "Do not read the end of an empty station path".
 
 ai_reset_all_paths sets hide_index = -1 and path_length = 0 for every AI object but leaves ailp->mode alone, so an AIB_STATION robot in AIM_FOLLOW_PATH then evaluates Point_segs[-1+0-1].segnum. In the current binary the 16 bytes before Point_segs belong to Ai_cloak_info, so the read cannot fault, and its only use is anger_level 64/65, which matters only in multiplayer (ai_multiplayer_awareness returns 1 in single player). Not settled: how often Point_segs runs full (ai_reset_all_paths is called only when the free pointer gets within 2*MAX_PATH_LENGTH of the end after garbage collection) in stock levels. Seen in the scripted play test: the address sanitizer reports the read of Point_segs[-2] during normal play of level 1.
+
+### C0116. Damaged savegame: brain robot door side indexes side vertex table out of bounds
+
+`main/ai.c` do_ai_frame, line 3352 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9fdf6005d](https://github.com/dxx-rebirth/dxx-rebirth/commit/9fdf6005df970cad6fdbb2f545836ccf0ad6f03a)
+
+Fixed by the commit "Check the door side of robots in a savegame".
+
+In the game GOALSIDE is only set together with AIM_OPEN_DOOR from openable_doors_in_segment (0..5), and level files cannot set the mode (init_ai_object resets ailp->mode), so the claim about level data is wrong. A savegame, however, restores Ai_local_info (mode) and the objects (GOALSIDE, a signed byte) raw. With mode AIM_OPEN_DOOR and GOALSIDE e.g. 100, compute_center_point_on_side reads Side_to_verts[100], uses that garbage byte to index sp->verts, and that short to index Vertices; a vertex index up to +-32767 lands up to about 390 KB away, which may fault (guess, not tested).
 
 ### C0106. Damaged savegame AI states index the robot state table out of bounds
 

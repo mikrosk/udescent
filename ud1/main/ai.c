@@ -3828,6 +3828,9 @@ int ai_restore_state( FILE * fp )
 			aip->CURRENT_STATE = AIS_REST;
 		if ((ubyte)aip->GOAL_STATE >= AI_MAX_STATE)
 			aip->GOAL_STATE = AIS_REST;
+		//	A robot opening a door looks up the side it goes to in Side_to_verts.
+		if ((Ai_local_info[i].mode == AIM_OPEN_DOOR) && ((ubyte)aip->GOALSIDE >= MAX_SIDES_PER_SEGMENT))
+			Ai_local_info[i].mode = AIM_CHASE_OBJECT;
 	}
 
 	//	Loading the level stopped all sounds. Give the boss back the looping sound teleport_boss() links,
