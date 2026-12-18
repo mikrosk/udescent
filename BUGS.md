@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-105 fixed, 232 open, 81 open and waiting for a decision.
+106 fixed, 231 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -379,7 +379,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0718 | `main/state.c` state_restore_all_sub | Matcen and fuel centre counts from a savegame overflow their arrays | DXX-Rebirth | open |
 | C0713 | `main/state.c` state_restore_all_sub | Restoring a game keeps Lunacy on, later sets the old game's difficulty | DXX-Rebirth | fixed |
 | C0732 | `main/switch.c` do_link | Trigger links with bad segment or side numbers index out of bounds | DXX-Rebirth | open |
-| C0730 | `main/switch.c` check_trigger_sub | Energy drain trigger makes player energy negative | DXX-Rebirth | open |
+| C0730 | `main/switch.c` check_trigger_sub | Energy drain trigger makes player energy negative | DXX-Rebirth | fixed |
 | C0728 | `main/switch.c` check_trigger | One-shot trigger clears a bit in memory before Triggers[] in custom levels | DXX-Rebirth | open |
 | C0737 | `main/terrain.c` load_terrain | Terrain height map larger than 64 overflows save_row[] | DXX-Rebirth | open |
 | C0736 | `main/terrain.c` load_terrain | Non-square terrain height map wider than tall corrupts the heap | DXX-Rebirth | open |
@@ -5632,26 +5632,6 @@ for (j=0; j<Triggers[i].num_links; j++)
 		Triggers[i].num_links = j;
 ```
 
-### C0730. Energy drain trigger makes player energy negative
-
-`main/switch.c` check_trigger_sub, line 291 · minor · third-party levels or missions · source: [DXX-Rebirth 2bf6761e6](https://github.com/dxx-rebirth/dxx-rebirth/commit/2bf6761e665b501c68b7d29cbf26fc360fed238d)
-
-TRIGGER_ENERGY_DRAIN subtracts value from the energy with no lower limit, so repeated passes give negative energy. The HUD and status bar then print a negative number; the gauge drawing clamps its coordinates, so nothing is drawn out of bounds. Pickups and energy centres start from the negative value. No level of the 1.5 hog has an energy drain trigger (checked by parsing the RDL files).
-
-Ours:
-```c
-if (Triggers[trigger_num].flags & TRIGGER_ENERGY_DRAIN) {
-	Players[Player_num].energy -= Triggers[trigger_num].value;
-```
-
-Proposed repair:
-```c
-if (Players[Player_num].energy > Triggers[trigger_num].value)
-	Players[Player_num].energy -= Triggers[trigger_num].value;
-else
-	Players[Player_num].energy = 0;
-```
-
 ### C0728. One-shot trigger clears a bit in memory before Triggers[] in custom levels
 
 `main/switch.c` check_trigger, line 360 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth a20551191](https://github.com/dxx-rebirth/dxx-rebirth/commit/a20551191afc87b4fc7e2afdeb97c254458f0984)
@@ -6891,6 +6871,14 @@ do_lunacy_on sets Difficulty_level = NDL-1 and keeps the real value in Diff_save
 Fixed by the commit "Switch off cheats before restoring a savegame".
 
 The restore overwrites Cheats_enabled and Game_turbo_mode, and for version 7 saves also Laser_rapid_fire, Ugly_robot_cheat, Ugly_robot_texture and Physics_cheat_flag, but Lunacy is only switched on, never off, and game_disable_cheats() is not called. With Lunacy active, Alt-F3 restore of a save made without it leaves Lunacy=1 with the old Diff_save; the next save stores Lunacy=1, and switching Lunacy off with the cheat sets Difficulty_level to the previous game's level. Version 6 saves (STATE_COMPATIBLE_VERSION) keep all the in-session cheat flags. Reverse effect seen in the code: after a restore from the main menu, game() runs do_lunacy_on(); do_lunacy_off(); and drops a Lunacy that the save switched on.
+
+### C0730. Energy drain trigger makes player energy negative
+
+`main/switch.c` check_trigger_sub, line 291 · minor · third-party levels or missions · source: [DXX-Rebirth 2bf6761e6](https://github.com/dxx-rebirth/dxx-rebirth/commit/2bf6761e665b501c68b7d29cbf26fc360fed238d)
+
+Fixed by the commit "Stop energy drain triggers at zero energy".
+
+TRIGGER_ENERGY_DRAIN subtracts value from the energy with no lower limit, so repeated passes give negative energy. The HUD and status bar then print a negative number; the gauge drawing clamps its coordinates, so nothing is drawn out of bounds. Pickups and energy centres start from the negative value. No level of the 1.5 hog has an energy drain trigger (checked by parsing the RDL files).
 
 ### H10. Exit sequence terrain lighting reads past the end of the height map
 
