@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-331 fixed, 13 open, 74 open and waiting for a decision.
+332 fixed, 12 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -28,7 +28,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | A03 | `3d/draw.asm` g3_draw_tmap | Textured polygon clipped away completely: reads before the list, can free a wrong point |  | fixed |
 | C0001 | `3d/instance.asm` g3_start_instance_matrix | Polygon model nested deeper than 4 submodels overwrites instance_depth, crash | Chocolate Descent, DXX-Rebirth, DXX-Redux | fixed |
 | C0007 | `3d/interp.asm` next/call_next | Unknown opcode in a damaged model jumps through data past opcode_table | DXX-Rebirth | fixed |
-| C0009 | `3d/interp.asm` op_defpoints | Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32 | Chocolate Descent | open |
+| C0009 | `3d/interp.asm` op_defpoints | Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32 | Chocolate Descent | fixed |
 | C0005 | `3d/interp.asm` op_flatpoly | Model polygon with more than 25 vertices overruns point_list; 0 vertices loops 2^32 times | DXX-Rebirth, Chocolate Descent | open |
 | C0800 | `3d/interp.asm` op_flatpoly | Model polygon vertex number of 1000 or more reads and writes past robot_points | DXX-Rebirth | open |
 | C0804 | `3d/interp.asm` op_tmappoly | Model texture number past the model's texture count draws a stale, NULL or wild bitmap | DXX-Rebirth | open |
@@ -458,33 +458,6 @@ while (d < dend) { c = *s++; if ((c & 0xE0) != 0xE0) { *d++ = c; continue; }
 	if (!(c &= 31)) break; if (c > dend-d) c = dend-d; memset(d, *s++, c); d += c; }
 ```
 
-### C0009. Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32
-
-`3d/interp.asm` op_defpoints, line 218 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 36bf847ad](https://github.com/InsanityBringer/ChocolateDescent/commit/36bf847adf4156331efb75512173d450d99b7660), [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96), [Chocolate Descent 7c5943a9b](https://github.com/InsanityBringer/ChocolateDescent/commit/7c5943a9b84fb374a7cdfce1c12a007c00f46a3e)
-
-op_defpoints/op_defp_start (and morph_defpoints/morph_defp_start) rotate n points into Interp_point_list = robot_points[MAX_POLYGON_VECS=1000] (polyobj.c) starting at the given index, without any bound. start+n > 1000 writes rotated points past the array; n = 0 makes the dec/jnz rotate_loop run 2^32 times. Stock models use at most 407 points and never n = 0 (scan of DESCENT.PIG). C0010/C0011 also mention the point_list and MAX_TMAP_VERTS limits, which are separate findings.
-
-Ours:
-```asm
-op_defpoints:	xor	ecx,ecx
-	mov	cx,2[ebp]	;num points
-	mov	edi,Interp_point_list
-	lea	esi,4[ebp]
-rotate_loop:	call	g3_rotate_point
-	add	edi,size g3s_point
-	add	esi,size vms_vector
-	dec	ecx
-	jnz	rotate_loop
-```
-
-Proposed repair:
-```asm
-Validate each model once after bm_read_all loads it (main/bm.c): walk the opcodes like g3_draw_polygon_model and
-Error() unless opcode < 9, every SORTNORM/SUBCALL offset and every record lies inside model_data_size,
-DEFPOINTS/DEFP_START have n > 0 and start+n <= MAX_POLYGON_VECS, FLATPOLY/TMAPPOLY have 3 <= nv <= 20
-(so clipping by 5 planes stays within MAX_TMAP_VERTS 25), GLOW index 0, SUBCALL nesting <= 4.
-```
-
 ### C0005. Model polygon with more than 25 vertices overruns point_list; 0 vertices loops 2^32 times
 
 `3d/interp.asm` op_flatpoly, line 269 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 79e4e0a62](https://github.com/dxx-rebirth/dxx-rebirth/commit/79e4e0a628aed986a40267c317f6541352a92c10), [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96)
@@ -880,6 +853,14 @@ instance_stack has room for 5 contexts of 48 bytes and instance_depth follows it
 Fixed by the commit "End model lists at unknown opcodes".
 
 The next and call_next macros index opcode_table (9 entries) with the 16-bit opcode from the model; the range check is assembled only without NDEBUG. Opcode 9 or above loads bitmap_ptr, anim_angles, morph_points ... or beyond as a code address and jumps there. The endless loop in init_loop (debug_brk is empty, esi not advanced) is real code but unreachable in our build: g3_init_polygon_model is only called from load_polygon_model for station.pof under STATION_ENABLED, which is not defined.
+
+### C0009. Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32
+
+`3d/interp.asm` op_defpoints, line 218 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 36bf847ad](https://github.com/InsanityBringer/ChocolateDescent/commit/36bf847adf4156331efb75512173d450d99b7660), [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96), [Chocolate Descent 7c5943a9b](https://github.com/InsanityBringer/ChocolateDescent/commit/7c5943a9b84fb374a7cdfce1c12a007c00f46a3e)
+
+Fixed by the commit "Keep model point lists inside the point buffer".
+
+op_defpoints/op_defp_start (and morph_defpoints/morph_defp_start) rotate n points into Interp_point_list = robot_points[MAX_POLYGON_VECS=1000] (polyobj.c) starting at the given index, without any bound. start+n > 1000 writes rotated points past the array; n = 0 makes the dec/jnz rotate_loop run 2^32 times. Stock models use at most 407 points and never n = 0 (scan of DESCENT.PIG). C0010/C0011 also mention the point_list and MAX_TMAP_VERTS limits, which are separate findings.
 
 ### A10. Rod drawing: light value is whatever is left in ecx
 

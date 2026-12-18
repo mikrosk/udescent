@@ -150,6 +150,9 @@ Interp_point_list	dd	?
 
 MAX_POINTS_PER_POLY = 25
 
+;length of the list given to g3_set_interp_points (MAX_POLYGON_VECS)
+MAX_INTERP_POINTS = 1000
+
 point_list	dd	MAX_POINTS_PER_POLY dup (?)
 
 _DATA	ends
@@ -225,12 +228,23 @@ op_defpoints:	xor	ecx,ecx
 	mov	cx,2[ebp]	;num points
 	mov	edi,Interp_point_list
 	lea	esi,4[ebp]
+	xor	eax,eax	;starting point num
+check_points:	add	eax,ecx	;points must fit in the list
+	cmp	eax,MAX_INTERP_POINTS
+	ja	skip_points
+	or	ecx,ecx	;no points?
+	jz	skip_points
 rotate_loop:	call	g3_rotate_point
 	add	edi,size g3s_point
 	add	esi,size vms_vector
 	dec	ecx
 	jnz	rotate_loop
 	mov	ebp,esi
+	next
+
+;bad point list: step past it
+skip_points:	lea	eax,[ecx*2+ecx]	;eax=npoint * 3
+	lea	ebp,[esi+eax*4]	;point past points
 	next
 
 ;define a list of points, with starting point num specified
@@ -244,7 +258,9 @@ op_defp_start:	xor	ecx,ecx
 	mov	edi,eax
 	mov	cx,2[ebp]	;num points
 	lea	esi,8[ebp]
-	jmp	rotate_loop
+	xor	eax,eax
+	mov	ax,w 4[ebp]	;starting point num
+	jmp	check_points
 	next
 
 ;draw a flat-shaded polygon
@@ -719,6 +735,12 @@ morph_defpoints:	xor	ecx,ecx
 	mov	cx,2[ebp]	;num points
 	mov	edi,Interp_point_list
 	lea	esi,4[ebp]
+	xor	eax,eax	;starting point num
+morph_check_points:	add	eax,ecx	;points must fit in the list
+	cmp	eax,MAX_INTERP_POINTS
+	ja	skip_points
+	or	ecx,ecx	;no points?
+	jz	skip_points
 morph_rotate_list:	lea	eax,[ecx*2+ecx]	;eax=npoint * 3
 	lea	esi,[esi+eax*4]	;point past points
 	push	esi
@@ -741,7 +763,9 @@ morph_defp_start:	xor	ecx,ecx
 	mov	edi,eax
 	mov	cx,2[ebp]	;num points
 	lea	esi,8[ebp]
-	jmp	morph_rotate_list
+	xor	eax,eax
+	mov	ax,w 4[ebp]	;starting point num
+	jmp	morph_check_points
 
 ;draw a flat-shaded polygon
 morph_flatpoly:	xor	ecx,ecx
