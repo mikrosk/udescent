@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-201 fixed, 136 open, 81 open and waiting for a decision.
+202 fixed, 135 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -292,7 +292,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0552 | `main/multibot.c` multi_do_robot_fire | Robot fire packet with negative gun number reads gun tables out of bounds | DXX-Rebirth | fixed |
 | C0554 | `main/multibot.c` multi_explode_robot_sub | Robots nobody controls drop none of their contained powerups when killed | DXX-Rebirth | fixed |
 | C0551 | `main/multibot.c` multi_do_robot_explode | Multiplayer robot games: master's matcens stop for the level after about 15 robots | DXX-Rebirth, DXX-Redux | fixed |
-| C0548 | `main/multibot.c` multi_do_create_robot | Create-robot packet: robot type and object number unchecked, Robot_info out of bounds | DXX-Rebirth | open |
+| C0548 | `main/multibot.c` multi_do_create_robot | Create-robot packet: robot type and object number unchecked, Robot_info out of bounds | DXX-Rebirth | fixed |
 | C0547 | `main/multibot.c` multi_do_boss_actions | Boss teleport index check off by one: boss can teleport to a stale segment | DXX-Rebirth | open |
 | C0546 | `main/multibot.c` multi_do_boss_actions | Boss gate/teleport packet: robot type and player number used unchecked, out of bounds | DXX-Rebirth | open |
 | C0550 | `main/multibot.c` multi_do_create_robot_powerups | Robot powerup packet: unchecked type/id/segment/count, game exit or out of bounds writes | DXX-Rebirth | open |
@@ -2483,27 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0548. Create-robot packet: robot type and object number unchecked, Robot_info out of bounds
-
-`main/multibot.c` multi_do_create_robot, line 894 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 7a183c18d](https://github.com/dxx-rebirth/dxx-rebirth/commit/7a183c18d909e6af5a39b95955afd856f2c2a02c)
-
-type = buf[5] is 0..255 and goes into create_morph_robot, which reads Robot_info[object_id] (30 entries) and Polygon_models[Robot_info[..].model_num] and creates an object with that id. objnum is only checked for < 0; map_objnum_local_to_remote(obj-Objects, objnum, pnum) then writes remote_to_local[pnum][objnum] with objnum up to 32767 (Asserts only). The legal sender multi_send_create_robot sends a valid type, so only a malformed or hostile packet triggers it.
-
-Ours:
-```c
-short objnum = *(short *)(buf+3);
-int type = buf[5];
-...
-if ((pnum < 0) || (objnum < 0) || (fuelcen_num < 0) || (fuelcen_num >= Num_fuelcenters) || (pnum >= N_players))
-...
-obj = create_morph_robot(&Segments[robotcen->segnum], &cur_object_loc, type);
-```
-
-Proposed repair:
-```c
-if ((pnum < 0) || (objnum < 0) || (objnum >= MAX_OBJECTS) || (type >= N_robot_types) || (fuelcen_num < 0) || (fuelcen_num >= Num_fuelcenters) || (pnum >= N_players))
 ```
 
 ### C0547. Boss teleport index check off by one: boss can teleport to a stale segment
@@ -5047,6 +5026,14 @@ Except for coop keys, powerups are dropped only on the machine whose Player_num 
 Fixed by the commit "Count robot kills in multiplayer games".
 
 robotmaker_proc (run only on the master in GM_MULTI_ROBOTS) stops when num_robots_level - num_kills_level >= Gamesave_num_org_robots + Num_extry_robots (15). num_robots_level grows for every matcen robot (create_morph_robot, also for remote ones) and every gated robot (create_gated_robot). num_kills_level is incremented only in collide.c apply_damage_to_robot after the GM_MULTI branch has already returned, and multi_do_robot_explode does not count either, so in multiplayer no kill is ever counted, own kills included. After about 15 robots made by matcens or the boss, the master's matcens stay silent for the rest of the level. Redux 9360de2 fixes both places.
+
+### C0548. Create-robot packet: robot type and object number unchecked, Robot_info out of bounds
+
+`main/multibot.c` multi_do_create_robot, line 894 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 7a183c18d](https://github.com/dxx-rebirth/dxx-rebirth/commit/7a183c18d909e6af5a39b95955afd856f2c2a02c)
+
+Fixed by the commit "Check robot type and object in matcen packets".
+
+type = buf[5] is 0..255 and goes into create_morph_robot, which reads Robot_info[object_id] (30 entries) and Polygon_models[Robot_info[..].model_num] and creates an object with that id. objnum is only checked for < 0; map_objnum_local_to_remote(obj-Objects, objnum, pnum) then writes remote_to_local[pnum][objnum] with objnum up to 32767 (Asserts only). The legal sender multi_send_create_robot sends a valid type, so only a malformed or hostile packet triggers it.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 
