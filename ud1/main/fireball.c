@@ -848,6 +848,9 @@ mprintf((0, "Object %2i, Scatter vector = [%7.3f %7.3f %7.3f]\n", objnum, f2fl(n
 					return objnum;
 				}
 
+				Players[Player_num].num_robots_level++;
+				Players[Player_num].num_robots_total++;
+
 				#ifdef NETWORK
 				if (Game_mode & GM_MULTI)
 				{
