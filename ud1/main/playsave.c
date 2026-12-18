@@ -423,6 +423,12 @@ int read_player_file()
 	}
 	else {	//read new highest level info
 
+		if (info.n_highest_levels < 0 || info.n_highest_levels > MAX_MISSIONS) {
+			nm_messagebox(TXT_ERROR, 1, TXT_OK, "Invalid player file");
+			fclose(file);
+			return -1;
+		}
+
 		n_highest_levels = info.n_highest_levels;
 
 		if (fread(highest_levels,sizeof(hli),n_highest_levels,file) != n_highest_levels) {
