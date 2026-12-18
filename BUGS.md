@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-274 fixed, 70 open, 74 open and waiting for a decision.
+275 fixed, 69 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -108,7 +108,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0199 | `main/collide.c` collide_robot_and_weapon | Fusion bolt through two robots at once hits both again in every frame | DXX-Rebirth | open, see REVIEW.md |
 | G04 | `main/collide.c` drop_player_eggs | Multiplayer: a dead player's vulcan ammunition is spread over the cannon and ammo packs | D1X bugfix | open, see REVIEW.md |
 | C0188 | `main/collide.c` collide_object_with_wall | Level with a moving reactor or clutter object ends the game with an error | DXX-Rebirth | open, see REVIEW.md |
-| C0210 | `main/config.c` ReadConfigFile | descent.cfg line without value or made only of '=' crashes the game at start | DXX-Rebirth | open |
+| C0210 | `main/config.c` ReadConfigFile | descent.cfg line without value or made only of '=' crashes the game at start | DXX-Rebirth | fixed |
 | C0212 | `main/config.c` ReadConfigFile | Out of range detail values in descent.cfg index the detail tables out of bounds | DXX-Rebirth | fixed |
 | C0213 | `main/config.c` ReadConfigFile | CRLF descent.cfg from the DOS game: last pilot and mission are not preselected | DXX-Rebirth | fixed |
 | C0214 | `main/config.c` ReadConfigFile | Option -volume, -text, -piggy or -socket given last on the command line crashes | DXX-Rebirth | fixed |
@@ -1128,28 +1128,6 @@ for (i=0; i<MAX_TEXTURES; i++)
 	if (TmapInfo[i].eclip_num < -1 || TmapInfo[i].eclip_num >= MAX_EFFECTS)
 		TmapInfo[i].eclip_num = -1;
 (likewise Effects[i].dest_eclip after reading Effects)
-```
-
-### C0210. descent.cfg line without value or made only of '=' crashes the game at start
-
-`main/config.c` ReadConfigFile, line 160 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 681a6b3a9](https://github.com/dxx-rebirth/dxx-rebirth/commit/681a6b3a9dd38cf8a2c5cdfdd72f63f16617244b)
-
-strtok skips leading '=' and returns NULL when nothing else is left, so a line consisting only of '=' (e.g. last line '=' without newline) gives token NULL and strcmp(NULL,...) faults. A known key with nothing after '=' and no newline (last line 'LastPlayer=' or 'DigiVolume=' at end of file) gives value NULL, which goes to strtol or strncpy and faults. Our own WriteConfigFile always writes a newline, so only a hand-edited or truncated descent.cfg triggers it.
-
-Ours:
-```c
-token = strtok(ptr, "=");
-value = strtok(NULL, "=");
-if (!strcmp(token, digi_volume_str))
-	Config_digi_volume = strtol(value, NULL, 10);
-```
-
-Proposed repair:
-```c
-token = strtok(ptr, "=");
-value = strtok(NULL, "=");
-if (token == NULL || value == NULL)
-	continue;
 ```
 
 ### C0222. A '%' in a credits line is used as printf format: garbage text or crash
@@ -2643,6 +2621,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H01: "Null pointers 
 Fixed by the commit "Handle levels without a reactor object".
 
 The early return for a missing reactor is inside #ifndef NDEBUG and our build defines NDEBUG. With cntrlcen_objnum == -1 and no boss (or a boss in a multiplayer game without robots) the else branch runs: gun points are computed from Objects[-1], Objects[-1].shields is written (4 bytes of the global before Objects) and Control_center_present becomes 1. Trigger: a custom level without reactor object, e.g. one left through an exit trigger. Also, a boss level without reactor object leaves Control_center_present at the previous level's value (first branch does nothing).
+
+### C0210. descent.cfg line without value or made only of '=' crashes the game at start
+
+`main/config.c` ReadConfigFile, line 160 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 681a6b3a9](https://github.com/dxx-rebirth/dxx-rebirth/commit/681a6b3a9dd38cf8a2c5cdfdd72f63f16617244b)
+
+Fixed by the commit "Skip descent.cfg lines without a key or value".
+
+strtok skips leading '=' and returns NULL when nothing else is left, so a line consisting only of '=' (e.g. last line '=' without newline) gives token NULL and strcmp(NULL,...) faults. A known key with nothing after '=' and no newline (last line 'LastPlayer=' or 'DigiVolume=' at end of file) gives value NULL, which goes to strtol or strncpy and faults. Our own WriteConfigFile always writes a newline, so only a hand-edited or truncated descent.cfg triggers it.
 
 ### C0212. Out of range detail values in descent.cfg index the detail tables out of bounds
 
