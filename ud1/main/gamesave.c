@@ -1147,7 +1147,7 @@ int load_game_data(CFILE *LoadFile)
 		if (Objects[i].type != OBJ_NONE) {
 			int objsegnum = Objects[i].segnum;
 
-			if (objsegnum > Highest_segment_index)		//bogus object
+			if (objsegnum < 0 || objsegnum > Highest_segment_index)		//bogus object
 				Objects[i].type = OBJ_NONE;
 			else {
 				Objects[i].segnum = -1;			//avoid Assert()
