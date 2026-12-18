@@ -71,7 +71,7 @@ void songs_init()
 	while (i < MAX_SONGS && cfgets(inputline, 80, fp )) {
 		char *p = strchr(inputline,'\n');
 		if (p) *p = '\0';
-		if ( strlen( inputline ) )	{
+		if ( strlen( inputline ) && inputline[0] != 0x1a )	{	// skip DOS end of file
 			Assert( i < MAX_SONGS );
 			sscanf( inputline, "%15s %15s %15s", Songs[i].filename, Songs[i].melodic_bank_file, Songs[i].drum_bank_file );
 			//printf( "%d. '%s' '%s' '%s'\n",i,  Songs[i].filename, Songs[i].melodic_bank_file, Songs[i].drum_bank_file );
