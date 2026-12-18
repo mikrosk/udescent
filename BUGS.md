@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-166 fixed, 171 open, 81 open and waiting for a decision.
+167 fixed, 170 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -215,7 +215,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0403 | `main/gauges.c` hud_show_kill_list | Unterminated callsign from a damaged demo overflows the kill list name buffer | DXX-Rebirth | open |
 | C0400 | `main/gauges.c` draw_gauges | Cloak 'about to end' redraw test is not wrap safe | DXX-Rebirth | listed as BUGS.md section 3, row main/game.c, Game |
 | C0412 | `main/hud.c` HUD_render_message_frame | HUD message text containing '%' is re-used as printf format: garbage or crash | DXX-Rebirth | fixed |
-| C0414 | `main/hud.c` HUD_init_message | Repeated HUD message deletes the oldest of three shown messages | DXX-Rebirth | open |
+| C0414 | `main/hud.c` HUD_init_message | Repeated HUD message deletes the oldest of three shown messages | DXX-Rebirth | fixed |
 | P03 | `main/iglasses.c` initHistory | Pointer to history[-1] in the i-glasses head tracking filter |  | fixed |
 | W06 | `main/iglasses.c` iglasses_init_tracking | Reads Iport->status while Iport is null |  | fixed |
 | W05 | `main/inferno.c` check_dos_version | DOS version text printed with "%d.d" instead of "%d.%d" |  | fixed |
@@ -2368,38 +2368,6 @@ if (Show_kill_list == 2)
 else
 	strncpy(name, Players[player_num].callsign, sizeof(name)-1);
 name[sizeof(name)-1] = 0;
-```
-
-### C0414. Repeated HUD message deletes the oldest of three shown messages
-
-`main/hud.c` HUD_init_message, line 297 · minor · normal play, 1.5 data · source: [DXX-Rebirth 9933bb81c](https://github.com/dxx-rebirth/dxx-rebirth/commit/9933bb81ce1845c42a022ac379cddc189960126f)
-
-The ring has 4 slots and holds at most 3 messages. With 3 messages shown (temp==hud_first), the code drops the oldest one (hud_first++, HUD_nmessages--) before it compares the new text with the last message. If the new text is a duplicate it returns without adding it, so the ring now holds 2 messages and the oldest one vanished early. Happens when e.g. two other messages are up and the same pickup or 'already have' message repeats.
-
-Ours:
-```c
-temp = (hud_last+1) % HUD_MAX_NUM;
-if ( temp==hud_first )	{
-	hud_first = (hud_first+1) % HUD_MAX_NUM;
-	HUD_nmessages--;
-}
-if (last_message && (!strcmp(last_message, message))) {
-	HUD_message_timer = F1_0*3;
-	return;
-}
-```
-
-Proposed repair:
-```c
-if (last_message && (!strcmp(last_message, message))) {
-	HUD_message_timer = F1_0*3;
-	return;
-}
-temp = (hud_last+1) % HUD_MAX_NUM;
-if ( temp==hud_first )	{
-	hud_first = (hud_first+1) % HUD_MAX_NUM;
-	HUD_nmessages--;
-}
 ```
 
 ### C0426. Controls screen reads past label tables for bad pilot file bindings, may crash
@@ -5502,6 +5470,14 @@ player.lives is a ubyte. add_points_to_score, add_bonus_points_to_score (line 12
 Fixed by the commit "Stop using HUD message text as a format string".
 
 HUD_init_message formats into HUD_messages, and HUD_render_message_frame then passes the stored text as the format string of gr_printf (vsprintf into a 1000 byte buffer), in both the full-screen and the status bar branch. Demo playback (newdemo.c ND_EVENT_HUD_MESSAGE) also calls HUD_init_message(hud_msg) with the recorded text as format, a third interpretation. Chat input (multi_message_input_sub) accepts '%'; multi_do_message and the local 'Sending' echo put the typed text into the HUD, and recording stores every HUD message, so a demo recorded in a netgame (also by DOS 1.5) where someone typed e.g. '%s' crashes on playback; a damaged demo does the same. In a netgame every receiver and the sender crash at once (mp, IPX stub now). No stock single player message contains '%'.
+
+### C0414. Repeated HUD message deletes the oldest of three shown messages
+
+`main/hud.c` HUD_init_message, line 297 · minor · normal play, 1.5 data · source: [DXX-Rebirth 9933bb81c](https://github.com/dxx-rebirth/dxx-rebirth/commit/9933bb81ce1845c42a022ac379cddc189960126f)
+
+Fixed by the commit "Keep the oldest HUD message on an ignored repeat".
+
+The ring has 4 slots and holds at most 3 messages. With 3 messages shown (temp==hud_first), the code drops the oldest one (hud_first++, HUD_nmessages--) before it compares the new text with the last message. If the new text is a duplicate it returns without adding it, so the ring now holds 2 messages and the oldest one vanished early. Happens when e.g. two other messages are up and the same pickup or 'already have' message repeats.
 
 ### P03. Pointer to history[-1] in the i-glasses head tracking filter
 

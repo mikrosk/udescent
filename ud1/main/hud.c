@@ -292,17 +292,17 @@ void HUD_init_message(char * format, ... )
 				last_message = &HUD_messages[hud_last-1][0];
 		}
 
+		if (last_message && (!strcmp(last_message, message))) {
+			HUD_message_timer = F1_0*3;		// 1 second per 5 characters
+			return;	// ignore since it is the same as the last one
+		}
+
 		temp = (hud_last+1) % HUD_MAX_NUM;
 
 		if ( temp==hud_first )	{
 			// If too many messages, remove oldest message to make room
 			hud_first = (hud_first+1) % HUD_MAX_NUM;
 			HUD_nmessages--;
-		}
-
-		if (last_message && (!strcmp(last_message, message))) {
-			HUD_message_timer = F1_0*3;		// 1 second per 5 characters
-			return;	// ignore since it is the same as the last one
 		}
 
 		hud_last = temp;
