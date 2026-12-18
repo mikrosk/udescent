@@ -482,6 +482,11 @@ void verify_object( object * obj )	{
 		}
 	}
 
+	// Drop contents whose id is not a valid powerup or robot
+	if ( ((obj->contains_type == OBJ_POWERUP) && ((obj->contains_id < 0) || (obj->contains_id >= N_powerup_types))) ||
+	     ((obj->contains_type == OBJ_ROBOT) && ((obj->contains_id < 0) || (obj->contains_id >= N_robot_types))) )
+		obj->contains_count = 0;
+
 	if ( obj->type == OBJ_POWERUP ) {
 		if ( obj->id >= N_powerup_types )	{
 			obj->id = 0;

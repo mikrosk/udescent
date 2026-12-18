@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-258 fixed, 86 open, 74 open and waiting for a decision.
+260 fixed, 84 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -133,7 +133,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0244 | `main/fireball.c` choose_drop_segment | Net powerup drop reads Segments[-1].special when no segment is found | DXX-Rebirth, DXX-Redux | fixed |
 | C0261 | `main/fireball.c` object_nearby_aux | Robot dropping a weapon at the exit walks the object list of Segments[-2] |  | fixed |
 | W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | fixed |
-| C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | open |
+| C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | fixed |
 | C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | fixed |
 | C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | fixed |
 | C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | fixed |
@@ -176,7 +176,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0320 | `main/gamemine.c` load_mine_data_compiled_new | Texture number above 799 in a level file reads past Textures[], crash when drawn | DXX-Rebirth | open |
 | C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | fixed |
 | C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | open |
-| C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | open |
+| C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | fixed |
 | C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | open |
 | C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | open |
 | C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | fixed |
@@ -1199,25 +1199,6 @@ if (ec->vc.frame_time <= 0)
 ec->time_left -= FrameTime;
 ```
 
-### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
-
-`main/fireball.c` object_create_egg, line 756 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 639c6b928](https://github.com/dxx-rebirth/dxx-rebirth/commit/639c6b92868d5f410a986ae85b80635f9f13def7)
-
-contains_type/id/count are read with read_byte from the level (gamesave.c:653-655) and never checked. contains_id is a signed byte, so values below 0 or at least MAX_POWERUP_TYPES (29) / MAX_ROBOT_TYPES (30) index Powerup_info[] or Robot_info[] out of range; the created object then carries that id, and Powerup_info[obj->id].vclip_num indexes Vclip[] with garbage. An unknown contains_type with a count above 0 only ends the game through Error(), which is a clean exit.
-
-Ours:
-```c
-objnum = obj_create( objp->contains_type, objp->contains_id, objp->segnum, &new_pos, &vmd_identity_matrix, Powerup_info[objp->contains_id].size, CT_POWERUP, MT_PHYSICS, RT_POWERUP);
-```
-
-Proposed repair:
-```c
-In read_object (gamesave.c) after reading the three bytes:
-if ((obj->contains_type == OBJ_POWERUP && (obj->contains_id < 0 || obj->contains_id >= N_powerup_types)) ||
-    (obj->contains_type == OBJ_ROBOT && (obj->contains_id < 0 || obj->contains_id >= N_robot_types)))
-	obj->contains_count = 0;
-```
-
 ### M01. The game clock overflows after 9.1 hours of play
 
 `main/game.c` GameLoop, line 3202 · source: descent-source mailing list, 1998
@@ -1346,33 +1327,6 @@ Proposed repair:
 /* verify_object, at the top */
 if (obj->type >= MAX_OBJECT_TYPES && obj->type != OBJ_NONE)
 	obj->type = OBJ_NONE;
-```
-
-### C0365. Contained object id from the level unchecked: destroyed robot drops from out-of-range tables
-
-`main/gamesave.c` read_object, line 654 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-contains_type, contains_id and contains_count are signed bytes taken raw from the file. When the object is destroyed, object_create_egg uses contains_id as Powerup_info[] index (29 entries) for OBJ_POWERUP, then Powerup_info[obj->id].vclip_num as Vclip[] index, and for OBJ_ROBOT creates a robot with that id and reads Robot_info[obj->id] (model, mass, drag, strength). A contains_id outside the table (-128..127) reads out of range and gives garbage vclip and model numbers that later index Vclip and Polygon_models. contains_type itself is harmless: only OBJ_POWERUP and OBJ_ROBOT do something, and the ObjId[objp->contains_type] index in the robot branch is always ObjId[OBJ_ROBOT].
-
-Ours:
-```c
-obj->contains_type	= read_byte(f);
-obj->contains_id		= read_byte(f);
-obj->contains_count	= read_byte(f);
-...
-objnum = obj_create( objp->contains_type, objp->contains_id, objp->segnum, &new_pos, &vmd_identity_matrix, Powerup_info[objp->contains_id].size, CT_POWERUP, MT_PHYSICS, RT_POWERUP);
-```
-
-Proposed repair:
-```c
-/* verify_object */
-if (obj->contains_type == OBJ_POWERUP) {
-	if (obj->contains_id < 0 || obj->contains_id >= N_powerup_types)
-		obj->contains_count = 0;
-} else if (obj->contains_type == OBJ_ROBOT) {
-	if (obj->contains_id < 0 || obj->contains_id >= N_robot_types)
-		obj->contains_count = 0;
-}
 ```
 
 ### C0363. Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states
@@ -3190,6 +3144,14 @@ Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:691: object_create_egg returns an unset object number when nothing is contained. The fix initialises objnum to -1.
 
+### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
+
+`main/fireball.c` object_create_egg, line 756 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 639c6b928](https://github.com/dxx-rebirth/dxx-rebirth/commit/639c6b92868d5f410a986ae85b80635f9f13def7)
+
+Fixed by the commit "Ignore level object contents with a bad id".
+
+contains_type/id/count are read with read_byte from the level (gamesave.c:653-655) and never checked. contains_id is a signed byte, so values below 0 or at least MAX_POWERUP_TYPES (29) / MAX_ROBOT_TYPES (30) index Powerup_info[] or Robot_info[] out of range; the created object then carries that id, and Powerup_info[obj->id].vclip_num indexes Vclip[] with garbage. An unknown contains_type with a count above 0 only ends the game through Error(), which is a clean exit.
+
 ### C0251. Robots dropped by robots get the collision radius of robot 1
 
 `main/fireball.c` object_create_egg, line 830 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth d7249052a](https://github.com/dxx-rebirth/dxx-rebirth/commit/d7249052acebc884bf69de7c2a4bbb16677c2596)
@@ -3415,6 +3377,14 @@ StartNewLevelSub (gameseq.c) sets Last_level_path_created = -1 to allow the chea
 Fixed by the commit "Clear the matcen creator of objects read from levels".
 
 read_object never writes matcen_creator and reset_objects/init_objects do not clear Objects[], so a robot loaded into slot i keeps the value of the object that used slot i before. A robot gated in by a boss has matcen_creator BOSS_GATE_MATCEN_NUM (-1): if it is still alive when a boss level ends (or the game is aborted), and the next level loads a robot into the same slot, that robot is treated as boss-gated: a weapon drop that is turned into energy is dropped as nothing (fireball.c:675), and on a boss level it counts against the gate limit (ai.c:2117). The matcen counter in fuelcen.c:625 is not affected: matcen_creator is a signed char, so (matcen_creator^0x80) is negative for matcen robots and never equals a station number (that limit never works, in the original too). Unsettled: whether a stock boss level's gated robots really occupy slots that the next stock level fills with robots (depends on the object counts of the levels, not checked).
+
+### C0365. Contained object id from the level unchecked: destroyed robot drops from out-of-range tables
+
+`main/gamesave.c` read_object, line 654 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Ignore level object contents with a bad id", together with another entry.
+
+contains_type, contains_id and contains_count are signed bytes taken raw from the file. When the object is destroyed, object_create_egg uses contains_id as Powerup_info[] index (29 entries) for OBJ_POWERUP, then Powerup_info[obj->id].vclip_num as Vclip[] index, and for OBJ_ROBOT creates a robot with that id and reads Robot_info[obj->id] (model, mass, drag, strength). A contains_id outside the table (-128..127) reads out of range and gives garbage vclip and model numbers that later index Vclip and Polygon_models. contains_type itself is harmless: only OBJ_POWERUP and OBJ_ROBOT do something, and the ObjId[objp->contains_type] index in the robot branch is always ObjId[OBJ_ROBOT].
 
 ### C0329. Long or unterminated level name in the level file overruns Current_level_name
 
