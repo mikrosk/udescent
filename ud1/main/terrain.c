@@ -411,6 +411,8 @@ void load_terrain(char *filename)
 	Assert(grid_h <= GRID_MAX_SIZE);
 
 	height_array = height_bitmap.bm_data;
+	if (grid_w > GRID_MAX_SIZE || grid_h > GRID_MAX_SIZE)
+		Error("Terrain height map %s larger than %d",filename,GRID_MAX_SIZE);
 
 	max_h=0; min_h=255;
 	for (i=0;i<grid_w;i++)
