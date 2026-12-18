@@ -2085,6 +2085,10 @@ int newdemo_read_demo_start(int rnd_demo)
 	}
 #endif
 
+	if ((Primary_weapon < 0) || (Primary_weapon >= MAX_PRIMARY_WEAPONS) || (Secondary_weapon < 0) || (Secondary_weapon >= MAX_SECONDARY_WEAPONS)) {
+		nm_messagebox(NULL, 1, TXT_OK, "%s %s", TXT_CANT_PLAYBACK, TXT_DEMO_CORRUPT);
+		return 1;
+	}
 	Players[Player_num].energy = i2f(energy);
 	Players[Player_num].shields = i2f(shield);
 	return 0;
@@ -2452,6 +2456,7 @@ int newdemo_read_frame_information()
 			nd_read_byte(&weapon_type);
 			nd_read_byte(&weapon_num);
 			nd_read_byte(&old_weapon);
+			if ((weapon_num < 0) || (weapon_num >= MAX_PRIMARY_WEAPONS) || (old_weapon < 0) || (old_weapon >= MAX_PRIMARY_WEAPONS)) { done = -1; break; }	// MAX_SECONDARY_WEAPONS is the same
 			if ((Newdemo_vcr_state == ND_STATE_PLAYBACK) || (Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_ONEFRAMEFORWARD)) {
 				if (weapon_type == 0)
 					Primary_weapon = (int)weapon_num;
@@ -2984,6 +2989,11 @@ void newdemo_goto_end()
 		Players[Player_num].invulnerable_time = GameTime - (INVULNERABLE_TIME_MAX / 2);
 	nd_read_byte((byte *)&Primary_weapon);
 	nd_read_byte((byte *)&Secondary_weapon);
+	if ((Primary_weapon < 0) || (Primary_weapon >= MAX_PRIMARY_WEAPONS) || (Secondary_weapon < 0) || (Secondary_weapon >= MAX_SECONDARY_WEAPONS)) {
+		nm_messagebox(NULL, 1, TXT_OK, "%s %s", TXT_CANT_PLAYBACK, TXT_DEMO_CORRUPT);
+		newdemo_stop_playback();
+		return;
+	}
 	for (i = 0; i < MAX_PRIMARY_WEAPONS; i++)
 		nd_read_short((short *)&(Players[Player_num].primary_ammo[i]));	
 	for (i = 0; i < MAX_SECONDARY_WEAPONS; i++)
