@@ -288,7 +288,10 @@ int check_trigger_sub(int trigger_num, int pnum)
 		}
 
 		if (Triggers[trigger_num].flags & TRIGGER_ENERGY_DRAIN) {
-			Players[Player_num].energy -= Triggers[trigger_num].value;
+			if (Players[Player_num].energy > Triggers[trigger_num].value)
+				Players[Player_num].energy -= Triggers[trigger_num].value;
+			else
+				Players[Player_num].energy = 0;
 			mprintf((0,"SLURP!\n"));
 		}
 	}
