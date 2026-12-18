@@ -1459,7 +1459,7 @@ void InitPlayerPosition(int random)
 	if (! ((Game_mode & GM_MULTI) && !(Game_mode&GM_MULTI_COOP)) ) // If not deathmatch
 		NewPlayer = Player_num;
 #ifdef NETWORK
-	else if (random == 1)
+	else if (random == 1 && NumNetPlayerPositions > 0)
 	{
 		int i, trys=0;
 #if !(defined(NDEBUG) || defined(NMONO))
