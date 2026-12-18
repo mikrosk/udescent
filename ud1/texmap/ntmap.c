@@ -1003,6 +1003,8 @@ void draw_tmap(grs_bitmap *bp,int nverts,g3s_point **vertbuf)
 	int	lighting_on_save = Lighting_on;
 
 	Assert(nverts <= MAX_TMAP_VERTS);
+	if (nverts > MAX_TMAP_VERTS)
+		return;
 
 
 #ifdef USE_MULT_CODE

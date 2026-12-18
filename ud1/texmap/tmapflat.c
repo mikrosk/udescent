@@ -271,6 +271,8 @@ void draw_tmap_flat(grs_bitmap *bp,int nverts,g3s_point **vertbuf)
 	int	color;
 
 	Assert(nverts < MAX_TMAP_VERTS);
+	if (nverts > MAX_TMAP_VERTS)
+		return;
 
 	average_light = vertbuf[0]->p3_l;
 	for (i=1; i<nverts; i++)
@@ -309,6 +311,9 @@ void gr_upoly_tmap_ylr(int nverts, int *vert, void (*ylr_func)() )
 	int			i;
 
 	//--now called from g3_start_frame-- init_interface_vars_to_assembler();
+
+	if (nverts > MAX_TMAP_VERTS)
+		return;
 
 	my_tmap.nv = nverts;
 

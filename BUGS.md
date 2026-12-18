@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-322 fixed, 22 open, 74 open and waiting for a decision.
+323 fixed, 21 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -414,7 +414,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G15 | `main/weapon.c` auto_select_weapon | Different weapon is chosen when the current one runs out | D1X bugfix | open, see REVIEW.md |
 | C0787 | `main/weapon.c` pick_up_secondary | Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash | DXX-Rebirth | fixed |
 | W07 | `mem/mem.c` mem_malloc | Memory statistic reads before the allocated block, so it is garbage |  | fixed |
-| C0021 | `texmap/ntmap.c` draw_tmap | Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays | Chocolate Descent | open |
+| C0021 | `texmap/ntmap.c` draw_tmap | Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays | Chocolate Descent | fixed |
 | A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | fixed |
 | C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | fixed |
 | C0031 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit transparent textures drawn linearly lose the rightmost pixel of each span | DXX-Rebirth, Chocolate Descent | fixed |
@@ -982,33 +982,6 @@ Proposed repair:
 ```c
 if (seg->sides[side].tmap_num >= MAX_TEXTURES || (seg->sides[side].tmap_num2 & 0x3FFF) >= MAX_TEXTURES)
 	return 0;
-```
-
-### C0021. Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays
-
-`texmap/ntmap.c` draw_tmap, line 1042 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96)
-
-interp.asm passes polygons of up to 25 vertices; the 3D clipper (MAX_POINTS_IN_POLY 100) adds up to one vertex per plane (left, right, top, bottom, behind). draw_tmap fills the global Tmap1.verts[25], draw_tmap_flat the stack array points[25], gr_upoly_tmap_ylr (from g3_draw_poly for flat polygons) the stack g3ds_tmap my_tmap.verts[25], all guarded only by Assert. A 25-vertex polygon crossing one screen edge already gives 26. Stock models have at most 10 textured and 7 flat vertices and walls 4, so at most 15 after clipping; only a damaged pig triggers it.
-
-Ours:
-```c
-Assert(nverts <= MAX_TMAP_VERTS);
-...
-Tmap1.nv = nverts;
-for (i=0; i<nverts; i++) {
-	g3ds_vertex	*tvp = &Tmap1.verts[i];
-(tmapflat.c gr_upoly_tmap_ylr:)
-my_tmap.nv = nverts;
-for (i=0; i<nverts; i++) {
-	my_tmap.verts[i].x2d = *vert++;
-```
-
-Proposed repair:
-```c
-In draw_tmap, draw_tmap_flat and gr_upoly_tmap_ylr:
-	if (nverts > MAX_TMAP_VERTS)
-		return;
-and limit model polygons to 20 vertices when the models are loaded (see the model validation).
 ```
 
 ## Fixed
@@ -3494,6 +3467,14 @@ pick_up_secondary computes num_picked_up (count reduced by what exceeds Secondar
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): mem/mem.c:462: reads before the allocated block, the statistic is garbage. The fix counts blocks instead of reading a size from in front of the block.
+
+### C0021. Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays
+
+`texmap/ntmap.c` draw_tmap, line 1042 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96)
+
+Fixed by the commit "Skip polygons with more vertices than the mapper".
+
+interp.asm passes polygons of up to 25 vertices; the 3D clipper (MAX_POINTS_IN_POLY 100) adds up to one vertex per plane (left, right, top, bottom, behind). draw_tmap fills the global Tmap1.verts[25], draw_tmap_flat the stack array points[25], gr_upoly_tmap_ylr (from g3_draw_poly for flat polygons) the stack g3ds_tmap my_tmap.verts[25], all guarded only by Assert. A 25-vertex polygon crossing one screen edge already gives 26. Stock models have at most 10 textured and 7 flat vertices and walls 4, so at most 15 after clipping; only a damaged pig triggers it.
 
 ### A14. Textures drawn without light: the same 320 pixel span limit as A13
 
