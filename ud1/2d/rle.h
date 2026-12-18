@@ -45,7 +45,8 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "types.h"
 #include "gr.h"
 
-void gr_rle_decode( ubyte * src, ubyte * dest );
+//decodes one row, writing no further than dest_end
+void gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
 int gr_rle_encode( int org_size, ubyte *src, ubyte *dest );
 int gr_rle_getsize( int org_size, ubyte *src );
 ubyte * gr_rle_find_xth_pixel( ubyte *src, int x,int * count, ubyte color );

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-336 fixed, 8 open, 74 open and waiting for a decision.
+338 fixed, 6 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -16,7 +16,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0060 | `2d/pcx.c` pcx_read_bitmap | Oversized or badly encoded PCX writes past the screen or bitmap buffer | DXX-Rebirth | fixed |
 | C0064 | `2d/pcx.c` pcx_read_bitmap | PCX without 256 colour palette returns success with the palette unset | DXX-Rebirth | fixed |
 | C0065 | `2d/rle.c` rle_expand_texture | After 2^31 texture expansions the RLE cache shrinks to one slot, merged textures break | DXX-Rebirth | fixed |
-| C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | open |
+| C0066 | `2d/rle.c` rle_expand_texture_sub | Damaged RLE texture in the pig writes past the 64x64 cache bitmap | DXX-Rebirth | fixed |
 | C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | fixed |
 | C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | fixed |
 | A09 | `3d/3d.inc` divcheck | Projection overflow test negates only the upper half of the product, so it is inexact |  | fixed |
@@ -49,7 +49,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | O02 | `arch/sdl/video.c` video_update | A screen drawn just before a long load (the "Loading" box) is not shown |  | open, see REVIEW.md |
 | A12 | `arch/x86/inline.asm` gr_linear_movsd | Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy | D1X bugfix | fixed |
 | C0018 | `arch/x86/inline.asm` gr_linear_rep_movsdm | Zero-width font character or empty picture makes the copy loops run 2^32 times | DXX-Rebirth | fixed |
-| C0019 | `arch/x86/inline.asm` gr_rle_decode_asm | RLE row without end code in a damaged pig writes past the decode buffer | DXX-Rebirth | open |
+| C0019 | `arch/x86/inline.asm` gr_rle_decode_asm | RLE row without end code in a damaged pig writes past the decode buffer | DXX-Rebirth | fixed |
 | C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | fixed |
 | C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | fixed |
 | C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | fixed |
@@ -435,29 +435,6 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 
 ## Open
 
-### C0066. Damaged RLE texture in the pig writes past the 64x64 cache bitmap
-
-`2d/rle.c` rle_expand_texture_sub, line 516 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
-
-gr_rle_decode_asm (arch/x86/inline.asm) decodes until a byte 0xE0 (run code with count 0) and has no source or destination limit; rle_expand_texture_sub calls it for 64 rows into a 64x64 buffer and trusts the per-row lengths in bm_data[4+i] (the Assert that compares the end pointer is compiled out). A pig whose RLE row lacks the terminator or expands to more than 64 bytes writes past the cache bitmap into the heap. Stock data decodes correctly; only a damaged descent.pig reaches it (D1 missions cannot replace pig bitmaps).
-
-Ours:
-```c
-for (i=0; i < 64; i++ )    {
-	dbits1=(unsigned char *)gr_rle_decode_asm( sbits, dbits );
-	sbits += (int)bmp->bm_data[4+i];
-	dbits += 64;
-	Assert( dbits == dbits1 );		// Get John, bogus rle data!
-}
-```
-
-Proposed repair:
-```c
-Give the decoder a destination end and stop there (C loop or an extra cmp edi,limit in the asm), e.g. in C:
-while (d < dend) { c = *s++; if ((c & 0xE0) != 0xE0) { *d++ = c; continue; }
-	if (!(c &= 31)) break; if (c > dend-d) c = dend-d; memset(d, *s++, c); d += c; }
-```
-
 ### C0800. Model polygon vertex number of 1000 or more reads and writes past robot_points
 
 `3d/interp.asm` op_flatpoly, line 270 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
@@ -524,33 +501,6 @@ Proposed repair:
 In the model validator (polyobj.c model_list_ok on port-fixes):
 	if (op == OP_SUBCALL && model_word(data,ofs+2) >= MAX_SUBMODELS)
 		return 0;
-```
-
-### C0019. RLE row without end code in a damaged pig writes past the decode buffer
-
-`arch/x86/inline.asm` gr_rle_decode_asm, line 120 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 3abc33d6c](https://github.com/dxx-rebirth/dxx-rebirth/commit/3abc33d6cc2f52d50cd9e3a22ec1713b01583d34)
-
-gr_rle_decode_asm decodes until it meets a run byte with count 0 and knows neither the source nor the destination length. rle_expand_texture_sub decodes 64 rows into the 64x64 cache bitmap and only Asserts (compiled out) that each row produced 64 bytes; scale.c decodes into the 640-byte scale_rle_data. A row that expands past its width or lacks the end code writes past these buffers and reads past the bitmap.
-
-Ours:
-```asm
-@gr_rle_decode_asm_NextByte:
-	mov	al, [esi]
-	inc	esi
-	mov	ah, al
-	and	ah, 0E0h
-	cmp	ah, 0E0h
-	jne	@gr_rle_decode_asm_Unique
-	mov	cl, al
-	and	cl, 31
-	je	@gr_rle_decode_asm_done
-```
-
-Proposed repair:
-```asm
-Give gr_rle_decode an end pointer for the destination (dest + row width) and stop the run there:
-int gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end );
-In the asm: before rep stosw and before the unique store, cmp edi,dest_end / jae done (clip ecx to dest_end-edi).
 ```
 
 ### M01. The game clock overflows after 9.1 hours of play
@@ -660,6 +610,14 @@ After the image data the function reads one byte; if it is not 12 it skips the p
 Fixed by the commit "Restart the RLE cache counter after it wraps".
 
 rle_counter is a signed int that is never reset (not per level, game or flush); it counts every call from ntmap.c, texmerge.c, collide.c and fvi.c. With -fwrapv it wraps to INT_MIN; the wrap test then clears the cache and sets every last_used to 0, but the counter stays negative. The first miss stores INT_MIN+k in one slot; from then on that slot always has the lowest last_used, so every miss reuses it and the cache has one slot for the next 2^31 calls. texmerge_get_cached_bitmap expands top and then bottom: both misses land in the same 64x64 buffer, top_data == bottom_data, and the merged door/wall texture is built from the bottom texture alone; every RLE texture is also decompressed again on each use. How many hours of play the 2^31 calls take depends on the frame rate and scene (a guess: tens of hours).
+
+### C0066. Damaged RLE texture in the pig writes past the 64x64 cache bitmap
+
+`2d/rle.c` rle_expand_texture_sub, line 516 · crash or hang · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Stop RLE row decoding at the end of the buffer", together with another entry.
+
+gr_rle_decode_asm (arch/x86/inline.asm) decodes until a byte 0xE0 (run code with count 0) and has no source or destination limit; rle_expand_texture_sub calls it for 64 rows into a 64x64 buffer and trusts the per-row lengths in bm_data[4+i] (the Assert that compares the end pointer is compiled out). A pig whose RLE row lacks the terminator or expands to more than 64 bytes writes past the cache bitmap into the heap. Stock data decodes correctly; only a damaged descent.pig reaches it (D1 missions cannot replace pig bitmaps).
 
 ### C0793. Scaled-up sprite showing only two texel columns at the screen edge is not drawn
 
@@ -820,6 +778,14 @@ BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the
 Fixed by the commit "Leave pixel loops at once for a count of 0".
 
 gr_linear_rep_movsdm(_faded) and decode_data_asm test the count only after the first pixel (dec ecx / jne), so a count of 0 runs 2^32 times over source and destination. gr_bitmapm with bm_w = 0 at x > 0 passes the clip tests (dx2 = x-1 >= 0) and calls gr_bm_ubitblt00m with w = 0; font.c draws colour-font characters this way with the width from the font file. gr_remap_bitmap_good on a 0-pixel picture passes bm_w*bm_h = 0 to decode_data_asm. Stock fonts have widths of at least 1 (checked in DESCENT.HOG), so only a damaged font or picture triggers it.
+
+### C0019. RLE row without end code in a damaged pig writes past the decode buffer
+
+`arch/x86/inline.asm` gr_rle_decode_asm, line 120 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 3abc33d6c](https://github.com/dxx-rebirth/dxx-rebirth/commit/3abc33d6cc2f52d50cd9e3a22ec1713b01583d34)
+
+Fixed by the commit "Stop RLE row decoding at the end of the buffer".
+
+gr_rle_decode_asm decodes until it meets a run byte with count 0 and knows neither the source nor the destination length. rle_expand_texture_sub decodes 64 rows into the 64x64 cache bitmap and only Asserts (compiled out) that each row produced 64 bytes; scale.c decodes into the 640-byte scale_rle_data. A row that expands past its width or lacks the end code writes past these buffers and reads past the bitmap.
 
 ### C0809. Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture
 
