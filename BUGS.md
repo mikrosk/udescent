@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-174 fixed, 163 open, 81 open and waiting for a decision.
+175 fixed, 162 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -73,7 +73,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0133 | `main/ai.c` move_around_player | Robot evasion direction changes faster at high frame rates | DXX-Rebirth | fixed |
 | C0135 | `main/ai.c` move_around_player | Robots keep full shot evasion while the player is cloaked | DXX-Rebirth | fixed |
 | C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | open |
-| C0130 | `main/ai.c` init_boss_segments | Boss area over 99 segments writes past the boss teleport/gate segment lists | DXX-Rebirth | open |
+| C0130 | `main/ai.c` init_boss_segments | Boss area over 99 segments writes past the boss teleport/gate segment lists | DXX-Rebirth | fixed |
 | C0128 | `main/ai.c` teleport_boss | Boss made by a robot maker or dropped by a robot teleports into a stale segment | DXX-Rebirth | open |
 | C0126 | `main/ai.c` ai_do_actual_firing_stuff | Robot gun number from the level file unchecked: writes outside Ai_local_info goal states | DXX-Rebirth | open |
 | C0097 | `main/ai.c` ai_do_actual_firing_stuff | Homing-missile robot out of sight fires from world origin instead of its gun | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
@@ -1173,31 +1173,6 @@ if (objp == ConsoleObject) {
 
 	if ((wall_num != -1) && (Walls[wall_num].type == WALL_DOOR))
 		return 1;
-}
-```
-
-### C0130. Boss area over 99 segments writes past the boss teleport/gate segment lists
-
-`main/ai.c` init_boss_segments, line 2317 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 58d187119](https://github.com/dxx-rebirth/dxx-rebirth/commit/58d1871199ecea209ddf197f7e4628c54cd6879d)
-
-When *num_segs reaches MAX_BOSS_TELEPORT_SEGS (100) the code sets tail = head but keeps running the side loop, so further children are appended to segptr[100..]. For the gate list (size_check 0) every queued child is appended, so up to 5 more entries; for the teleport list a child that does not fit is queued without being appended, tail != head again and the search goes on, appending fitting segments without limit. The extra writes land after Boss_teleport_segs/Boss_gate_segs and *num_segs > 100 makes teleport_boss and gate_in_robot read past the arrays. Stock data does not reach it: level07 boss area 78 entries, level27 34 (counted with a script over descent.hog); a custom level with a boss in a larger connected area does.
-
-Ours:
-```c
-segptr[(*num_segs)++] = segp->children[sidenum];
-if (*num_segs >= MAX_BOSS_TELEPORT_SEGS) {
-	mprintf((1, "Warning: Too many boss teleport segments.  ..."));
-	tail = head;
-}
-```
-
-Proposed repair:
-```c
-segptr[(*num_segs)++] = segp->children[sidenum];
-if (*num_segs >= MAX_BOSS_TELEPORT_SEGS) {
-	mprintf((1, "Warning: Too many boss teleport segments.  ..."));
-	tail = head;
-	break;
 }
 ```
 
@@ -4766,6 +4741,14 @@ move_around_player picks one of four evasion directions from FrameCount; dir_cha
 Fixed by the commit "Test the player's cloak in robot shot evasion".
 
 The test meant to stop the fast evasion when the player is cloaked uses ConsoleObject->flags, the object's ubyte flags, with PLAYER_FLAGS_CLOAKED (2048, player.h). The result is always 0, so the condition is always true and a robot that evades a shot scales its evasion by evade speed and shield ratio even when it cannot see the cloaked player. The player's cloak state is in Players[Player_num].flags.
+
+### C0130. Boss area over 99 segments writes past the boss teleport/gate segment lists
+
+`main/ai.c` init_boss_segments, line 2317 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 58d187119](https://github.com/dxx-rebirth/dxx-rebirth/commit/58d1871199ecea209ddf197f7e4628c54cd6879d)
+
+Fixed by the commit "Stop the boss segment search when the list is full".
+
+When *num_segs reaches MAX_BOSS_TELEPORT_SEGS (100) the code sets tail = head but keeps running the side loop, so further children are appended to segptr[100..]. For the gate list (size_check 0) every queued child is appended, so up to 5 more entries; for the teleport list a child that does not fit is queued without being appended, tail != head again and the search goes on, appending fitting segments without limit. The extra writes land after Boss_teleport_segs/Boss_gate_segs and *num_segs > 100 makes teleport_boss and gate_in_robot read past the arrays. Stock data does not reach it: level07 boss area 78 entries, level27 34 (counted with a script over descent.hog); a custom level with a boss in a larger connected area does.
 
 ### C0140. Awareness events of the old level wake robots in the next level
 
