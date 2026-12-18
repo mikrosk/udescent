@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-199 fixed, 138 open, 81 open and waiting for a decision.
+200 fixed, 137 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -290,7 +290,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0558 | `main/multibot.c` multi_send_robot_position | Forced robot position never marks the packet urgent (bitwise & instead of &&) |  | fixed |
 | C0553 | `main/multibot.c` multi_do_robot_position | Robot position packet with bad segment number corrupts segment links | DXX-Rebirth | fixed |
 | C0552 | `main/multibot.c` multi_do_robot_fire | Robot fire packet with negative gun number reads gun tables out of bounds | DXX-Rebirth | fixed |
-| C0554 | `main/multibot.c` multi_explode_robot_sub | Robots nobody controls drop none of their contained powerups when killed | DXX-Rebirth | open |
+| C0554 | `main/multibot.c` multi_explode_robot_sub | Robots nobody controls drop none of their contained powerups when killed | DXX-Rebirth | fixed |
 | C0551 | `main/multibot.c` multi_do_robot_explode | Multiplayer robot games: master's matcens stop for the level after about 15 robots | DXX-Rebirth, DXX-Redux | open |
 | C0548 | `main/multibot.c` multi_do_create_robot | Create-robot packet: robot type and object number unchecked, Robot_info out of bounds | DXX-Rebirth | open |
 | C0547 | `main/multibot.c` multi_do_boss_actions | Boss teleport index check off by one: boss can teleport to a stale segment | DXX-Rebirth | open |
@@ -2483,32 +2483,6 @@ Proposed repair:
 ```c
 /* in each of the four bash blocks, after setting the new id: */
 Objects[i].size = Powerup_info[Objects[i].id].size;
-```
-
-### C0554. Robots nobody controls drop none of their contained powerups when killed
-
-`main/multibot.c` multi_explode_robot_sub, line 807 · wrong game behaviour · multiplayer (not reachable now) · source: [DXX-Rebirth ea3cea4ce](https://github.com/dxx-rebirth/dxx-rebirth/commit/ea3cea4ce2c8d325c3302c9a05422ee9ff3f4df7)
-
-Except for coop keys, powerups are dropped only on the machine whose Player_num equals REMOTE_OWNER. A robot with REMOTE_OWNER == -1 (not yet claimed, or released after a hit or timeout) that is killed explodes on every machine via multi_explode_robot_sub, but none of them drops: the level-placed contents (contains_count > 0) are lost. Rebirth ea3cea4ce adds the drop on the master and says the D2 source has this Parallax fix.
-
-Ours:
-```c
-else if (robot->ctype.ai_info.REMOTE_OWNER == Player_num) 
-{
-	multi_drop_robot_powerups(robot-Objects);
-	multi_delete_controlled_robot(robot-Objects);
-}
-```
-
-Proposed repair:
-```c
-else if (robot->ctype.ai_info.REMOTE_OWNER == Player_num) 
-{
-	multi_drop_robot_powerups(robot-Objects);
-	multi_delete_controlled_robot(robot-Objects);
-}
-else if ((robot->ctype.ai_info.REMOTE_OWNER == -1) && network_i_am_master())
-	multi_drop_robot_powerups(robot-Objects);
 ```
 
 ### C0551. Multiplayer robot games: master's matcens stop for the level after about 15 robots
@@ -5083,6 +5057,14 @@ extract_shortpos takes segnum from the packet's shortpos, Asserts it only (no-op
 Fixed by the commit "Ignore robot fire packets with a negative gun".
 
 gun_num = (byte)buf[loc] gives -128..127 (byte is signed char). Only -1 is handled specially; calc_gun_point clamps only gun_num >= n_guns, so a value -128..-2 reads r->gun_points[gun_num] and r->gun_submodels[gun_num] before the array, and the garbage submodel (ubyte 0..255) indexes anim_angles[], submodel_offsets[] and submodel_parents[] (MAX_SUBMODELS 10); whether the parent walk terminates depends on the memory read. The legal sender multi_send_robot_fire passes 0..n_guns-1 or -1, so only a malformed or hostile packet triggers it.
+
+### C0554. Robots nobody controls drop none of their contained powerups when killed
+
+`main/multibot.c` multi_explode_robot_sub, line 807 · wrong game behaviour · multiplayer (not reachable now) · source: [DXX-Rebirth ea3cea4ce](https://github.com/dxx-rebirth/dxx-rebirth/commit/ea3cea4ce2c8d325c3302c9a05422ee9ff3f4df7)
+
+Fixed by the commit "Drop robot contents when no player controls it".
+
+Except for coop keys, powerups are dropped only on the machine whose Player_num equals REMOTE_OWNER. A robot with REMOTE_OWNER == -1 (not yet claimed, or released after a hit or timeout) that is killed explodes on every machine via multi_explode_robot_sub, but none of them drops: the level-placed contents (contains_count > 0) are lost. Rebirth ea3cea4ce adds the drop on the master and says the D2 source has this Parallax fix.
 
 ### H05. Uninitialised stack bytes are sent in end-of-level and refusal packets
 
