@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-79 fixed, 256 open, 83 open and waiting for a decision.
+80 fixed, 255 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -194,7 +194,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0351 | `main/gamesave.c` load_game_data | Muzzle flash fired before a level change lights spots of the new level | DXX-Rebirth | fixed |
 | C0359 | `main/gamesave.c` load_game_data | Wall explosion still running at level change continues on the new level, corrupts segments | DXX-Rebirth | open |
 | C0333 | `main/gamesave.c` load_game_data | Door wall without a back wall or child segment makes door code write out of bounds | DXX-Rebirth | open |
-| C0334 | `main/gamesave.c` load_game_data | Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds | DXX-Rebirth | open |
+| C0334 | `main/gamesave.c` load_game_data | Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds | DXX-Rebirth | fixed |
 | C0378 | `main/gameseg.c` trace_segs | trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out | Chocolate Descent, DXX-Rebirth | open |
 | C0373 | `main/gameseg.c` set_segment_depths | Automap reads Automap_visited[-2] at the exit side; other layouts write out of bounds | DXX-Rebirth | open |
 | C0374 | `main/gameseg.c` set_segment_depths | Segments over 255 steps away vanish from the automap and lose their visited flag | DXX-Rebirth | open |
@@ -3176,36 +3176,6 @@ for (i=0; i<=Highest_segment_index; i++)
 		if (cs == -1 || Segments[c].sides[cs].wall_num == -1)
 			Segments[i].sides[j].wall_num = -1;
 	}
-```
-
-### C0334. Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds
-
-`main/gamesave.c` load_game_data, line 1141 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth c58d26a79](https://github.com/dxx-rebirth/dxx-rebirth/commit/c58d26a7918f6c7de5d0a59a6e3362bf0ff7e6ab)
-
-Walls[i].trigger (signed char) is copied from the file unchecked. check_trigger only tests -1, so values 100..127 or -2..-128 index past Triggers[100] in check_trigger_sub/do_link and are written by 'flags &= ~TRIGGER_ON'; values >= Num_triggers but < 100 use a stale trigger of an earlier level. Separately, in check_trigger the TRIGGER_ONE_SHOT path takes the back wall's trigger without a -1 test, so a one-shot trigger whose back wall has no trigger clears bit 16 in the byte at Triggers[-1].flags, memory before the array. No stock 1.5 level has a one-shot trigger (checked all 30 levels in DESCENT.HOG), so this needs custom levels.
-
-Ours:
-```c
-trigger_num = Walls[wall_num].trigger;
-
-if (trigger_num == -1)
-	return;
-...
-ctrigger_num = Walls[wall_num].trigger;
-
-Triggers[ctrigger_num].flags &= ~TRIGGER_ON;
-```
-
-Proposed repair:
-```c
-/* load_game_data, after Num_triggers is set */
-for (i=0; i<Num_walls; i++)
-	if (Walls[i].trigger < -1 || Walls[i].trigger >= Num_triggers)
-		Walls[i].trigger = -1;
-/* switch.c check_trigger */
-ctrigger_num = Walls[wall_num].trigger;
-if (ctrigger_num != -1)
-	Triggers[ctrigger_num].flags &= ~TRIGGER_ON;
 ```
 
 ### C0378. trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out
@@ -7043,6 +7013,14 @@ BUGS.md section 3, found while porting: main/gamesave.c:1451, 1453: stray ";" af
 Fixed by the commit "Clear muzzle flashes when a level is loaded".
 
 Muzzle_data is never cleared on level load. cast_muzzle_flash_light computes time_since_flash as a short from the real-time clock, so after a gap of seconds the value is the low 16 bits taken as signed: with about 83% probability it is below FLASH_LEN (F1_0/3) and the flash is applied with the old segnum and position in the new mine, negative values even brighter than a fresh flash, until a frame falls into the 1/6 s window per second that clears it. Concrete case: firing while flying into the secret exit (switch.c calls PlayerFinishedLevel(1) without a rendered exit sequence). The same short wrap makes a flash shot just before opening a menu or pausing reappear afterwards.
+
+### C0334. Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds
+
+`main/gamesave.c` load_game_data, line 1141 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth c58d26a79](https://github.com/dxx-rebirth/dxx-rebirth/commit/c58d26a7918f6c7de5d0a59a6e3362bf0ff7e6ab)
+
+Fixed by the commit "Keep wall trigger numbers inside Triggers".
+
+Walls[i].trigger (signed char) is copied from the file unchecked. check_trigger only tests -1, so values 100..127 or -2..-128 index past Triggers[100] in check_trigger_sub/do_link and are written by 'flags &= ~TRIGGER_ON'; values >= Num_triggers but < 100 use a stale trigger of an earlier level. Separately, in check_trigger the TRIGGER_ONE_SHOT path takes the back wall's trigger without a -1 test, so a one-shot trigger whose back wall has no trigger clears bit 16 in the byte at Triggers[-1].flags, memory before the array. No stock 1.5 level has a one-shot trigger (checked all 30 levels in DESCENT.HOG), so this needs custom levels.
 
 ### W14. strncpy leaves a text unterminated when it fills the buffer
 
