@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-208 fixed, 127 open, 83 open and waiting for a decision.
+209 fixed, 126 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -275,7 +275,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0530 | `main/multi.c` multi_message_input_sub | Splitting an over-long chat line copies between overlapping parts with strcpy | DXX-Rebirth | fixed |
 | C0515 | `main/multi.c` multi_do_fire | Remote homing missiles chase the object with the sender's local number | DXX-Rebirth | open, see REVIEW.md |
 | C0518 | `main/multi.c` multi_do_message | Received chat text without terminator is read past its 35 byte field |  | fixed |
-| C0520 | `main/multi.c` multi_do_position | Position message: segment number used unchecked, also accepted in network games | DXX-Rebirth | open |
+| C0520 | `main/multi.c` multi_do_position | Position message: segment number used unchecked, also accepted in network games | DXX-Rebirth | fixed |
 | C0521 | `main/multi.c` multi_do_reappear | Reappear packet: object number and object type not checked | DXX-Rebirth | open |
 | C0510 | `main/multi.c` multi_do_controlcen_destroy | Reactor-destroyed packet: unchecked object number and negative player index | DXX-Rebirth | open |
 | C0523 | `main/multi.c` multi_do_remobj | Remove-object packet with owner -1 indexes Objects[] with any number | DXX-Rebirth | open |
@@ -2179,31 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0520. Position message: segment number used unchecked, also accepted in network games
-
-`main/multi.c` multi_do_position, line 1248 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
-
-multi_process_data handles type 0 (MULTI_POSITION) in network games too; multi_process_bigdata accepts it. multi_do_position only Asserts that it is not a network game and calls extract_shortpos, which only Asserts the segment (gameseq.c:1262) before reading Segments[segnum].verts[0] and calling obj_relink. A damaged or hostile message moves the player (Player_num+1)%2 and indexes Segments[] with any short.
-
-Ours:
-```c
-int pnum = (Player_num+1)%2;
-...
-Assert(!(Game_mode & GM_NETWORK));
-
-extract_shortpos(&Objects[Players[pnum].objnum], (shortpos *)(buf+1));
-```
-
-Proposed repair:
-```c
-shortpos *spp = (shortpos *)(buf+1);
-
-if ((Game_mode & GM_NETWORK) ||
-    (spp->segment < 0) || (spp->segment > Highest_segment_index))
-	return;
-extract_shortpos(&Objects[Players[pnum].objnum], spp);
 ```
 
 ### C0521. Reappear packet: object number and object type not checked
@@ -4763,6 +4738,14 @@ When a typed message reaches MAX_MESSAGE_LEN-2 characters, the text after the la
 Fixed by the commit "Terminate received chat text before using it".
 
 multi_send_message terminates the field (multibuf[loc-1] = 0), but the receiver relies on it: strrchr and HUD_init_message('%s') run on buf+2 without a bound. A packet from another client or a damaged one without a NUL in the 35 bytes makes them read into the following messages of the frame and beyond. Needs a damaged or hostile packet.
+
+### C0520. Position message: segment number used unchecked, also accepted in network games
+
+`main/multi.c` multi_do_position, line 1248 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth e25b476de](https://github.com/dxx-rebirth/dxx-rebirth/commit/e25b476de7f1e95156889d8555fb927a13c4e5fc)
+
+Fixed by the commit "Check position messages before moving the player".
+
+multi_process_data handles type 0 (MULTI_POSITION) in network games too; multi_process_bigdata accepts it. multi_do_position only Asserts that it is not a network game and calls extract_shortpos, which only Asserts the segment (gameseq.c:1262) before reading Segments[segnum].verts[0] and calling obj_relink. A damaged or hostile message moves the player (Player_num+1)%2 and indexes Segments[] with any short.
 
 ### C0516. Player number byte of many messages used unchecked as Players[] index
 
