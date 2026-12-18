@@ -908,6 +908,9 @@ int newdemo_write( void *buffer, int elsize, int nelem )
 {
 	int num_written, total_size;
 
+	if (Newdemo_no_space == 2)
+		return -1;
+
 	total_size = elsize * nelem;
 	frame_bytes_written += total_size;
 	Newdemo_num_written += total_size;

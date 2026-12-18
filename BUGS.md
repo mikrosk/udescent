@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-147 fixed, 190 open, 81 open and waiting for a decision.
+148 fixed, 189 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -310,7 +310,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G08 | `main/network.c` network_read_pdata_packet | Safety net for invisible ships removed | D1X bugfix | open, see REVIEW.md |
 | C0575 | `main/newdemo.c` newdemo_get_percent_done | Demo playback percentage wrong for demo files above about 43 MB | DXX-Rebirth | open |
 | C0564 | `main/newdemo.c` my_extract_shortpos | Damaged demo: segment and side numbers index Segments/Walls without any check | DXX-Rebirth | open |
-| C0602 | `main/newdemo.c` newdemo_write | Write error while recording a demo recurses until the stack overflows | DXX-Rebirth | open |
+| C0602 | `main/newdemo.c` newdemo_write | Write error while recording a demo recurses until the stack overflows | DXX-Rebirth | fixed |
 | C0572 | `main/newdemo.c` nd_read_string | Demo string length unchecked: HUD message or name overflows a stack buffer | DXX-Rebirth | open |
 | C0569 | `main/newdemo.c` nd_read_shortpos | Demo objects without recorded matrix get their orientation from stack garbage | DXX-Rebirth | listed as BUGS.md section 3, 'Found while comparin |
 | D01 | `main/newdemo.c` nd_read_shortpos | Demo playback draws the rod of a materialising robot with random orientation |  | open, see REVIEW.md |
@@ -3588,34 +3588,6 @@ if (segnum < 0 || segnum > Highest_segment_index || side < 0 || side >= MAX_SIDE
 	break;
 ```
 
-### C0602. Write error while recording a demo recurses until the stack overflows
-
-`main/newdemo.c` newdemo_write, line 925 · crash or hang · demo file · source: [DXX-Rebirth 06968db4b](https://github.com/dxx-rebirth/dxx-rebirth/commit/06968db4bc2b462a5a152ae1f3e46114bace71ea)
-
-When fwrite returns fewer elements (disk filled by something else, quota, I/O error), newdemo_write sets Newdemo_no_space=2 and calls newdemo_stop_recording. Its first action is nd_write_byte(ND_EVENT_EOF), which calls newdemo_write again; the stream is still in error with a full buffer, so fwrite fails again and newdemo_stop_recording is entered again, without end, until the stack overflows. Nothing checks Newdemo_no_space at entry. The Newdemo_size limit (B19 path) normally comes first, so this needs the disk to fill from outside the demo or a write error.
-
-Ours:
-```c
-	num_written = fwrite( buffer, elsize, nelem, outfile );
-...
-	if (num_written == nelem)
-		return num_written;
-
-	Newdemo_no_space=2;
-	newdemo_stop_recording();
-	return -1;
-```
-
-Proposed repair:
-```c
-int newdemo_write( void *buffer, int elsize, int nelem )
-{
-	int num_written, total_size;
-
-	if (Newdemo_no_space == 2)
-		return -1;
-```
-
 ### C0572. Demo string length unchecked: HUD message or name overflows a stack buffer
 
 `main/newdemo.c` nd_read_string, line 1026 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 844e5f92b](https://github.com/dxx-rebirth/dxx-rebirth/commit/844e5f92b2df26a6301844eeaab301dd90a74212), [DXX-Rebirth 6de5587a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/6de5587a067951b194a1fc9e189d6a4431ce496a)
@@ -6099,6 +6071,14 @@ GM_NETWORK is 4; callers pass force 1 (multi_check_robot_timeout, multi_add_cont
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H05: "Sends uninitialised bytes in two packets". MAP.md H05 "Uninitialised stack bytes are sent in end-of-level and refusal packets" (Network, original main/network.c:1132 and 1074, D1X main/network.c:1285, confidence high): Only the sender's own row of the 8x8 kill table is filled, the remaining time is left unset for players no longer in the mine, and the refusal packet has no sender address. Receivers do not use these fields. D1X clears or fills them. The fix clears both packets with memset (network_send_endlevel_sub, network_dump_player at network.c:1074).
+
+### C0602. Write error while recording a demo recurses until the stack overflows
+
+`main/newdemo.c` newdemo_write, line 925 · crash or hang · demo file · source: [DXX-Rebirth 06968db4b](https://github.com/dxx-rebirth/dxx-rebirth/commit/06968db4bc2b462a5a152ae1f3e46114bace71ea)
+
+Fixed by the commit "Stop demo writes after a failed write".
+
+When fwrite returns fewer elements (disk filled by something else, quota, I/O error), newdemo_write sets Newdemo_no_space=2 and calls newdemo_stop_recording. Its first action is nd_write_byte(ND_EVENT_EOF), which calls newdemo_write again; the stream is still in error with a full buffer, so fwrite fails again and newdemo_stop_recording is entered again, without end, until the stack overflows. Nothing checks Newdemo_no_space at entry. The Newdemo_size limit (B19 path) normally comes first, so this needs the disk to fill from outside the demo or a write error.
 
 ### S02. Slider text: sprintf from and into the same buffer, 4 times
 
