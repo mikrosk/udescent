@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-88 fixed, 249 open, 81 open and waiting for a decision.
+89 fixed, 248 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -134,7 +134,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0261 | `main/fireball.c` object_nearby_aux | Robot dropping a weapon at the exit walks the object list of Segments[-2] |  | fixed |
 | W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | fixed |
 | C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | open |
-| C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | open |
+| C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | fixed |
 | C0256 | `main/fireball.c` object_create_egg | Robots dropped by robots are not counted, so matcens exceed their robot limit | DXX-Rebirth | open |
 | C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | fixed |
 | C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | open |
@@ -2197,22 +2197,6 @@ In read_object (gamesave.c) after reading the three bytes:
 if ((obj->contains_type == OBJ_POWERUP && (obj->contains_id < 0 || obj->contains_id >= N_powerup_types)) ||
     (obj->contains_type == OBJ_ROBOT && (obj->contains_id < 0 || obj->contains_id >= N_robot_types)))
 	obj->contains_count = 0;
-```
-
-### C0251. Robots dropped by robots get the collision radius of robot 1
-
-`main/fireball.c` object_create_egg, line 830 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth d7249052a](https://github.com/dxx-rebirth/dxx-rebirth/commit/d7249052acebc884bf69de7c2a4bbb16677c2596)
-
-The size argument is Polygon_models[Robot_info[ObjId[objp->contains_type]].model_num].rad. ObjId is the editor object table, indexed here by the object type OBJ_ROBOT (2). In the 1.5 descent.pig ObjId[2] is 1, so every dropped robot gets the radius of robot 1's model 2 (5.63) whatever its own model is. Stock case: robot 2 contains up to 4 robots of id 14 (probability 12/16), whose model 22 has radius 3.47, so they collide as a much larger object.
-
-Ours:
-```c
-objnum = obj_create(OBJ_ROBOT, objp->contains_id, objp->segnum, &new_pos, &vmd_identity_matrix, Polygon_models[Robot_info[ObjId[objp->contains_type]].model_num].rad, CT_AI, MT_PHYSICS, RT_POLYOBJ);
-```
-
-Proposed repair:
-```c
-objnum = obj_create(OBJ_ROBOT, objp->contains_id, objp->segnum, &new_pos, &vmd_identity_matrix, Polygon_models[Robot_info[objp->contains_id].model_num].rad, CT_AI, MT_PHYSICS, RT_POLYOBJ);
 ```
 
 ### C0256. Robots dropped by robots are not counted, so matcens exceed their robot limit
@@ -6819,6 +6803,14 @@ The recursion skips only children == -1, but the exit side of every D1 level has
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/fireball.c:691: object_create_egg returns an unset object number when nothing is contained. The fix initialises objnum to -1.
+
+### C0251. Robots dropped by robots get the collision radius of robot 1
+
+`main/fireball.c` object_create_egg, line 830 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth d7249052a](https://github.com/dxx-rebirth/dxx-rebirth/commit/d7249052acebc884bf69de7c2a4bbb16677c2596)
+
+Fixed by the commit "Size robots dropped by robots by their own model".
+
+The size argument is Polygon_models[Robot_info[ObjId[objp->contains_type]].model_num].rad. ObjId is the editor object table, indexed here by the object type OBJ_ROBOT (2). In the 1.5 descent.pig ObjId[2] is 1, so every dropped robot gets the radius of robot 1's model 2 (5.63) whatever its own model is. Stock case: robot 2 contains up to 4 robots of id 14 (probability 12/16), whose model 22 has radius 3.47, so they collide as a much larger object.
 
 ### C0257. Robot egg in multiplayer writes past Net_create_objnums
 
