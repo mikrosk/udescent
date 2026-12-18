@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-107 fixed, 230 open, 81 open and waiting for a decision.
+108 fixed, 229 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -382,7 +382,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0730 | `main/switch.c` check_trigger_sub | Energy drain trigger makes player energy negative | DXX-Rebirth | fixed |
 | C0728 | `main/switch.c` check_trigger | One-shot trigger clears a bit in memory before Triggers[] in custom levels | DXX-Rebirth | open |
 | C0737 | `main/terrain.c` load_terrain | Terrain height map larger than 64 overflows save_row[] | DXX-Rebirth | fixed |
-| C0736 | `main/terrain.c` load_terrain | Non-square terrain height map wider than tall corrupts the heap | DXX-Rebirth | open |
+| C0736 | `main/terrain.c` load_terrain | Non-square terrain height map wider than tall corrupts the heap | DXX-Rebirth | fixed |
 | H10 | `main/terrain.c` get_pnt | Exit sequence terrain lighting reads past the end of the height map | D1X bugfix | fixed |
 | C0735 | `main/terrain.c` get_avg_light | Terrain vertex light averages two wrong triangles |  | fixed |
 | C0733 | `main/terrain.c` build_light_table | Exit sequence terrain edges drawn with random brightness | DXX-Rebirth | open |
@@ -5658,32 +5658,6 @@ delete the whole  if (Triggers[trigger_num].flags & TRIGGER_ONE_SHOT) { ... }  b
 (TRIGGER_ON is written only here and never read)
 ```
 
-### C0736. Non-square terrain height map wider than tall corrupts the heap
-
-`main/terrain.c` load_terrain, line 430 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth d451f7b7c](https://github.com/dxx-rebirth/dxx-rebirth/commit/d451f7b7cfc4c82edaa7ffa68bc0405ac5ae748c)
-
-HEIGHT(i,j) is height_array[i*grid_w+j], so i is the row and must stay below grid_h, but load_terrain, build_light_table, get_pnt and render_terrain all bound i by grid_w and j by grid_h. With grid_w > grid_h the largest index (grid_w-1)*grid_w+grid_h-1 is past the grid_w*grid_h bitmap: load_terrain writes HEIGHT(i,j) -= min_h there, and the light table and renderer read there. With grid_w < grid_h the map is only read with the wrong shape. All stock levels use the 16x16 lev01ter.bbm, so only custom endlevel data with a non-square map reaches it.
-
-Ours:
-```c
-for (i=0;i<grid_w;i++)
-	for (j=0;j<grid_h;j++)
-		HEIGHT(i,j) -= min_h;
-...
-if (i >= grid_w)
-	i = grid_w-1;
-if (i == grid_w-1 && j >= grid_h)
-	j = grid_h-1;
-```
-
-Proposed repair:
-```c
-grid_w = height_bitmap.bm_w;
-grid_h = height_bitmap.bm_h;
-if (grid_w != grid_h)
-	Error("Terrain height map %s is not square",filename);
-```
-
 ### C0733. Exit sequence terrain edges drawn with random brightness
 
 `main/terrain.c` build_light_table, line 505 · wrong drawing · normal play, 1.5 data · source: [DXX-Rebirth fc92651eb](https://github.com/dxx-rebirth/dxx-rebirth/commit/fc92651eb28c2548399205513e5cf7c7bc80ac22)
@@ -6867,6 +6841,14 @@ TRIGGER_ENERGY_DRAIN subtracts value from the energy with no lower limit, so rep
 Fixed by the commit "Reject terrain height maps larger than 64".
 
 The size of the height bitmap is checked only by Assert, which NDEBUG removes. render_terrain writes save_row[j] for j up to high_j = grid_h-1 and save_row[j+1] in the inner loops, and save_row is a global g3s_point[64]; a height map taller than 64 rows writes past it. Stock data uses a 16x16 map; custom endlevel data can name any IFF.
+
+### C0736. Non-square terrain height map wider than tall corrupts the heap
+
+`main/terrain.c` load_terrain, line 430 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth d451f7b7c](https://github.com/dxx-rebirth/dxx-rebirth/commit/d451f7b7cfc4c82edaa7ffa68bc0405ac5ae748c)
+
+Fixed by the commit "Reject terrain height maps that are not square".
+
+HEIGHT(i,j) is height_array[i*grid_w+j], so i is the row and must stay below grid_h, but load_terrain, build_light_table, get_pnt and render_terrain all bound i by grid_w and j by grid_h. With grid_w > grid_h the largest index (grid_w-1)*grid_w+grid_h-1 is past the grid_w*grid_h bitmap: load_terrain writes HEIGHT(i,j) -= min_h there, and the light table and renderer read there. With grid_w < grid_h the map is only read with the wrong shape. All stock levels use the 16x16 lev01ter.bbm, so only custom endlevel data with a non-square map reaches it.
 
 ### H10. Exit sequence terrain lighting reads past the end of the height map
 
