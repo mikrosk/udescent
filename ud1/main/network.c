@@ -1086,6 +1086,7 @@ network_send_game_list_request(void)
 	sequence_packet me;
 
 	mprintf((0, "Sending game_list request.\n"));
+	memset(&me, 0, sizeof(sequence_packet));
 	memcpy( me.player.callsign, Players[Player_num].callsign, CALLSIGN_LEN+1 );
 	memcpy( me.player.node, ipx_get_my_local_address(), 6 );
 	memcpy( me.player.server, ipx_get_my_server_address(), 4 );
@@ -2428,6 +2429,7 @@ menu:
 //		}		
 
 		mprintf((0, "Aborting join.\n"));
+		memset(&me, 0, sizeof(sequence_packet));
 		me.type = PID_QUIT_JOINING;
 		memcpy( me.player.callsign, Players[Player_num].callsign, CALLSIGN_LEN+1 );
 		memcpy( me.player.node, ipx_get_my_local_address(), 6 );
