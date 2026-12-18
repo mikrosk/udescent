@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-132 fixed, 205 open, 81 open and waiting for a decision.
+133 fixed, 204 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -357,7 +357,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0674 | `main/powerup.c` do_powerup_frame | Powerup with a bad vclip from the level file hangs the game or reads past its frames | DXX-Rebirth | open |
 | B09 | `main/powerup.c` pick_up_vulcan_ammo | First vulcan ammo pickup blocked firing for a second without changing weapon | D1X bugfix | open, see REVIEW.md |
 | B07 | `main/powerup.c` do_powerup | Multiplayer: a second vulcan cannon was used up as ammunition | D1X bugfix | open, see REVIEW.md |
-| C0683 | `main/render.c` render_face | Level side with texture number past the table draws with out of range Textures index | DXX-Rebirth | open |
+| C0683 | `main/render.c` render_face | Level side with texture number past the table draws with out of range Textures index | DXX-Rebirth | fixed |
 | D02 | `main/render.c` rotate_list | Reads a short at an odd address: faults on a 68000, fine on 68020+ |  | open, see REVIEW.md |
 | C0688 | `main/render.c` rotate_list | After 32767 rendered frames the vertex rotation cache never hits again | DXX-Rebirth | open |
 | H09 | `main/render.c` build_object_lists | Object sorting uses an inconsistent compare function | D1X bugfix | fixed |
@@ -4707,39 +4707,6 @@ if (vci->framenum >= vc->num_frames)
 /* and in verify_object for OBJ_POWERUP: vclip_num = Powerup_info[obj->id].vclip_num */
 ```
 
-### C0683. Level side with texture number past the table draws with out of range Textures index
-
-`main/render.c` render_face, line 472 · crash or hang · third-party levels or missions · source: [DXX-Rebirth d085175cb](https://github.com/dxx-rebirth/dxx-rebirth/commit/d085175cbd2e3a5248d9654bb6af2f0a3e08855a), [DXX-Rebirth d767f7cd5](https://github.com/dxx-rebirth/dxx-rebirth/commit/d767f7cd5ee99c5a4ce50c995045f0b7e422983a), [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
-
-load_mine_data_compiled stores tmap_num as temp_ushort & 0x7fff (0..32767) and tmap_num2 raw, with no check against NumTextures. render_face notices tmap1 >= NumTextures, resets the side's stored tmap_num to 0, but keeps drawing with the local tmap1: Textures[tmap1] (MAX_TEXTURES 800 entries) is read up to 64 KB past its end, the garbage bitmap_index goes to GameBitmaps[] and PIGGY_PAGE_IN, and texmerge_get_cached_bitmap does the same. tmap2 (Textures[tmap_top&0x3FFF]) is never checked. Trigger: a level whose side texture number is >= NumTextures (>= 800 for an actual overrun), e.g. made for other data. Severity is a guess: depends on what lies after Textures and on piggy paging in a garbage index. Only the first frame is affected for tmap1; a bad tmap2 stays.
-
-Ours:
-```c
-if (tmap1 >= NumTextures) {
-	mprintf((0,"Invalid tmap number %d, NumTextures=%d, changing to 0\n",tmap1,NumTextures));
-	Int3();
-	Segments[segnum].sides[sidenum].tmap_num = 0;
-}
-
-// New code for overlapping textures...
-if (tmap2 != 0)
-	bm = texmerge_get_cached_bitmap( tmap1, tmap2 );
-else	{
-	bm = &GameBitmaps[Textures[tmap1].index];
-```
-
-Proposed repair:
-```c
-if (tmap1 >= NumTextures) {
-	mprintf((0,"Invalid tmap number %d, NumTextures=%d, changing to 0\n",tmap1,NumTextures));
-	Int3();
-	Segments[segnum].sides[sidenum].tmap_num = tmap1 = 0;
-}
-if ((tmap2&0x3fff) >= NumTextures)
-	Segments[segnum].sides[sidenum].tmap_num2 = tmap2 = 0;
-(better: validate both at level load in gamemine.c)
-```
-
 ### C0688. After 32767 rendered frames the vertex rotation cache never hits again
 
 `main/render.c` rotate_list, line 726 · minor · long session · source: [DXX-Rebirth c102a507d](https://github.com/dxx-rebirth/dxx-rebirth/commit/c102a507df0358b0f28b9e101161663ff9f134ab)
@@ -6397,6 +6364,14 @@ BUGS.md section 2 (faults of the original that DOS hid) row H12: "Pilot file nam
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H18: "Builds without NETWORK skip the wrong length". MAP.md H18 "Builds without network support skip the wrong length in pilot files" (Menus, controls, original main/playsave.c:458, D1X main/playsave.c:1325, confidence high): Without NETWORK the four taunt messages are skipped with 48*len instead of 4*len, so the control settings are read from past the end of the file. The released game was built with network support, so players never saw this. The fix skips 4*len.
+
+### C0683. Level side with texture number past the table draws with out of range Textures index
+
+`main/render.c` render_face, line 472 · crash or hang · third-party levels or missions · source: [DXX-Rebirth d085175cb](https://github.com/dxx-rebirth/dxx-rebirth/commit/d085175cbd2e3a5248d9654bb6af2f0a3e08855a), [DXX-Rebirth d767f7cd5](https://github.com/dxx-rebirth/dxx-rebirth/commit/d767f7cd5ee99c5a4ce50c995045f0b7e422983a), [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
+
+Fixed by the commit "Draw sides with bad texture numbers as texture 0".
+
+load_mine_data_compiled stores tmap_num as temp_ushort & 0x7fff (0..32767) and tmap_num2 raw, with no check against NumTextures. render_face notices tmap1 >= NumTextures, resets the side's stored tmap_num to 0, but keeps drawing with the local tmap1: Textures[tmap1] (MAX_TEXTURES 800 entries) is read up to 64 KB past its end, the garbage bitmap_index goes to GameBitmaps[] and PIGGY_PAGE_IN, and texmerge_get_cached_bitmap does the same. tmap2 (Textures[tmap_top&0x3FFF]) is never checked. Trigger: a level whose side texture number is >= NumTextures (>= 800 for an actual overrun), e.g. made for other data. Severity is a guess: depends on what lies after Textures and on piggy paging in a garbage index. Only the first frame is affected for tmap1; a bad tmap2 stays.
 
 ### H09. Object sorting uses an inconsistent compare function
 

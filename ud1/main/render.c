@@ -472,8 +472,11 @@ void render_face(int segnum, int sidenum, int nv, short *vp, int tmap1, int tmap
 	if (tmap1 >= NumTextures) {
 		mprintf((0,"Invalid tmap number %d, NumTextures=%d, changing to 0\n",tmap1,NumTextures));
 		Int3();
-		Segments[segnum].sides[sidenum].tmap_num = 0;
+		Segments[segnum].sides[sidenum].tmap_num = tmap1 = 0;
 	}
+
+	if ((tmap2&0x3fff) >= NumTextures)
+		Segments[segnum].sides[sidenum].tmap_num2 = tmap2 = 0;
 
 	// New code for overlapping textures...
 	if (tmap2 != 0)
