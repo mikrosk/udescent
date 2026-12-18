@@ -535,6 +535,8 @@ void draw_polygon_model(vms_vector *pos,vms_matrix *orient,vms_angvec *anim_angl
 	int i;
 
 	Assert(model_num < N_polygon_models);
+	if (model_num < 0 || model_num >= N_polygon_models)
+		return;
 
 	po=&Polygon_models[model_num];
 
