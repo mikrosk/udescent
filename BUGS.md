@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-91 fixed, 244 open, 83 open and waiting for a decision.
+92 fixed, 243 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -145,7 +145,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0275 | `main/fuelcen.c` robotmaker_proc | Per-matcen limit of Difficulty+3 living robots never applies | Chocolate Descent | open |
 | C0265 | `main/fuelcen.c` controlcen_proc | Ship rocks harder after reactor destruction at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | B04 | `main/fuelcen.c` fuelcen_give_fuel | Energy centre started its sound, and sent a network packet, on every frame | D1X bugfix | open, see REVIEW.md |
-| C0267 | `main/fuelcen.c` disable_matcens | Respawn disables the wrong stations; later matcens keep producing | DXX-Rebirth | open |
+| C0267 | `main/fuelcen.c` disable_matcens | Respawn disables the wrong stations; later matcens keep producing | DXX-Rebirth | fixed |
 | C0281 | `main/fvi.c` check_point_to_face | Wall collision misses or invents hits on faces larger than about 180 units | DXX-Rebirth | open |
 | C0291 | `main/fvi.c` special_check_line_to_face | Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge | DXX-Rebirth | open |
 | C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | open |
@@ -2259,29 +2259,6 @@ Proposed repair:
 ```c
 if ((ubyte)Objects[i].matcen_creator == (my_station_num | 0x80))
 	count++;
-```
-
-### C0267. Respawn disables the wrong stations; later matcens keep producing
-
-`main/fuelcen.c` disable_matcens, line 1236 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth 8e7b2f7d1](https://github.com/dxx-rebirth/dxx-rebirth/commit/8e7b2f7d15b835b23aab7819070e2d1d2c19f96b)
-
-Station[] holds fuel centres, repair centres, the reactor segment and matcens in segment order, but disable_matcens clears Enabled/Disable_time of Station[0..Num_robot_centers-1]. It is called from StartLevel on every new ship (gameseq.c:1571). Matcens whose station index is Num_robot_centers or higher stay enabled after the player dies and continue until their Disable_time runs out; clearing Enabled of fuel centres has no effect. Whether a given 1.5 level has such an ordering was not checked in the data; any level with a fuel centre or reactor segment numbered below a matcen has it (guess: common).
-
-Ours:
-```c
-for (i=0; i<Num_robot_centers; i++) {
-	Station[i].Enabled = 0;
-	Station[i].Disable_time = 0;
-}
-```
-
-Proposed repair:
-```c
-for (i=0; i<Num_fuelcenters; i++)
-	if (Station[i].Type == SEGMENT_IS_ROBOTMAKER) {
-		Station[i].Enabled = 0;
-		Station[i].Disable_time = 0;
-	}
 ```
 
 ### C0281. Wall collision misses or invents hits on faces larger than about 180 units
@@ -6766,6 +6743,14 @@ expl_wall_list is cleared only in init_game (game.c:520). An exploding wall last
 Fixed by the commit "Count a matcen robot only once it is created".
 
 num_robots_level/num_robots_total are raised before obj_create. When obj_create fails (all 350 object slots used, obj_allocate returns -1) the function returns NULL but the counts stay raised. robotmaker_proc then believes one more robot is alive (num_robots_level - num_kills_level) and stops producing earlier. Needs a full object table, which is rare.
+
+### C0267. Respawn disables the wrong stations; later matcens keep producing
+
+`main/fuelcen.c` disable_matcens, line 1236 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Rebirth 8e7b2f7d1](https://github.com/dxx-rebirth/dxx-rebirth/commit/8e7b2f7d15b835b23aab7819070e2d1d2c19f96b)
+
+Fixed by the commit "Disable all matcens when a new ship starts".
+
+Station[] holds fuel centres, repair centres, the reactor segment and matcens in segment order, but disable_matcens clears Enabled/Disable_time of Station[0..Num_robot_centers-1]. It is called from StartLevel on every new ship (gameseq.c:1571). Matcens whose station index is Num_robot_centers or higher stay enabled after the player dies and continue until their Disable_time runs out; clearing Enabled of fuel centres has no effect. Whether a given 1.5 level has such an ordering was not checked in the data; any level with a fuel centre or reactor segment numbered below a matcen has it (guess: common).
 
 ### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
 
