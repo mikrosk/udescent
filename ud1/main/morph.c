@@ -558,6 +558,11 @@ void draw_morph_object(object *obj)
 	md = find_morph_data(obj);
 	Assert(md != NULL);
 
+	if (md == NULL) {					//not morphing, maybe loaded from disk
+		obj->render_type = RT_POLYOBJ;		//..so draw it whole from now on
+		return;
+	}
+
 	Assert(obj->rtype.pobj_info.model_num < N_polygon_models);
 
 	po=&Polygon_models[obj->rtype.pobj_info.model_num];
