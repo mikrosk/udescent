@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-92 fixed, 243 open, 83 open and waiting for a decision.
+93 fixed, 242 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -139,7 +139,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0257 | `main/fireball.c` object_create_egg | Robot egg in multiplayer writes past Net_create_objnums |  | fixed |
 | C0254 | `main/fireball.c` object_create_egg | Robots dropped by robots start with the AI state of the slot's previous object | DXX-Rebirth | open |
 | C0249 | `main/fireball.c` init_exploding_walls | Wall explosion from the last level continues on a side of the next level | DXX-Rebirth | fixed |
-| C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | open |
+| C0269 | `main/fuelcen.c` fuelcen_create | Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters | DXX-Rebirth, DXX-Redux | fixed |
 | C0278 | `main/fuelcen.c` trigger_matcen | Matcen trigger aimed at a non-matcen segment writes a random Station entry | DXX-Rebirth | open |
 | C0266 | `main/fuelcen.c` create_morph_robot | Failed matcen robot creation still counts a robot | DXX-Rebirth | fixed |
 | C0275 | `main/fuelcen.c` robotmaker_proc | Per-matcen limit of Difficulty+3 living robots never applies | Chocolate Descent | open |
@@ -2188,36 +2188,6 @@ Ai_local_info[objnum].player_awareness_time = F1_0*3;
 obj->ctype.ai_info.CURRENT_STATE = AIS_LOCK;
 obj->ctype.ai_info.GOAL_STATE = AIS_LOCK;
 (init_ai_object zeroes the velocity: set phys_info.velocity after it)
-```
-
-### C0269. Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters
-
-`main/fuelcen.c` fuelcen_create, line 353 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 862e203a8](https://github.com/dxx-rebirth/dxx-rebirth/commit/862e203a8dab53ac67efd9385763493a076fdcdd), [DXX-Rebirth 5acbb949d](https://github.com/dxx-rebirth/dxx-rebirth/commit/5acbb949ded8fb5f4ab862d51a44d0cbcda7a54e), [DXX-Redux 18f29bdef](https://github.com/dxx-redux/dxx-redux/commit/18f29bdefea41eedb24566909847b27497373b80)
-
-fuelcen_activate is called for every segment at load (gamemine.c:280, 414). fuelcen_create and matcen_create bound Num_fuelcenters only by Assert, which NDEBUG removes, so the 51st special segment writes past Station[50]; matcen_create also writes RobotCenters[Num_robot_centers] past 20 entries. load_game_data reads game_fileinfo.matcen_howmany entries into RobotCenters[20] with no bound (gamesave.c:1086-1088). Stock levels stay within the limits; levels by others may not.
-
-Ours:
-```c
-Assert( Num_fuelcenters < MAX_NUM_FUELCENS );
-Assert( Num_fuelcenters > -1 );
-
-segp->value = Num_fuelcenters;
-Station[Num_fuelcenters].Type = station_type;
-...
-segp->matcen_num = Num_robot_centers;
-Num_robot_centers++;
-```
-
-Proposed repair:
-```c
-fuelcen_create/matcen_create:
-if (Num_fuelcenters >= MAX_NUM_FUELCENS)
-	Error("Too many special segments (maximum is %d).", MAX_NUM_FUELCENS);
-matcen_create also:
-if (Num_robot_centers >= MAX_ROBOT_CENTERS)
-	Error("Too many robot makers (maximum is %d).", MAX_ROBOT_CENTERS);
-gamesave.c: if (game_fileinfo.matcen_howmany > MAX_ROBOT_CENTERS) Error(...);
-(Raising the limits changes savegame layout only through Num_* counts; not needed for stock data.)
 ```
 
 ### C0278. Matcen trigger aimed at a non-matcen segment writes a random Station entry
@@ -6735,6 +6705,14 @@ The OBJ_ROBOT case stores into Net_create_objnums[Net_create_loc++] (20 entries,
 Fixed by the commit "Clear exploding walls when a level is loaded".
 
 expl_wall_list is cleared only in init_game (game.c:520). An exploding wall lasts 1 s (EXPL_WALL_TIME). GameLoop returns before do_exploding_wall_frame while Endlevel_sequence runs (game.c:3206-3214), so a wall blown up less than a second before flying into the exit keeps its entry; the same happens on loading a savegame or aborting and starting a new game within that second. On the next level the old segnum/sidenum are used: Walls[seg->sides[sidenum].wall_num] with wall_num possibly -1, WallAnims[garbage], Segments[children] possibly -1, wall_set_tmap_num changes textures of an unrelated side, and badass fireballs appear there. Stock 1.5 data has exploding wall clips (wall01 and door24 have WCF_EXPLODES).
+
+### C0269. Level with more than 50 special segments or 20 matcens overflows Station/RobotCenters
+
+`main/fuelcen.c` fuelcen_create, line 353 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 862e203a8](https://github.com/dxx-rebirth/dxx-rebirth/commit/862e203a8dab53ac67efd9385763493a076fdcdd), [DXX-Rebirth 5acbb949d](https://github.com/dxx-rebirth/dxx-rebirth/commit/5acbb949ded8fb5f4ab862d51a44d0cbcda7a54e), [DXX-Redux 18f29bdef](https://github.com/dxx-redux/dxx-redux/commit/18f29bdefea41eedb24566909847b27497373b80)
+
+Fixed by the commit "Refuse levels with too many special segments".
+
+fuelcen_activate is called for every segment at load (gamemine.c:280, 414). fuelcen_create and matcen_create bound Num_fuelcenters only by Assert, which NDEBUG removes, so the 51st special segment writes past Station[50]; matcen_create also writes RobotCenters[Num_robot_centers] past 20 entries. load_game_data reads game_fileinfo.matcen_howmany entries into RobotCenters[20] with no bound (gamesave.c:1086-1088). Stock levels stay within the limits; levels by others may not.
 
 ### C0266. Failed matcen robot creation still counts a robot
 
