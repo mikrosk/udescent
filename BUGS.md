@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-179 fixed, 156 open, 83 open and waiting for a decision.
+180 fixed, 155 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -242,7 +242,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | B10 | `main/laser.c` do_laser_firing_player | Dying while charging the fusion cannon fired a shot after respawn | D1X bugfix | open, see REVIEW.md |
 | C0431 | `main/laser.c` do_laser_firing_player | After the GameTime wrap the first held trigger press does not fire | DXX-Rebirth | listed as BUGS.md section 3: main/game.c, GameTime |
 | B02 | `main/laser.c` do_laser_firing_player | Holding fire without energy gave a burst of shots on entering an energy centre | D1X bugfix | open, see REVIEW.md |
-| C0434 | `main/laser.c` do_laser_firing_player | Several primary shots in one frame charge energy for 1+2+...+N shots | DXX-Rebirth | open |
+| C0434 | `main/laser.c` do_laser_firing_player | Several primary shots in one frame charge energy for 1+2+...+N shots | DXX-Rebirth | fixed |
 | C0429 | `main/laser.c` create_smart_children | Smart missile children are aimed at cloaked players | DXX-Rebirth | open |
 | C0437 | `main/laser.c` do_missile_firing | Proximity bomb counter for net powerup drops carries over between games | DXX-Redux | open, see REVIEW.md |
 | C0472 | `main/lighting.c` apply_light | Dim dynamic lights flicker between single and double brightness every frame | DXX-Rebirth | open, see REVIEW.md |
@@ -2291,26 +2291,6 @@ Proposed repair:
 ```c
 if ((Weapon_info[obj->id].flash_vclip > -1) && (Weapon_info[obj->id].flash_vclip < Num_vclips))
 	object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
-```
-
-### C0434. Several primary shots in one frame charge energy for 1+2+...+N shots
-
-`main/laser.c` do_laser_firing_player, line 1094 · wrong game behaviour · normal play, 1.5 data · source: DXX-Rebirth, current code
-
-rval adds 1 per pass of the loop, and each pass subtracts energy_used*rval, so N shots in one frame cost N*(N+1)/2 shots of energy. The loop makes more than one pass only when FrameTime is longer than fire_wait: stock data has 0.25 s for laser levels 1-2, 0.2 s for levels 3-4 and spreadfire, 0.15 s for plasma, so below about 4 to 7 frames per second (a slow machine such as the planned m68k build). Vulcan (energy 0) and fusion (energy 0, charged separately) are not affected. B02's burst on entering an energy centre also fires several shots in one frame and is charged the same way, until energy runs out.
-
-Ours:
-```c
-rval += do_laser_firing(Players[Player_num].objnum, Primary_weapon, laser_level, flags, nfires);
-
-plp->energy -= (energy_used * rval) / Weapon_info[weapon_index].fire_count;
-```
-
-Proposed repair:
-```c
-rval += do_laser_firing(Players[Player_num].objnum, Primary_weapon, laser_level, flags, nfires);
-
-plp->energy -= (energy_used * nfires) / Weapon_info[weapon_index].fire_count;
 ```
 
 ### C0429. Smart missile children are aimed at cloaked players
@@ -5267,6 +5247,14 @@ In coop object_is_trackable returns 0 for every homing weapon, also robot-fired 
 Fixed by the commit "Search homing goals by the shooter's type".
 
 The player/robot branch is chosen by the current type of the parent slot, not laser_info.parent_type, and the robot branch searches for the current type of the stored goal slot. In single player this is not reached with stock data: the player object is never freed and robot-fired goals are the player (object 0, see C0449). In multiplayer a dead shooter's object is OBJ_GHOST, so his missiles take the robot branch and search players (in coop: his team mates), and a goal that is a dead player makes robot missiles search for ghosts. Seen while checking (not a candidate claim): object_is_trackable has no type check either, so a stored goal whose robot died keeps being tracked at the stale position, or whatever object reuses the slot.
+
+### C0434. Several primary shots in one frame charge energy for 1+2+...+N shots
+
+`main/laser.c` do_laser_firing_player, line 1094 · wrong game behaviour · normal play, 1.5 data · source: DXX-Rebirth, current code
+
+Fixed by the commit "Charge energy once for each primary shot".
+
+rval adds 1 per pass of the loop, and each pass subtracts energy_used*rval, so N shots in one frame cost N*(N+1)/2 shots of energy. The loop makes more than one pass only when FrameTime is longer than fire_wait: stock data has 0.25 s for laser levels 1-2, 0.2 s for levels 3-4 and spreadfire, 0.15 s for plasma, so below about 4 to 7 frames per second (a slow machine such as the planned m68k build). Vulcan (energy 0) and fusion (energy 0, charged separately) are not affected. B02's burst on entering an energy centre also fires several shots in one frame and is charged the same way, until energy runs out.
 
 ### C0461. Stale robot muzzle flash lights up the next level after a load
 
