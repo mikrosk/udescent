@@ -482,14 +482,17 @@ void verify_object( object * obj )	{
 
 		if ( obj->render_type == RT_POLYOBJ ) {
 			int i;
-			char *name = Save_pof_names[obj->rtype.pobj_info.model_num];
 
-			for (i=0;i<N_polygon_models;i++)
-				if (!stricmp(Pof_names[i],name)) {		//found it!	
-					// mprintf((0,"Mapping <%s> to %d (was %d)\n",name,i,obj->rtype.pobj_info.model_num));
-					obj->rtype.pobj_info.model_num = i;
-					break;
-				}
+			if (obj->rtype.pobj_info.model_num >= 0 && obj->rtype.pobj_info.model_num < N_save_pof_names) {
+				char *name = Save_pof_names[obj->rtype.pobj_info.model_num];
+
+				for (i=0;i<N_polygon_models;i++)
+					if (!stricmp(Pof_names[i],name)) {		//found it!	
+						// mprintf((0,"Mapping <%s> to %d (was %d)\n",name,i,obj->rtype.pobj_info.model_num));
+						obj->rtype.pobj_info.model_num = i;
+						break;
+					}
+			}
 
 			if (obj->rtype.pobj_info.model_num < 0 || obj->rtype.pobj_info.model_num >= N_polygon_models)
 				obj->rtype.pobj_info.model_num = 0;
@@ -964,6 +967,8 @@ int load_game_data(CFILE *LoadFile)
 		if (N_save_pof_names < 0 || N_save_pof_names > MAX_POLYGON_MODELS)
 			N_save_pof_names = 0;
 		cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
+		for (i=0; i<N_save_pof_names; i++)
+			Save_pof_names[i][12] = 0;
 	}
 
 	//===================== READ PLAYER INFO ==========================
