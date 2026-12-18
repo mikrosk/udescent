@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-299 fixed, 45 open, 74 open and waiting for a decision.
+300 fixed, 44 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -353,7 +353,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | H12 | `main/playsave.c` read_player_file | Pilot file opened with a name padded by spaces | D1X bugfix | fixed |
 | C0660 | `main/playsave.c` read_player_file | Highest-level count in a pilot file overflows highest_levels[] | DXX-Rebirth | fixed |
 | H18 | `main/playsave.c` read_player_file | Builds without network support skip the wrong length in pilot files | D1X bugfix | fixed |
-| C0663 | `main/polyobj.c` draw_polygon_model | Level object with a negative or too large model number crashes the renderer | DXX-Rebirth | open |
+| C0663 | `main/polyobj.c` draw_polygon_model | Level object with a negative or too large model number crashes the renderer | DXX-Rebirth | fixed |
 | C0674 | `main/powerup.c` do_powerup_frame | Powerup with a bad vclip from the level file hangs the game or reads past its frames | DXX-Rebirth | open |
 | B09 | `main/powerup.c` pick_up_vulcan_ammo | First vulcan ammo pickup blocked firing for a second without changing weapon | D1X bugfix | open, see REVIEW.md |
 | B07 | `main/powerup.c` do_powerup | Multiplayer: a second vulcan cannon was used up as ammunition | D1X bugfix | open, see REVIEW.md |
@@ -1465,27 +1465,6 @@ if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num = 0;
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0663. Level object with a negative or too large model number crashes the renderer
-
-`main/polyobj.c` draw_polygon_model, line 539 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 4b44e08b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/4b44e08b6c9cd2f881458060e4115219f0dd7d02)
-
-For objects that are not robots, model_num is read from the level file (gamesave.c read_int) and verify_object only remaps it when Save_pof_names[model_num] matches a known model name; Save_pof_names itself is indexed with the raw value first. A value of -1 or >= N_polygon_models stays, and draw_polygon_model indexes Polygon_models with it; the Assert is compiled out. Rebirth met -1 with third-party missions on shareware data, whose loader marks missing models -1; our build loads only 1.5 data, so here it needs a broken level file.
-
-Ours:
-```c
-Assert(model_num < N_polygon_models);
-
-po=&Polygon_models[model_num];
-```
-
-Proposed repair:
-```c
-if (model_num < 0 || model_num >= N_polygon_models)
-	return;
-
-po=&Polygon_models[model_num];
 ```
 
 ### C0674. Powerup with a bad vclip from the level file hangs the game or reads past its frames
@@ -3505,6 +3484,14 @@ For saved_game_version > 5 the int n_highest_levels from the .plr file is used a
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H18: "Builds without NETWORK skip the wrong length". MAP.md H18 "Builds without network support skip the wrong length in pilot files" (Menus, controls, original main/playsave.c:458, D1X main/playsave.c:1325, confidence high): Without NETWORK the four taunt messages are skipped with 48*len instead of 4*len, so the control settings are read from past the end of the file. The released game was built with network support, so players never saw this. The fix skips 4*len.
+
+### C0663. Level object with a negative or too large model number crashes the renderer
+
+`main/polyobj.c` draw_polygon_model, line 539 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 4b44e08b6](https://github.com/dxx-rebirth/dxx-rebirth/commit/4b44e08b6c9cd2f881458060e4115219f0dd7d02)
+
+Fixed by the commit "Skip drawing polygon models with a bad number".
+
+For objects that are not robots, model_num is read from the level file (gamesave.c read_int) and verify_object only remaps it when Save_pof_names[model_num] matches a known model name; Save_pof_names itself is indexed with the raw value first. A value of -1 or >= N_polygon_models stays, and draw_polygon_model indexes Polygon_models with it; the Assert is compiled out. Rebirth met -1 with third-party missions on shareware data, whose loader marks missing models -1; our build loads only 1.5 data, so here it needs a broken level file.
 
 ### C0683. Level side with texture number past the table draws with out of range Textures index
 
