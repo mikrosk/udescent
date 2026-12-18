@@ -701,8 +701,11 @@ int check_vector_to_sphere_1(vms_vector *intp,vms_vector *p0,vms_vector *p1,vms_
 
 		int_dist = w_dist-shorten;
 
-		if (int_dist > mag_d || int_dist < 0) {
-			//past one or the other end of vector, which means we're inside
+		if (int_dist > mag_d)		//vector ends before it reaches the sphere
+			return 0;
+
+		if (int_dist < 0) {
+			//before the start of vector, which means we're inside
 
 			*intp = *p0;		//don't move at all
 			return 1;

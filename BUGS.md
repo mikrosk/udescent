@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-120 fixed, 217 open, 81 open and waiting for a decision.
+121 fixed, 216 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -148,7 +148,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0267 | `main/fuelcen.c` disable_matcens | Respawn disables the wrong stations; later matcens keep producing | DXX-Rebirth | fixed |
 | C0281 | `main/fvi.c` check_point_to_face | Wall collision misses or invents hits on faces larger than about 180 units | DXX-Rebirth | fixed |
 | C0291 | `main/fvi.c` special_check_line_to_face | Uninitialised edge_t/move_t decide wall hits when moving parallel to a face edge | DXX-Rebirth | open |
-| C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | open |
+| C0284 | `main/fvi.c` check_vector_to_sphere_1 | Shots and ships hit an object one frame early, at the start of their move | DXX-Redux | fixed |
 | C0288 | `main/fvi.c` fvi_sub | Triggers skipped when the player crosses two segments and hits something in one frame | DXX-Rebirth | open |
 | B22 | `main/game.c` ReadControls | Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game | D1X bugfix | fixed |
 | C0819 | `main/game.c` ReadControls | Typing a cheat code reads one entry past cheat_enable_keys |  | fixed |
@@ -2009,32 +2009,6 @@ Proposed repair:
 ```c
 if (!check_line_to_line(&edge_t,&move_t,edge_v0,&edge_vec,p0,&move_vec))
 	return IT_NONE;		//parallel or overflow
-```
-
-### C0284. Shots and ships hit an object one frame early, at the start of their move
-
-`main/fvi.c` check_vector_to_sphere_1, line 704 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Redux a9ee22e77](https://github.com/dxx-redux/dxx-redux/commit/a9ee22e77e10ad7d271ea3a6e9f5a39cee59e799)
-
-int_dist is the distance along the move to where the line enters the sphere; w_dist >= 0 is guaranteed above. int_dist < 0 means p0 is inside the sphere, but int_dist > mag_d means the move ends before reaching the sphere (allowed because w_dist may be up to mag_d+sphere_rad). Both cases return a hit at p0 with distance 1, which also wins over every other hit in fvi_sub. A laser whose frame step ends just short of a robot explodes at its start point, and the hit counts even if the robot moves away in the next frame; the player bumps robots and powerups early. Longer frame steps (low fps) make the gap larger.
-
-Ours:
-```c
-int_dist = w_dist-shorten;
-if (int_dist > mag_d || int_dist < 0) {
-	//past one or the other end of vector, which means we're inside
-	*intp = *p0;		//don't move at all
-	return 1;
-}
-```
-
-Proposed repair:
-```c
-if (int_dist > mag_d || int_dist < 0) {
-	if (vm_vec_dist(p0,sphere_pos) >= sphere_rad)
-		return 0;		//stopped short of the sphere
-	*intp = *p0;		//inside, don't move at all
-	return 1;
-}
 ```
 
 ### C0288. Triggers skipped when the player crosses two segments and hits something in one frame
@@ -6235,6 +6209,14 @@ Station[] holds fuel centres, repair centres, the reactor segment and matcens in
 Fixed by the commit "Compute the face edge test without overflow".
 
 The 2D inside test multiplies coordinate differences with fixmul, whose asm (imul; shrd eax,edx,16) keeps only the low 32 bits of the shifted product. A product of 32768 square units or more wraps, and the difference of two products wraps from about 16384 square units each. Example: edge vector (200,0) units, check point 200 units along j from v0: fixmul gives 40000 units^2, which wraps and flips the sign of d. The edgemask is then wrong, so check_sphere_to_face/special_check_line_to_face report no hit inside the face (objects pass through the wall) or treat an outside point as inside. Needs faces with edges and distances of roughly 128-180 units or more; stock levels were not checked.
+
+### C0284. Shots and ships hit an object one frame early, at the start of their move
+
+`main/fvi.c` check_vector_to_sphere_1, line 704 · wrong game behaviour · normal play, 1.5 data · source: [DXX-Redux a9ee22e77](https://github.com/dxx-redux/dxx-redux/commit/a9ee22e77e10ad7d271ea3a6e9f5a39cee59e799)
+
+Fixed by the commit "Do not report a sphere hit for a move that stops short".
+
+int_dist is the distance along the move to where the line enters the sphere; w_dist >= 0 is guaranteed above. int_dist < 0 means p0 is inside the sphere, but int_dist > mag_d means the move ends before reaching the sphere (allowed because w_dist may be up to mag_d+sphere_rad). Both cases return a hit at p0 with distance 1, which also wins over every other hit in fvi_sub. A laser whose frame step ends just short of a robot explodes at its start point, and the hit counts even if the robot moves away in the next frame; the player bumps robots and powerups early. Longer frame steps (low fps) make the gap larger.
 
 ### B22. Shift+F1 to F4 and Shift+F8 show stereo headset messages in a normal game
 
