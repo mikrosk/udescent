@@ -418,7 +418,8 @@ void wall_open_door(segment *seg, int side)
 	Connectside = find_connect_side(seg, csegp);
 	Assert(Connectside != -1);
 
-	Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_OPENING;
+	if (csegp->sides[Connectside].wall_num != -1)
+		Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_OPENING;
 
 	//kill_stuck_objects(csegp->sides[Connectside].wall_num);
 
@@ -448,7 +449,8 @@ void wall_open_door(segment *seg, int side)
 		csegp = &Segments[seg2->children[w2->sidenum]];
 		Connectside = find_connect_side(seg2, csegp);
 		Assert(Connectside != -1);
-		Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_OPENING;
+		if (csegp->sides[Connectside].wall_num != -1)
+			Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_OPENING;
 
 		d->n_parts = 2;
 		d->front_wallnum[1] = w->linked_wall;
@@ -497,7 +499,8 @@ void wall_close_door(int door_num)
 		Assert(Connectside != -1);
 	
 		Walls[seg->sides[side].wall_num].state = WALL_DOOR_CLOSED;
-		Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_CLOSED;
+		if (csegp->sides[Connectside].wall_num != -1)
+			Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_CLOSED;
 	
 		wall_set_tmap_num(seg,side,csegp,Connectside,w->clip_num,0);
 
@@ -532,7 +535,8 @@ void do_door_open(int door_num)
 	
 		w = &Walls[d->front_wallnum[p]];
 		kill_stuck_objects(d->front_wallnum[p]);
-		kill_stuck_objects(d->back_wallnum[p]);
+		if (d->back_wallnum[p] != -1)
+			kill_stuck_objects(d->back_wallnum[p]);
 
 		seg = &Segments[w->segnum];
 		side = w->sidenum;
@@ -558,7 +562,8 @@ void do_door_open(int door_num)
 	
 		if (i> n/2) {
 			Walls[seg->sides[side].wall_num].flags |= WALL_DOOR_OPENED;
-			Walls[csegp->sides[Connectside].wall_num].flags |= WALL_DOOR_OPENED;
+			if (csegp->sides[Connectside].wall_num != -1)
+				Walls[csegp->sides[Connectside].wall_num].flags |= WALL_DOOR_OPENED;
 		}
 	
 		if (i >= n-1) {
@@ -573,7 +578,8 @@ void do_door_open(int door_num)
 			else {
 
 				Walls[seg->sides[side].wall_num].state = WALL_DOOR_WAITING;
-				Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_WAITING;
+				if (csegp->sides[Connectside].wall_num != -1)
+					Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_WAITING;
 
 				ActiveDoors[Num_open_doors].time = 0;	//counts up
 			}
@@ -686,7 +692,8 @@ void do_door_close(int door_num)
 	
 		if (i < n/2) {
 			Walls[seg->sides[side].wall_num].flags &= ~WALL_DOOR_OPENED;
-			Walls[csegp->sides[Connectside].wall_num].flags &= ~WALL_DOOR_OPENED;
+			if (csegp->sides[Connectside].wall_num != -1)
+				Walls[csegp->sides[Connectside].wall_num].flags &= ~WALL_DOOR_OPENED;
 		}
 	
 		// Animate door.
@@ -694,7 +701,8 @@ void do_door_close(int door_num)
 			wall_set_tmap_num(seg,side,csegp,Connectside,w->clip_num,i);
 
 			Walls[seg->sides[side].wall_num].state = WALL_DOOR_CLOSING;
-			Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_CLOSING;
+			if (csegp->sides[Connectside].wall_num != -1)
+				Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_CLOSING;
 
 			ActiveDoors[Num_open_doors].time = 0;		//counts up
 
