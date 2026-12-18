@@ -3283,6 +3283,9 @@ mem_check();
 						else
 							PALETTE_FLASH_ADD(Fusion_charge >> 11, Fusion_charge >> 11, 0);
 
+						if (Fusion_next_sound_time > GameTime + F1_0/8 + 32767/4)	//GameTime went back
+							Fusion_next_sound_time = GameTime - 1;
+
 						if (Fusion_next_sound_time < GameTime) {
 							if (Fusion_charge > F1_0*2) {
 								digi_play_sample( 11, F1_0 );
