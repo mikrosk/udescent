@@ -194,7 +194,7 @@ void cfile_init_hogfile(char *fname, hogfile * hog_files, int * nfiles )
 			return;
 		}
 		i = fread( &len, 4, 1, fp );
-		if ( i != 1 )	{
+		if ( i != 1 || len < 0 )	{
 			fclose(fp);
 			return;
 		}
