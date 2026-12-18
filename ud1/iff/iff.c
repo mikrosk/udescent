@@ -293,8 +293,6 @@ int get_word(FFILE *f)
 	if (f->position>=f->length) return EOF;
 	c0 = f->data[f->position++];
 
-	if (c0==0xff) return(EOF);
-
 	return(((int)c1<<8) + c0);
 
 }
@@ -369,6 +367,8 @@ int parse_bmhd(FFILE *ifile,long len,iff_bitmap_header *bmheader)
 
 	bmheader->w = get_word(ifile);
 	bmheader->h = get_word(ifile);
+	if (bmheader->w <= 0 || bmheader->h <= 0)
+		return IFF_CORRUPT;
 	bmheader->x = get_word(ifile);
 	bmheader->y = get_word(ifile);
 

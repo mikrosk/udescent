@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-162 fixed, 175 open, 81 open and waiting for a decision.
+163 fixed, 174 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -59,7 +59,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G20 | `fix/fix.asm` fix_atan2 | D1X assembly atan2 uses the wrong table for negative sines, up to 3 degrees off | D1X bugfix | open, see REVIEW.md |
 | G21 | `fix/fix.asm` fix_atan2 | C atan2 uses floating point instead of the original integer square root and divide | D1X bugfix | open, see REVIEW.md |
 | G23 | `fix/fix.asm` long_sqrt | C square roots are one unit smaller for values just below a perfect square | D1X bugfix | open, see REVIEW.md |
-| C0088 | `iff/iff.c` get_word | IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow | DXX-Rebirth | open |
+| C0088 | `iff/iff.c` get_word | IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow | DXX-Rebirth | fixed |
 | W13 | `iff/iff.c` parse_body | Size unset for a picture that is neither PBM nor ILBM |  | fixed |
 | C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | fixed |
 | C0085 | `iff/iff.c` parse_body | Damaged IFF picture reads past the file buffer and writes past the bitmap | DXX-Rebirth | open |
@@ -1026,30 +1026,6 @@ Proposed repair:
 ```c
 	if ( fp->raw_position > fp->size || (nelem && elsize > (size_t)(fp->size - fp->raw_position) / nelem) )
 		return EOF;
-```
-
-### C0088. IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow
-
-`iff/iff.c` get_word, line 296 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 8832e8f70](https://github.com/dxx-rebirth/dxx-rebirth/commit/8832e8f708172bad488ca331b054f22d3694672b)
-
-get_word returns EOF (-1) whenever the low byte is 0xff, so a BMHD width or height of 255, 511, 767 ... becomes -1. w*h is then negative and malloc fails (IFF_NO_MEM), or with w=h=-1 (a 255x255 picture) malloc(1): an uncompressed body runs 'for (y=h;y;y--)' 2^32 times moving only position and then fails, a ByteRun1 body copies whole runs (up to 128 bytes) into the 1-byte buffer before the p < data_end test stops it, a heap overflow. The endlevel terrain/satellite and terrain height map loaders call Error() on any IFF error; titles.c ignores the error (Assert is compiled out) and passes the unloaded bitmap to show_briefing_bitmap. Stock pictures are 16 or 64 wide and high; transparentcolor 255 also hits the EOF path but -1 stored in a ubyte is 255 again. C0088's second point (unchecked reads) is the C0085 line.
-
-Ours:
-```c
-	if (f->position>=f->length) return EOF;
-	c0 = f->data[f->position++];
-
-	if (c0==0xff) return(EOF);
-
-	return(((int)c1<<8) + c0);
-```
-
-Proposed repair:
-```c
-	c0 = f->data[f->position++];
-
-	return(((int)c1<<8) + c0);
-/* parse_bmhd: if (bmheader->w <= 0 || bmheader->h <= 0) return IFF_CORRUPT; */
 ```
 
 ### C0085. Damaged IFF picture reads past the file buffer and writes past the bitmap
@@ -4986,6 +4962,14 @@ BUGS.md A12 (2d/bitblt.c:127 gr_linear_movsd, now in arch/x86/inline.asm) is the
 Fixed by the commit "Keep a last line that has no newline".
 
 When the end of the file is reached inside a line, cfgets terminates the partial line but returns NULL, so songs_init, the endlevel data reader and credits stop and drop that line. All stock .txb files and descent.sng end with a newline (checked in DESCENT.HOG), so only files from mission hogs or edited files are affected; a mission level .txb without final newline loses its last exit-data line. The CR removal also drops encoded byte 13 in .txb lines (it decodes to 0x93); no stock .txb contains byte 13. Note for the fix: stock descent.sng ends with a ^Z byte after the last newline, which the current code drops and a fixed cfgets would return as a line.
+
+### C0088. IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow
+
+`iff/iff.c` get_word, line 296 · memory or data corruption · third-party levels or missions · source: [DXX-Rebirth 8832e8f70](https://github.com/dxx-rebirth/dxx-rebirth/commit/8832e8f708172bad488ca331b054f22d3694672b)
+
+Fixed by the commit "Read IFF words whose low byte is 0xff".
+
+get_word returns EOF (-1) whenever the low byte is 0xff, so a BMHD width or height of 255, 511, 767 ... becomes -1. w*h is then negative and malloc fails (IFF_NO_MEM), or with w=h=-1 (a 255x255 picture) malloc(1): an uncompressed body runs 'for (y=h;y;y--)' 2^32 times moving only position and then fails, a ByteRun1 body copies whole runs (up to 128 bytes) into the 1-byte buffer before the p < data_end test stops it, a heap overflow. The endlevel terrain/satellite and terrain height map loaders call Error() on any IFF error; titles.c ignores the error (Assert is compiled out) and passes the unloaded bitmap to show_briefing_bitmap. Stock pictures are 16 or 64 wide and high; transparentcolor 255 also hits the EOF path but -1 stored in a ubyte is 255 again. C0088's second point (unchecked reads) is the C0085 line.
 
 ### W13. Size unset for a picture that is neither PBM nor ILBM
 
