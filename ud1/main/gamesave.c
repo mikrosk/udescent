@@ -1165,6 +1165,15 @@ int load_game_data(CFILE *LoadFile)
 	for (i=0; i< Num_segments; i++)
 		for (j=0;j<MAX_SIDES_PER_SEGMENT;j++) {
 			side	*sidep = &Segments[i].sides[j];
+			if ((sidep->wall_num != -1) && (Walls[sidep->wall_num].type == WALL_DOOR)) {
+				//remove a door that has no wall on the other side
+				int cseg = Segments[i].children[j], cside = -1;
+
+				if (cseg >= 0)
+					cside = find_connect_side(&Segments[i], &Segments[cseg]);
+				if (cside == -1 || Segments[cseg].sides[cside].wall_num == -1)
+					sidep->wall_num = -1;
+			}
 			if ((sidep->wall_num != -1) && (Walls[sidep->wall_num].clip_num != -1)) {
 				//mprintf((0, "Checking Wall %d\n", Segments[i].sides[j].wall_num));
 				if (WallAnims[Walls[sidep->wall_num].clip_num].flags & WCF_TMAP1) {

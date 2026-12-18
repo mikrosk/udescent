@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-257 fixed, 87 open, 74 open and waiting for a decision.
+258 fixed, 86 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -193,7 +193,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0364 | `main/gamesave.c` load_game_data | Object with negative segment in a level is linked into Segments[negative] | DXX-Rebirth | fixed |
 | C0351 | `main/gamesave.c` load_game_data | Muzzle flash fired before a level change lights spots of the new level | DXX-Rebirth | fixed |
 | C0359 | `main/gamesave.c` load_game_data | Wall explosion still running at level change continues on the new level, corrupts segments | DXX-Rebirth | fixed |
-| C0333 | `main/gamesave.c` load_game_data | Door wall without a back wall or child segment makes door code write out of bounds | DXX-Rebirth | open |
+| C0333 | `main/gamesave.c` load_game_data | Door wall without a back wall or child segment makes door code write out of bounds | DXX-Rebirth | fixed |
 | C0334 | `main/gamesave.c` load_game_data | Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds | DXX-Rebirth | fixed |
 | C0378 | `main/gameseg.c` trace_segs | trace_segs can recurse without end and overflow the stack; the DOS guard is stubbed out | Chocolate Descent, DXX-Rebirth | fixed |
 | C0373 | `main/gameseg.c` set_segment_depths | Automap reads Automap_visited[-2] at the exit side; other layouts write out of bounds | DXX-Rebirth | fixed |
@@ -1488,34 +1488,6 @@ for (j=0; j<ControlCenterTriggers.num_links; j++)
 	    ControlCenterTriggers.side[j] < 0 || ControlCenterTriggers.side[j] >= MAX_SIDES_PER_SEGMENT) {
 		ControlCenterTriggers.num_links = j;
 		break;
-	}
-```
-
-### C0333. Door wall without a back wall or child segment makes door code write out of bounds
-
-`main/gamesave.c` load_game_data, line 1123 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 57bf5d6e4](https://github.com/dxx-rebirth/dxx-rebirth/commit/57bf5d6e411b5f9497e08753948f39b73c082030)
-
-load_game_data accepts any WALL_DOOR. wall_open_door (wall.c:414-418) takes Segments[seg->children[side]] and find_connect_side; with child -1 it uses Segments[-1], with a back side that has no wall it executes Walls[-1].state = WALL_DOOR_OPENING, a write before the Walls array; the result is also stored as back_wallnum. The Assert(Connectside != -1) is compiled out; wall_close_door and the other find_connect_side users at wall.c:281-734 do the same. Stock levels pair their doors; one-sided doors come only from damaged or foreign-editor levels (whether real custom levels contain them is not settled).
-
-Ours:
-```c
-csegp = &Segments[seg->children[side]];
-Connectside = find_connect_side(seg, csegp);
-Assert(Connectside != -1);
-
-Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_OPENING;
-```
-
-Proposed repair:
-```c
-/* load_game_data, after Num_walls is set */
-for (i=0; i<=Highest_segment_index; i++)
-	for (j=0; j<MAX_SIDES_PER_SEGMENT; j++) {
-		int w = Segments[i].sides[j].wall_num, c = Segments[i].children[j], cs;
-		if (w == -1 || Walls[w].type != WALL_DOOR) continue;
-		cs = (c < 0) ? -1 : find_connect_side(&Segments[i], &Segments[c]);
-		if (cs == -1 || Segments[c].sides[cs].wall_num == -1)
-			Segments[i].sides[j].wall_num = -1;
 	}
 ```
 
@@ -3539,6 +3511,14 @@ Muzzle_data is never cleared on level load. cast_muzzle_flash_light computes tim
 Fixed by the commit "Clear exploding walls when a level is loaded", together with another entry.
 
 expl_wall_list is cleared only by init_exploding_walls() in init_game() (game.c:520), which runs once at startup. An entry lives 1 s of game frames; frames stop while a menu is open and do_exploding_wall_frame is also skipped during the endlevel sequence and demo playback. Blowing a blastable wall and then aborting the game (Esc, Yes) or loading a savegame within that second leaves the entry; the first frames of the next level (new game, savegame or demo load all go through load_level) use the old segnum/sidenum on the new mine. After 3/4 s it reads Walls[seg->sides[sidenum].wall_num] (Walls[-1] if that side has no wall), WallAnims[garbage], Segments[seg->children[sidenum]] (Segments[-1] for a solid side) and wall_set_tmap_num writes csegp->sides[cside] with cside possibly -1; it also spawns up to 32 explosions, a quarter of them damaging, on that side of the new level.
+
+### C0333. Door wall without a back wall or child segment makes door code write out of bounds
+
+`main/gamesave.c` load_game_data, line 1123 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 57bf5d6e4](https://github.com/dxx-rebirth/dxx-rebirth/commit/57bf5d6e411b5f9497e08753948f39b73c082030)
+
+Fixed by the commit "Remove level doors without a wall behind them".
+
+load_game_data accepts any WALL_DOOR. wall_open_door (wall.c:414-418) takes Segments[seg->children[side]] and find_connect_side; with child -1 it uses Segments[-1], with a back side that has no wall it executes Walls[-1].state = WALL_DOOR_OPENING, a write before the Walls array; the result is also stored as back_wallnum. The Assert(Connectside != -1) is compiled out; wall_close_door and the other find_connect_side users at wall.c:281-734 do the same. Stock levels pair their doors; one-sided doors come only from damaged or foreign-editor levels (whether real custom levels contain them is not settled).
 
 ### C0334. Bad wall trigger number, or one-shot trigger with plain back wall, indexes Triggers out of bounds
 
