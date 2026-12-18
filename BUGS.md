@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-311 fixed, 33 open, 74 open and waiting for a decision.
+312 fixed, 32 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -181,7 +181,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | fixed |
 | C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | fixed |
 | C0325 | `main/gamesave.c` load_game_data | POF name count from the level file overruns Save_pof_names | Chocolate Descent, DXX-Redux, DXX-Rebirth | fixed |
-| C0357 | `main/gamesave.c` load_game_data | Level pof name count and model numbers unchecked: global overrun and out-of-range name read | DXX-Rebirth | open |
+| C0357 | `main/gamesave.c` load_game_data | Level pof name count and model numbers unchecked: global overrun and out-of-range name read | DXX-Rebirth | fixed |
 | C0324 | `main/gamesave.c` load_game_data | Level with too many objects, walls, doors, triggers or matcens overruns the global arrays | Chocolate Descent, DXX-Redux | fixed |
 | C0783 | `main/gamesave.c` load_game_data | Level with more than 175 walls overwrites memory behind Walls[] while loading | DXX-Rebirth, DXX-Redux | fixed |
 | C0346 | `main/gamesave.c` load_game_data | Record sizes from the level file are used as read lengths into Walls, ActiveDoors, RobotCenters | DXX-Rebirth | fixed |
@@ -1028,31 +1028,6 @@ Proposed repair:
 		Segments[segnum].sides[sidenum].tmap_num2 =
 			((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) % NumTextures) |
 			(Segments[segnum].sides[sidenum].tmap_num2 & 0xc000);
-```
-
-### C0357. Level pof name count and model numbers unchecked: global overrun and out-of-range name read
-
-`main/gamesave.c` load_game_data, line 913 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 83966f3ef](https://github.com/dxx-rebirth/dxx-rebirth/commit/83966f3efe04dd7db16fb36c017ca7c831162d35)
-
-N_save_pof_names is read as 2 bytes from the level (0..65535) and used as element size for cfread into Save_pof_names[85][13]; any count above 85 writes up to N*13 bytes over the following globals, limited only by the remaining length of the level file (cfread refuses reads past the file end). verify_object then indexes Save_pof_names with the raw model_num of every non-robot RT_POLYOBJ object (players and the control center go through this lookup before their model is overwritten): a value outside 0..84 reads outside the array, a value >= N_save_pof_names matches stale names of an earlier level. The names are not checked for a terminator either. Port note: cfread(&N_save_pof_names,2,1) into an int fills the upper half on a big-endian CPU; read_short avoids that.
-
-Ours:
-```c
-cfread(&N_save_pof_names,2,1,LoadFile);
-cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
-...
-char *name = Save_pof_names[obj->rtype.pobj_info.model_num];
-```
-
-Proposed repair:
-```c
-N_save_pof_names = read_short(LoadFile);
-if (N_save_pof_names < 0 || N_save_pof_names > MAX_POLYGON_MODELS)
-	Error("Bad pof name count %d in level", N_save_pof_names);
-cfread(Save_pof_names,N_save_pof_names,13,LoadFile);
-/* verify_object */
-if ( obj->render_type == RT_POLYOBJ && obj->rtype.pobj_info.model_num >= 0
-     && obj->rtype.pobj_info.model_num < N_save_pof_names ) {
 ```
 
 ### C0355. Reactor trigger links unchecked: destroying the reactor toggles walls outside the arrays
@@ -2203,6 +2178,14 @@ For level version >= 14 the name is copied with cfgetc until a 0 byte into Curre
 Fixed by the commit "Limit the POF name count read from a level file".
 
 N_save_pof_names is filled by a 2 byte cfread and used as the byte multiplier of cfread into Save_pof_names[85][13]. On x86 the upper half of the int stays 0, so the count is 0..65535. cfread only refuses when count*13 goes past the end of the level entry, so any count from 86 up to the remaining file size / 13 (a few thousand for a normal level) writes past the array into the following globals. The DMB beta/GUILE/SPIKE text values 0x614d/0x5547/0x5053 need 267-324 KB left in the file, so cfread refuses them in our code (no overflow; Save_pof_names keeps the previous level's names, which verify_object then uses). On big endian (m68k) the 2 bytes land in the upper half of the int: see the byte order finding.
+
+### C0357. Level pof name count and model numbers unchecked: global overrun and out-of-range name read
+
+`main/gamesave.c` load_game_data, line 913 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth 83966f3ef](https://github.com/dxx-rebirth/dxx-rebirth/commit/83966f3efe04dd7db16fb36c017ca7c831162d35)
+
+Fixed by the commit "Look up POF names only for listed model numbers".
+
+N_save_pof_names is read as 2 bytes from the level (0..65535) and used as element size for cfread into Save_pof_names[85][13]; any count above 85 writes up to N*13 bytes over the following globals, limited only by the remaining length of the level file (cfread refuses reads past the file end). verify_object then indexes Save_pof_names with the raw model_num of every non-robot RT_POLYOBJ object (players and the control center go through this lookup before their model is overwritten): a value outside 0..84 reads outside the array, a value >= N_save_pof_names matches stale names of an earlier level. The names are not checked for a terminator either. Port note: cfread(&N_save_pof_names,2,1) into an int fills the upper half on a big-endian CPU; read_short avoids that.
 
 ### C0324. Level with too many objects, walls, doors, triggers or matcens overruns the global arrays
 
