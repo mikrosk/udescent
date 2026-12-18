@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-308 fixed, 36 open, 74 open and waiting for a decision.
+310 fixed, 34 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -75,7 +75,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0101 | `main/ai.c` ai_door_is_openable | Exit path cheat reads Walls[-1] for every solid side the path search tests | DXX-Rebirth | fixed |
 | C0130 | `main/ai.c` init_boss_segments | Boss area over 99 segments writes past the boss teleport/gate segment lists | DXX-Rebirth | fixed |
 | C0128 | `main/ai.c` teleport_boss | Boss made by a robot maker or dropped by a robot teleports into a stale segment | DXX-Rebirth | fixed |
-| C0126 | `main/ai.c` ai_do_actual_firing_stuff | Robot gun number from the level file unchecked: writes outside Ai_local_info goal states | DXX-Rebirth | open |
+| C0126 | `main/ai.c` ai_do_actual_firing_stuff | Robot gun number from the level file unchecked: writes outside Ai_local_info goal states | DXX-Rebirth | fixed |
 | C0097 | `main/ai.c` ai_do_actual_firing_stuff | Homing-missile robot out of sight fires from world origin instead of its gun | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
 | C0109 | `main/ai.c` do_ai_frame | Robots wandering near the dead player never path through segment 1 | DXX-Rebirth | fixed |
 | C0110 | `main/ai.c` do_ai_frame | Station robot on a reset path reads Point_segs[-2] | DXX-Rebirth, DXX-Retro | fixed |
@@ -177,7 +177,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0362 | `main/gamesave.c` read_object | Level robots keep the previous slot's matcen_creator; boss-gated mark removes energy drops | DXX-Rebirth | fixed |
 | C0369 | `main/gamesave.c` read_object | Invalid object type from the level is kept; collision table read out of range | DXX-Rebirth | fixed |
 | C0365 | `main/gamesave.c` read_object | Contained object id from the level unchecked: destroyed robot drops from out-of-range tables | DXX-Rebirth | fixed |
-| C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | open |
+| C0363 | `main/gamesave.c` read_object | Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states | DXX-Rebirth | fixed |
 | C0360 | `main/gamesave.c` read_object | Object model, texture override, vclip and wall clip numbers from the level used unchecked | DXX-Rebirth | open |
 | C0329 | `main/gamesave.c` load_game_data | Long or unterminated level name in the level file overruns Current_level_name | DXX-Rebirth | fixed |
 | C0325 | `main/gamesave.c` load_game_data | POF name count from the level file overruns Save_pof_names | Chocolate Descent, DXX-Redux, DXX-Rebirth | fixed |
@@ -826,27 +826,6 @@ In state_restore_all after reading the objects:
 		}
 ```
 
-### C0126. Robot gun number from the level file unchecked: writes outside Ai_local_info goal states
-
-`main/ai.c` ai_do_actual_firing_stuff, line 2651 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
-
-CURRENT_GUN is ai_info.flags[0], a signed byte read raw by gamesave.c read_object and never reset by init_ai_object. ailp->goal_state[aip->CURRENT_GUN] = AIS_RECO is written outside the CURRENT_GUN < n_guns test, so a value of -128..-1 or >= 10 writes one byte into a neighbouring Ai_local_info entry (or before/after the array for the first/last slot) before the gun counter wraps to 0. Negative values also pass calc_gun_point's >= n_guns test and read gun_points[]/gun_submodels[] before the robot_info entry. Same fault as C0363/C0366 of vg-13 (gamesave.c read_object).
-
-Ours:
-```c
-aip->GOAL_STATE = AIS_RECO;
-ailp->goal_state[aip->CURRENT_GUN] = AIS_RECO;
-...
-calc_gun_point(&gun_point, obj, aip->CURRENT_GUN);
-```
-
-Proposed repair:
-```c
-In init_ai_object:
-	if ((ubyte)aip->CURRENT_GUN >= Robot_info[objp->id].n_guns)
-		aip->CURRENT_GUN = 0;
-```
-
 ### C0116. Damaged savegame: brain robot door side indexes side vertex table out of bounds
 
 `main/ai.c` do_ai_frame, line 3352 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 9fdf6005d](https://github.com/dxx-rebirth/dxx-rebirth/commit/9fdf6005df970cad6fdbb2f545836ccf0ad6f03a)
@@ -1049,31 +1028,6 @@ Proposed repair:
 		Segments[segnum].sides[sidenum].tmap_num2 =
 			((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) % NumTextures) |
 			(Segments[segnum].sides[sidenum].tmap_num2 & 0xc000);
-```
-
-### C0363. Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states
-
-`main/gamesave.c` read_object, line 696 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth c64a584bf](https://github.com/dxx-rebirth/dxx-rebirth/commit/c64a584bfdc15246e128edfd0d8cdd479c96b737)
-
-CURRENT_GUN is flags[0] (signed char) and comes raw from the file; init_ai_object does not reset it. In ai_do_actual_firing_stuff the shot itself is guarded by CURRENT_GUN < n_guns, but ailp->goal_state[aip->CURRENT_GUN] = AIS_RECO is written outside that guard and ailp->achieved_state[aip->CURRENT_GUN] is read in the homing branch; goal_state/achieved_state have MAX_SUBMODELS (10) entries, so a value 10..127 writes a byte into the following Ai_local_info entries. A negative value passes the guard and calc_gun_point (which only bashes gun_num >= n_guns) reads r->gun_points[negative] and gun_submodels[negative]. The value becomes valid after the first increment, so the damage is limited to the first shots of that robot. Savegames restore Objects with fread and are not checked either.
-
-Ours:
-```c
-for (i=0;i<MAX_AI_FLAGS;i++)
-	obj->ctype.ai_info.flags[i]			= read_byte(f);
-...
-if (aip->CURRENT_GUN < Robot_info[obj->id].n_guns) {
-...
-aip->GOAL_STATE = AIS_RECO;
-ailp->goal_state[aip->CURRENT_GUN] = AIS_RECO;
-```
-
-Proposed repair:
-```c
-/* verify_object, robot branch after the id check */
-if (obj->control_type == CT_AI && (obj->ctype.ai_info.CURRENT_GUN < 0 ||
-    obj->ctype.ai_info.CURRENT_GUN >= Robot_info[obj->id].n_guns))
-	obj->ctype.ai_info.CURRENT_GUN = 0;
 ```
 
 ### C0360. Object model, texture override, vclip and wall clip numbers from the level used unchecked
@@ -1662,6 +1616,14 @@ Fixed by the commit "Keep a late boss out of an empty segment list".
 
 The teleport and gate lists are built only in init_ai_objects, from a boss present at level start. In a level whose boss comes later (matcen robot_flags with a boss type, or a robot containing a boss), init_boss_segments set Num_boss_teleport_segs = Num_boss_gate_segs = 0 but left the arrays as they were. teleport_boss then picks rand_seg = (rand()*0)>>15 = 0 and moves the boss to Boss_teleport_segs[0], the boss segment of the last boss level played (716 after level 7) or 0; gate_in_robot does the same with Boss_gate_segs[0]. A segment number above Highest_segment_index puts the boss into stale segment data. Stock levels 7 and 27 place their boss in the level file.
 
+### C0126. Robot gun number from the level file unchecked: writes outside Ai_local_info goal states
+
+`main/ai.c` ai_do_actual_firing_stuff, line 2651 · memory or data corruption · damaged or hostile file · source: DXX-Rebirth, current code
+
+Fixed by the commit "Reset robot gun numbers outside the gun arrays", together with another entry.
+
+CURRENT_GUN is ai_info.flags[0], a signed byte read raw by gamesave.c read_object and never reset by init_ai_object. ailp->goal_state[aip->CURRENT_GUN] = AIS_RECO is written outside the CURRENT_GUN < n_guns test, so a value of -128..-1 or >= 10 writes one byte into a neighbouring Ai_local_info entry (or before/after the array for the first/last slot) before the gun counter wraps to 0. Negative values also pass calc_gun_point's >= n_guns test and read gun_points[]/gun_submodels[] before the robot_info entry. Same fault as C0363/C0366 of vg-13 (gamesave.c read_object).
+
 ### C0109. Robots wandering near the dead player never path through segment 1
 
 `main/ai.c` do_ai_frame, line 2928 · minor · normal play, 1.5 data · source: [DXX-Rebirth 25e95936d](https://github.com/dxx-rebirth/dxx-rebirth/commit/25e95936d50ffccd94899ce48f7950922e927077)
@@ -2243,6 +2205,14 @@ obj->type (ubyte) is stored as read; verify_object only acts on known types and 
 Fixed by the commit "Ignore level object contents with a bad id", together with another entry.
 
 contains_type, contains_id and contains_count are signed bytes taken raw from the file. When the object is destroyed, object_create_egg uses contains_id as Powerup_info[] index (29 entries) for OBJ_POWERUP, then Powerup_info[obj->id].vclip_num as Vclip[] index, and for OBJ_ROBOT creates a robot with that id and reads Robot_info[obj->id] (model, mass, drag, strength). A contains_id outside the table (-128..127) reads out of range and gives garbage vclip and model numbers that later index Vclip and Polygon_models. contains_type itself is harmless: only OBJ_POWERUP and OBJ_ROBOT do something, and the ObjId[objp->contains_type] index in the robot branch is always ObjId[OBJ_ROBOT].
+
+### C0363. Robot gun number from level or savegame unchecked: writes past Ai_local_info gun states
+
+`main/gamesave.c` read_object, line 696 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth c64a584bf](https://github.com/dxx-rebirth/dxx-rebirth/commit/c64a584bfdc15246e128edfd0d8cdd479c96b737)
+
+Fixed by the commit "Reset robot gun numbers outside the gun arrays".
+
+CURRENT_GUN is flags[0] (signed char) and comes raw from the file; init_ai_object does not reset it. In ai_do_actual_firing_stuff the shot itself is guarded by CURRENT_GUN < n_guns, but ailp->goal_state[aip->CURRENT_GUN] = AIS_RECO is written outside that guard and ailp->achieved_state[aip->CURRENT_GUN] is read in the homing branch; goal_state/achieved_state have MAX_SUBMODELS (10) entries, so a value 10..127 writes a byte into the following Ai_local_info entries. A negative value passes the guard and calc_gun_point (which only bashes gun_num >= n_guns) reads r->gun_points[negative] and gun_submodels[negative]. The value becomes valid after the first increment, so the damage is limited to the first shots of that robot. Savegames restore Objects with fread and are not checked either.
 
 ### C0329. Long or unterminated level name in the level file overruns Current_level_name
 
