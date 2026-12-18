@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-52 fixed, 283 open, 83 open and waiting for a decision.
+53 fixed, 282 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -131,7 +131,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | S01 | `main/fireball.c` door_is_openable_by_player | Reads Walls[-1] when a side has no wall |  | fixed |
 | C0262 | `main/fireball.c` pick_connected_segment | Net drop path search follows an openable wall without a child segment | DXX-Rebirth | open |
 | C0244 | `main/fireball.c` choose_drop_segment | Net powerup drop reads Segments[-1].special when no segment is found | DXX-Rebirth, DXX-Redux | open |
-| C0261 | `main/fireball.c` object_nearby_aux | Robot dropping a weapon at the exit walks the object list of Segments[-2] |  | open |
+| C0261 | `main/fireball.c` object_nearby_aux | Robot dropping a weapon at the exit walks the object list of Segments[-2] |  | fixed |
 | W02 | `main/fireball.c` object_create_egg | object_create_egg returns an unset object number when nothing is contained |  | fixed |
 | C0255 | `main/fireball.c` object_create_egg | Level object with a bad contained id indexes Powerup_info/Robot_info out of range | DXX-Rebirth | open |
 | C0251 | `main/fireball.c` object_create_egg | Robots dropped by robots get the collision radius of robot 1 | DXX-Rebirth | open |
@@ -2300,28 +2300,6 @@ Proposed repair:
 segnum = pick_connected_segment(&Objects[Players[pnum].objnum], cur_drop_depth);
 if ((segnum != -1) && (Segments[segnum].special == SEGMENT_IS_CONTROLCEN))
 	segnum = -1;
-```
-
-### C0261. Robot dropping a weapon at the exit walks the object list of Segments[-2]
-
-`main/fireball.c` object_nearby_aux, line 607 · crash or hang · normal play, 1.5 data
-
-The recursion skips only children == -1, but the exit side of every D1 level has children == -2 (endlevel.c:1677). When a robot dies in the exit segment or a segment next to it and drops a cloak, or a vulcan/spread/plasma/fusion/quad the player does not have, maybe_replace_powerup_with_energy calls weapon_nearby (depth 3) and segment_contains_object(-2) passes its -1 test, reads Segments[-2].objects (memory before Segments) and follows Objects[garbage].next until it meets -1: an out of range read, or an endless loop if the garbage chain cycles. If the robot is in the exit segment itself, the garbage Segments[-2].children are also recursed into with depth 1, reading Segments[garbage].objects.
-
-Ours:
-```c
-int	seg2 = Segments[segnum].children[i];
-
-if (seg2 != -1)
-	if (object_nearby_aux(seg2, object_type, object_id, depth-1))
-		return 1;
-```
-
-Proposed repair:
-```c
-if (IS_CHILD(seg2))
-	if (object_nearby_aux(seg2, object_type, object_id, depth-1))
-		return 1;
 ```
 
 ### C0255. Level object with a bad contained id indexes Powerup_info/Robot_info out of range
@@ -7580,6 +7558,14 @@ BUGS.md section 3, found through compiler warnings (line numbers of the original
 Fixed by the commit "Fix faults of the original which DOS hid".
 
 BUGS.md section 2 (faults of the original that DOS hid), row without a D1X number: main/fireball.c reads Walls[-1] when a side has no wall. The wall type was read before the test for wall_num == -1; the fix reads it after the test. BUGS.md has no ID for this row; S01 is made up.
+
+### C0261. Robot dropping a weapon at the exit walks the object list of Segments[-2]
+
+`main/fireball.c` object_nearby_aux, line 607 · crash or hang · normal play, 1.5 data
+
+Fixed by the commit "Skip the exit side in the nearby powerup search".
+
+The recursion skips only children == -1, but the exit side of every D1 level has children == -2 (endlevel.c:1677). When a robot dies in the exit segment or a segment next to it and drops a cloak, or a vulcan/spread/plasma/fusion/quad the player does not have, maybe_replace_powerup_with_energy calls weapon_nearby (depth 3) and segment_contains_object(-2) passes its -1 test, reads Segments[-2].objects (memory before Segments) and follows Objects[garbage].next until it meets -1: an out of range read, or an endless loop if the garbage chain cycles. If the robot is in the exit segment itself, the garbage Segments[-2].children are also recursed into with depth 1, reading Segments[garbage].objects.
 
 ### W02. object_create_egg returns an unset object number when nothing is contained
 

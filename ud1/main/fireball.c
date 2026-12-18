@@ -604,7 +604,7 @@ int object_nearby_aux(int segnum, int object_type, int object_id, int depth)
 	for (i=0; i<MAX_SIDES_PER_SEGMENT; i++) {
 		int	seg2 = Segments[segnum].children[i];
 
-		if (seg2 != -1)
+		if (IS_CHILD(seg2))
 			if (object_nearby_aux(seg2, object_type, object_id, depth-1))
 				return 1;
 	}
