@@ -513,6 +513,8 @@ void start_endlevel_sequence()
 
 	flash_scale = f1_0;
 
+	generate_starfield();
+
 	//init_endlevel();
 
 	mine_destroyed=0;
