@@ -1509,7 +1509,7 @@ void move_around_player(object *objp, vms_vector *vec_to_player, int fast_flag)
 		//	Evasion speed is scaled by percentage of shields left so wounded robots evade less effectively.
 
 		dot = vm_vec_dot(vec_to_player, &objp->orient.fvec);
-		if ((dot > robptr->field_of_view[Difficulty_level]) && !(ConsoleObject->flags & PLAYER_FLAGS_CLOAKED)) {
+		if ((dot > robptr->field_of_view[Difficulty_level]) && !(Players[Player_num].flags & PLAYER_FLAGS_CLOAKED)) {
 			fix	damage_scale;
 
 			damage_scale = fixdiv(objp->shields, robptr->strength);
