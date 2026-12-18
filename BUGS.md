@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-316 fixed, 28 open, 74 open and waiting for a decision.
+317 fixed, 27 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -101,7 +101,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0168 | `main/cntrlcen.c` init_controlcen_for_level | Level without reactor and boss writes shields into Objects[-1] | Chocolate Descent | fixed |
 | C0207 | `main/collide.c` scrape_object_on_wall | Lava scrape push and kicks applied per call, stronger at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
 | C0186 | `main/collide.c` check_effect_blowup | Level side texture number of 800 or more indexes TmapInfo and Textures out of bounds | DXX-Rebirth | fixed |
-| C0185 | `main/collide.c` check_effect_blowup | Damaged descent.pig: texture effect number indexes Effects[] out of bounds | DXX-Rebirth | open |
+| C0185 | `main/collide.c` check_effect_blowup | Damaged descent.pig: texture effect number indexes Effects[] out of bounds | DXX-Rebirth | fixed |
 | C0193 | `main/collide.c` collide_robot_and_controlcen | Robots fly through the reactor | DXX-Rebirth | open, see REVIEW.md |
 | P02 | `main/collide.c` apply_damage_to_controlcen | SHAREWARE does not compile: netgame_info has no control_invul_time |  | open, see REVIEW.md |
 | C0202 | `main/collide.c` collide_weapon_and_controlcen | Fusion damages the reactor once per frame while passing through it | DXX-Rebirth, DXX-Redux | open, see REVIEW.md |
@@ -876,27 +876,6 @@ if (ailp->player_awareness_type) {
 (better: clamp the three fields once after loading in state_restore_all_sub)
 ```
 
-### C0185. Damaged descent.pig: texture effect number indexes Effects[] out of bounds
-
-`main/collide.c` check_effect_blowup, line 769 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 07afa9fcd](https://github.com/dxx-rebirth/dxx-rebirth/commit/07afa9fcd735f0077e9e35437ff610e80b61765e)
-
-bm_read_all (bm.c:124) reads TmapInfo[] raw from the pig without checking eclip_num. check_effect_blowup only compares it with -1 and then reads Effects[ec] (MAX_EFFECTS 60) and Effects[Effects[ec].dest_eclip]; any other value outside 0..Num_effects-1 reads outside the array, and the values read are used as bitmap, vclip and sound numbers. The same unchecked use is in gameseq.c set_sound_sources and network.c. Trigger: a pig whose tmap_info record has eclip_num < -1 or >= 60.
-
-Ours:
-```c
-if ((ec=TmapInfo[tm&0x3fff].eclip_num)!=-1)
-	if ((db=Effects[ec].dest_bm_num)!=-1 && !(Effects[ec].flags&EF_ONE_SHOT)) {
-```
-
-Proposed repair:
-```c
-in bm_read_all after reading TmapInfo:
-for (i=0; i<MAX_TEXTURES; i++)
-	if (TmapInfo[i].eclip_num < -1 || TmapInfo[i].eclip_num >= MAX_EFFECTS)
-		TmapInfo[i].eclip_num = -1;
-(likewise Effects[i].dest_eclip after reading Effects)
-```
-
 ### M01. The game clock overflows after 9.1 hours of play
 
 `main/game.c` GameLoop, line 3202 · source: descent-source mailing list, 1998
@@ -1606,6 +1585,14 @@ The early return for a missing reactor is inside #ifndef NDEBUG and our build de
 Fixed by the commit "Replace out of range wall textures in levels".
 
 gamemine.c:376-382 stores tmap_num (up to 0x7fff) and tmap_num2 (any short) from the level file without a range check. check_effect_blowup uses tmap_num2&0x3fff (up to 16383) as index into TmapInfo[800] and Textures[800]; collide_player_and_wall, scrape_object_on_wall and collide_weapon_and_wall index TmapInfo with tmap_num. The renderer reads the same values first (see the render_face and check_transparency findings), so a check at load covers all of them. Trigger: an RDL with a side texture number >= 800.
+
+### C0185. Damaged descent.pig: texture effect number indexes Effects[] out of bounds
+
+`main/collide.c` check_effect_blowup, line 769 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 07afa9fcd](https://github.com/dxx-rebirth/dxx-rebirth/commit/07afa9fcd735f0077e9e35437ff610e80b61765e)
+
+Fixed by the commit "Drop out of range effect numbers from the pig file".
+
+bm_read_all (bm.c:124) reads TmapInfo[] raw from the pig without checking eclip_num. check_effect_blowup only compares it with -1 and then reads Effects[ec] (MAX_EFFECTS 60) and Effects[Effects[ec].dest_eclip]; any other value outside 0..Num_effects-1 reads outside the array, and the values read are used as bitmap, vclip and sound numbers. The same unchecked use is in gameseq.c set_sound_sources and network.c. Trigger: a pig whose tmap_info record has eclip_num < -1 or >= 60.
 
 ### C0210. descent.cfg line without value or made only of '=' crashes the game at start
 

@@ -132,6 +132,13 @@ void bm_read_all(CFILE * fp)
 	cfread( &Num_effects, sizeof(int), 1, fp );
 	cfread( Effects, sizeof(eclip), MAX_EFFECTS, fp );
 
+	for (i=0; i<MAX_TEXTURES; i++)
+		if (TmapInfo[i].eclip_num < -1 || TmapInfo[i].eclip_num >= MAX_EFFECTS)
+			TmapInfo[i].eclip_num = -1;
+	for (i=0; i<MAX_EFFECTS; i++)
+		if (Effects[i].dest_eclip < -1 || Effects[i].dest_eclip >= MAX_EFFECTS)
+			Effects[i].dest_eclip = -1;
+
 	cfread( &Num_wall_anims, sizeof(int), 1, fp );
 	cfread( WallAnims, sizeof(wclip), MAX_WALL_ANIMS, fp );
 
