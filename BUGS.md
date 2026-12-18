@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-233 fixed, 102 open, 83 open and waiting for a decision.
+234 fixed, 101 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -83,7 +83,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0106 | `main/ai.c` do_ai_frame | Damaged savegame AI states index the robot state table out of bounds | DXX-Rebirth | open |
 | C0140 | `main/ai.c` process_awareness_events | Awareness events of the old level wake robots in the next level |  | fixed |
 | C0141 | `main/ai.c` set_player_awareness_all | Dead robots read New_awareness[-1] every frame | DXX-Rebirth, DXX-Retro | fixed |
-| C0105 | `main/ai.c` ai_restore_state | Boss loses its looping presence sound after loading a savegame until it teleports | DXX-Rebirth | open |
+| C0105 | `main/ai.c` ai_restore_state | Boss loses its looping presence sound after loading a savegame until it teleports | DXX-Rebirth | fixed |
 | C0151 | `main/aipath.c` create_path_points | Robot path search through a door on an unconnected side writes visited[-1/-2] | DXX-Rebirth | open |
 | C0147 | `main/aipath.c` create_path_points | Path search reads seg_queue[-1] from the stack when nothing was queued | DXX-Rebirth, Chocolate Descent | fixed |
 | C0143 | `main/aipath.c` ai_follow_path | Station robot reads Point_segs[-2] or [-1] after its path is reset | DXX-Rebirth | fixed |
@@ -1018,33 +1018,6 @@ if (ailp->player_awareness_type) {
 	else
 		new_goal_state = AIS_REST;
 (better: clamp the three fields once after loading in state_restore_all_sub)
-```
-
-### C0105. Boss loses its looping presence sound after loading a savegame until it teleports
-
-`main/ai.c` ai_restore_state, line 3799 · wrong sound · savegame · source: [DXX-Rebirth 32286ed4f](https://github.com/dxx-rebirth/dxx-rebirth/commit/32286ed4fc64c54ebd695d731d0955ddeeedfa0a)
-
-SOUND_BOSS_SHARE_SEE is linked to the boss as a looping sound only in teleport_boss (and multibot.c for remote boss actions). Loading a savegame runs StartNewLevelSub -> LoadLevel, whose digi_init_sounds (gameseq.c:697) stops and frees all sound objects, then state_restore_all_sub reads objects and ai_restore_state reads Last_teleport_time etc., but nothing links the boss sound again. So a game saved after the boss has teleported loads with a silent boss until do_boss_stuff teleports it again (next cloak period, at least Boss_teleport_interval later).
-
-Ours:
-```c
-fread( &Last_teleport_time , sizeof(fix), 1, fp );
-...
-fread( &Boss_hit_this_frame, sizeof(int), 1, fp );
-fread( &Boss_been_hit, sizeof(int), 1, fp );
-return 1;
-```
-
-Proposed repair:
-```c
-	fread( &Boss_been_hit, sizeof(int), 1, fp );
-	if ((Last_teleport_time != 0) && (Last_teleport_time != Boss_cloak_start_time)) {
-		int	i;
-		for (i=0; i<=Highest_object_index; i++)
-			if ((Objects[i].type == OBJ_ROBOT) && Robot_info[Objects[i].id].boss_flag)
-				digi_link_sound_to_object2( SOUND_BOSS_SHARE_SEE, i, 1, F1_0, F1_0*512 );
-	}
-	return 1;
 ```
 
 ### C0151. Robot path search through a door on an unconnected side writes visited[-1/-2]
@@ -3315,6 +3288,14 @@ Awareness events are queued during object_move_all (robots firing, weapon hits) 
 Fixed by the commit "Skip deleted robots when spreading awareness".
 
 obj_delete sets type OBJ_NONE and obj_unlink sets segnum = -1, but control_type stays CT_AI. set_player_awareness_all tests only control_type for all slots up to Highest_object_index, so for every killed robot below that index it reads New_awareness[-1], the byte before the array, and if it is larger writes awareness into the free slot's Ai_local_info. The read stays inside the program's data and the written slot is unused (robots dropped by robots inherit it, see C0254 in vg-09), so no visible effect is known.
+
+### C0105. Boss loses its looping presence sound after loading a savegame until it teleports
+
+`main/ai.c` ai_restore_state, line 3799 · wrong sound · savegame · source: [DXX-Rebirth 32286ed4f](https://github.com/dxx-rebirth/dxx-rebirth/commit/32286ed4fc64c54ebd695d731d0955ddeeedfa0a)
+
+Fixed by the commit "Restore the boss sound after loading a savegame".
+
+SOUND_BOSS_SHARE_SEE is linked to the boss as a looping sound only in teleport_boss (and multibot.c for remote boss actions). Loading a savegame runs StartNewLevelSub -> LoadLevel, whose digi_init_sounds (gameseq.c:697) stops and frees all sound objects, then state_restore_all_sub reads objects and ai_restore_state reads Last_teleport_time etc., but nothing links the boss sound again. So a game saved after the boss has teleported loads with a silent boss until do_boss_stuff teleports it again (next cloak period, at least Boss_teleport_interval later).
 
 ### C0147. Path search reads seg_queue[-1] from the stack when nothing was queued
 

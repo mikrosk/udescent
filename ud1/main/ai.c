@@ -3792,6 +3792,8 @@ int ai_save_state( FILE * fp )
 
 int ai_restore_state( FILE * fp )
 {
+	int	i;
+
 	fread( &Ai_initialized, sizeof(int), 1, fp );
 	fread( &Overall_agitation, sizeof(int), 1, fp );
 	fread( Ai_local_info, sizeof(ai_local)*MAX_OBJECTS, 1, fp );
@@ -3810,6 +3812,14 @@ int ai_restore_state( FILE * fp )
 	fread( &Boss_dying_sound_playing, sizeof(int), 1, fp );
 	fread( &Boss_hit_this_frame, sizeof(int), 1, fp );
 	fread( &Boss_been_hit, sizeof(int), 1, fp );
+
+	//	Loading the level stopped all sounds. Give the boss back the looping sound teleport_boss() links,
+	//	unless no boss has teleported or fired yet.
+	if (Last_teleport_time != 0)
+		for (i=0; i<=Highest_object_index; i++)
+			if ((Objects[i].type == OBJ_ROBOT) && Robot_info[Objects[i].id].boss_flag)
+				digi_link_sound_to_object2( SOUND_BOSS_SHARE_SEE, i, 1, F1_0, F1_0*512 );
+
 	return 1;
 }
 
