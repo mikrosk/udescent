@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-209 fixed, 126 open, 83 open and waiting for a decision.
+210 fixed, 125 open, 83 open and waiting for a decision.
 
 ## Index
 
@@ -276,7 +276,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0515 | `main/multi.c` multi_do_fire | Remote homing missiles chase the object with the sender's local number | DXX-Rebirth | open, see REVIEW.md |
 | C0518 | `main/multi.c` multi_do_message | Received chat text without terminator is read past its 35 byte field |  | fixed |
 | C0520 | `main/multi.c` multi_do_position | Position message: segment number used unchecked, also accepted in network games | DXX-Rebirth | fixed |
-| C0521 | `main/multi.c` multi_do_reappear | Reappear packet: object number and object type not checked | DXX-Rebirth | open |
+| C0521 | `main/multi.c` multi_do_reappear | Reappear packet: object number and object type not checked | DXX-Rebirth | fixed |
 | C0510 | `main/multi.c` multi_do_controlcen_destroy | Reactor-destroyed packet: unchecked object number and negative player index | DXX-Rebirth | open |
 | C0523 | `main/multi.c` multi_do_remobj | Remove-object packet with owner -1 indexes Objects[] with any number | DXX-Rebirth | open |
 | C0516 | `main/multi.c` multi_do_cloak | Player number byte of many messages used unchecked as Players[] index | DXX-Rebirth | fixed |
@@ -2179,32 +2179,6 @@ Proposed repair:
 /* multi_sort_kill_list and multi_get_kill_list: */
 if (N_players > MAX_NUM_NET_PLAYERS)
 	return;		/* multi_get_kill_list: return 0 */
-```
-
-### C0521. Reappear packet: object number and object type not checked
-
-`main/multi.c` multi_do_reappear, line 1266 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 779738fa8](https://github.com/dxx-rebirth/dxx-rebirth/commit/779738fa8064d2886ee53c928555c78de4f76853)
-
-objnum comes from the packet and is only Asserted >= 0. Objects[objnum] is read outside the array for a bad value, and for any in-range object its id is taken as a player number: for a robot or powerup with id < 8 multi_make_ghost_player turns that player's ship back into OBJ_PLAYER, although it is not the sender's ship. A late REAPPEAR from a previous level does the same. Needs a damaged, late or hostile packet.
-
-Ours:
-```c
-objnum = *(short *)(buf+1);
-
-Assert(objnum >= 0);
-...
-multi_make_ghost_player(Objects[objnum].id);
-
-create_player_appearance_effect(&Objects[objnum]);
-```
-
-Proposed repair:
-```c
-if ((objnum < 0) || (objnum > Highest_object_index) ||
-    ((Objects[objnum].type != OBJ_PLAYER) && (Objects[objnum].type != OBJ_GHOST)))
-	return;
-
-multi_make_ghost_player(Objects[objnum].id);
 ```
 
 ### C0510. Reactor-destroyed packet: unchecked object number and negative player index
@@ -4746,6 +4720,14 @@ multi_send_message terminates the field (multibuf[loc-1] = 0), but the receiver 
 Fixed by the commit "Check position messages before moving the player".
 
 multi_process_data handles type 0 (MULTI_POSITION) in network games too; multi_process_bigdata accepts it. multi_do_position only Asserts that it is not a network game and calls extract_shortpos, which only Asserts the segment (gameseq.c:1262) before reading Segments[segnum].verts[0] and calling obj_relink. A damaged or hostile message moves the player (Player_num+1)%2 and indexes Segments[] with any short.
+
+### C0521. Reappear packet: object number and object type not checked
+
+`main/multi.c` multi_do_reappear, line 1266 · crash or hang · multiplayer (not reachable now) · source: [DXX-Rebirth 779738fa8](https://github.com/dxx-rebirth/dxx-rebirth/commit/779738fa8064d2886ee53c928555c78de4f76853)
+
+Fixed by the commit "Accept reappear messages only for player objects".
+
+objnum comes from the packet and is only Asserted >= 0. Objects[objnum] is read outside the array for a bad value, and for any in-range object its id is taken as a player number: for a robot or powerup with id < 8 multi_make_ghost_player turns that player's ship back into OBJ_PLAYER, although it is not the sender's ship. A late REAPPEAR from a previous level does the same. Needs a damaged, late or hostile packet.
 
 ### C0516. Player number byte of many messages used unchecked as Players[] index
 
