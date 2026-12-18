@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-330 fixed, 14 open, 74 open and waiting for a decision.
+331 fixed, 13 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -27,7 +27,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | A02 | `3d/draw.asm` g3_draw_poly | Flat polygon clipped away completely: walks 4 billion entries, crash |  | fixed |
 | A03 | `3d/draw.asm` g3_draw_tmap | Textured polygon clipped away completely: reads before the list, can free a wrong point |  | fixed |
 | C0001 | `3d/instance.asm` g3_start_instance_matrix | Polygon model nested deeper than 4 submodels overwrites instance_depth, crash | Chocolate Descent, DXX-Rebirth, DXX-Redux | fixed |
-| C0007 | `3d/interp.asm` next/call_next | Unknown opcode in a damaged model jumps through data past opcode_table | DXX-Rebirth | open |
+| C0007 | `3d/interp.asm` next/call_next | Unknown opcode in a damaged model jumps through data past opcode_table | DXX-Rebirth | fixed |
 | C0009 | `3d/interp.asm` op_defpoints | Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32 | Chocolate Descent | open |
 | C0005 | `3d/interp.asm` op_flatpoly | Model polygon with more than 25 vertices overruns point_list; 0 vertices loops 2^32 times | DXX-Rebirth, Chocolate Descent | open |
 | C0800 | `3d/interp.asm` op_flatpoly | Model polygon vertex number of 1000 or more reads and writes past robot_points | DXX-Rebirth | open |
@@ -458,32 +458,6 @@ while (d < dend) { c = *s++; if ((c & 0xE0) != 0xE0) { *d++ = c; continue; }
 	if (!(c &= 31)) break; if (c > dend-d) c = dend-d; memset(d, *s++, c); d += c; }
 ```
 
-### C0007. Unknown opcode in a damaged model jumps through data past opcode_table
-
-`3d/interp.asm` next/call_next, line 169 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 42a2e3ab0](https://github.com/dxx-rebirth/dxx-rebirth/commit/42a2e3ab0b420c3c7c4b7c3791525c0b15352462), [DXX-Rebirth 8338cc764](https://github.com/dxx-rebirth/dxx-rebirth/commit/8338cc76401bc094942aed483003e6642a0d838f)
-
-The next and call_next macros index opcode_table (9 entries) with the 16-bit opcode from the model; the range check is assembled only without NDEBUG. Opcode 9 or above loads bitmap_ptr, anim_angles, morph_points ... or beyond as a code address and jumps there. The endless loop in init_loop (debug_brk is empty, esi not advanced) is real code but unreachable in our build: g3_init_polygon_model is only called from load_polygon_model for station.pof under STATION_ENABLED, which is not defined.
-
-Ours:
-```asm
-	xor	ebx,ebx
-	mov	bx,[ebp]
-	ifndef	NDEBUG
-	 cmp	ebx,n_opcodes
-	 break_if	ge,'Invalid opcode'
-	endif
-	mov	ebx,opcode_table[ebx*4]
-	jmp	ebx
-```
-
-Proposed repair:
-```asm
-Validate each model once after bm_read_all loads it (main/bm.c): walk the opcodes like g3_draw_polygon_model and
-Error() unless opcode < 9, every SORTNORM/SUBCALL offset and every record lies inside model_data_size,
-DEFPOINTS/DEFP_START have n > 0 and start+n <= MAX_POLYGON_VECS, FLATPOLY/TMAPPOLY have 3 <= nv <= 20
-(so clipping by 5 planes stays within MAX_TMAP_VERTS 25), GLOW index 0, SUBCALL nesting <= 4.
-```
-
 ### C0009. Model point count or start index past 1000 overruns robot_points; count 0 loops 2^32
 
 `3d/interp.asm` op_defpoints, line 218 · memory or data corruption · damaged or hostile file · source: [Chocolate Descent 36bf847ad](https://github.com/InsanityBringer/ChocolateDescent/commit/36bf847adf4156331efb75512173d450d99b7660), [Chocolate Descent 0fd4a88a6](https://github.com/InsanityBringer/ChocolateDescent/commit/0fd4a88a6dd71458608e62f1832948b7d783cf96), [Chocolate Descent 7c5943a9b](https://github.com/InsanityBringer/ChocolateDescent/commit/7c5943a9b84fb374a7cdfce1c12a007c00f46a3e)
@@ -898,6 +872,14 @@ BUGS.md A03 (3d/draw.asm:615, t_free_loop): a textured polygon that is clipped a
 Fixed by the commit "Keep the view when models nest too deep".
 
 instance_stack has room for 5 contexts of 48 bytes and instance_depth follows it directly; the depth check is assembled only without NDEBUG. draw_polygon_model uses one context for the object and op_subcall (interp.asm) one per submodel level. A scan of the stock DESCENT.PIG: model 7 nests SUBCALLs 4 deep, so stock data uses exactly all 5 contexts; the debris path (subobj_flags) uses 2 because the submodel code itself has no SUBCALLs. A model with 5 nested levels from a damaged or modified pig writes the 6th context over instance_depth and the following data; g3_done_instance then copies from a garbage index.
+
+### C0007. Unknown opcode in a damaged model jumps through data past opcode_table
+
+`3d/interp.asm` next/call_next, line 169 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 42a2e3ab0](https://github.com/dxx-rebirth/dxx-rebirth/commit/42a2e3ab0b420c3c7c4b7c3791525c0b15352462), [DXX-Rebirth 8338cc764](https://github.com/dxx-rebirth/dxx-rebirth/commit/8338cc76401bc094942aed483003e6642a0d838f)
+
+Fixed by the commit "End model lists at unknown opcodes".
+
+The next and call_next macros index opcode_table (9 entries) with the 16-bit opcode from the model; the range check is assembled only without NDEBUG. Opcode 9 or above loads bitmap_ptr, anim_angles, morph_points ... or beyond as a code address and jumps there. The endless loop in init_loop (debug_brk is empty, esi not advanced) is real code but unreachable in our build: g3_init_polygon_model is only called from load_polygon_model for station.pof under STATION_ENABLED, which is not defined.
 
 ### A10. Rod drawing: light value is whatever is left in ecx
 

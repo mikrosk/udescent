@@ -166,20 +166,26 @@ next	macro
 	 cmp	ebx,n_opcodes
 	 break_if	ge,'Invalid opcode'
 	endif
+	cmp	ebx,n_opcodes	;unknown opcode ends the list
+	jae	op_eof
 	mov	ebx,opcode_table[ebx*4]
 	jmp	ebx
 	endm
 
 ;get and call the next opcode
 call_next	macro	
+	local	bad_opcode
 	xor	ebx,ebx
 	mov	bx,[ebp]
 	ifndef	NDEBUG
 	 cmp	ebx,n_opcodes
 	 break_if	ge,'Invalid opcode'
 	endif
+	cmp	ebx,n_opcodes	;unknown opcode: empty list
+	jae	bad_opcode
 	mov	ebx,opcode_table[ebx*4]
 	call	ebx
+bad_opcode:
 	endm
 
 ;give the interpreter an array of points to use
@@ -656,7 +662,7 @@ not_glow:
 
 	debug_brk	"Invalid opcode"
 
-	jmp	init_loop
+	ret		;unknown opcode ends the list
 
 
 ;takes ecx=count, esi=ptr to point list
