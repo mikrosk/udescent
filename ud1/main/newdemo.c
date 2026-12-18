@@ -3286,7 +3286,7 @@ void newdemo_playback_one_frame()
 		else
 			nd_playback_total += FrameTime;
 		if ((playback_style == NORMAL_PLAYBACK) && (NewdemoFrameCount > 10))
-			if ((nd_playback_total * INTERPOL_FACTOR) < nd_recorded_total) {
+			if (fixmul(nd_playback_total, INTERPOL_FACTOR) < nd_recorded_total) {
 				playback_style = INTERPOLATE_PLAYBACK;
 				nd_playback_total = nd_recorded_total + FrameTime;		// baseline playback time
 				base_interpol_time = nd_recorded_total;

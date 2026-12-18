@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-157 fixed, 180 open, 81 open and waiting for a decision.
+158 fixed, 179 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -328,7 +328,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0595 | `main/newdemo.c` newdemo_read_frame_information | Demo stays in letterbox view after jumping to the start while dead | DXX-Rebirth | fixed |
 | C0576 | `main/newdemo.c` newdemo_goto_end | Go-to-end on a truncated demo uses unset locals and ignores read errors | DXX-Rebirth | open |
 | C0577 | `main/newdemo.c` newdemo_goto_end | After go-to-end in a network demo cloaked opponents are drawn uncloaked | DXX-Rebirth | fixed |
-| C0578 | `main/newdemo.c` newdemo_playback_one_frame | Demo playback style chosen from a wrapped fix multiply after 0.42 s | DXX-Rebirth | open |
+| C0578 | `main/newdemo.c` newdemo_playback_one_frame | Demo playback style chosen from a wrapped fix multiply after 0.42 s | DXX-Rebirth | fixed |
 | C0599 | `main/newdemo.c` newdemo_start_recording | Starting demo recording in an unwritable directory crashes | DXX-Rebirth | fixed |
 | C0584 | `main/newdemo.c` newdemo_start_playback | Demo plays in rear view when the game was quit or the last demo ended in rear view | DXX-Rebirth | fixed |
 | C0601 | `main/newdemo.c` newdemo_start_playback | Demo that fails in its first two frames longjmps to a dead or unset jump buffer | DXX-Rebirth | open |
@@ -3813,24 +3813,6 @@ if (nd_bad_read || byte_count <= 0) {
 }
 ```
 
-### C0578. Demo playback style chosen from a wrapped fix multiply after 0.42 s
-
-`main/newdemo.c` newdemo_playback_one_frame, line 3267 · minor · demo file · source: [DXX-Rebirth 5eaf164d7](https://github.com/dxx-rebirth/dxx-rebirth/commit/5eaf164d724276bc45ea553098194fa7c2693d8a)
-
-nd_playback_total * INTERPOL_FACTOR multiplies two fix values as plain ints (INTERPOL_FACTOR = 78643); the product passes 2^31 once nd_playback_total exceeds 27307 (0.417 s) and wraps (-fwrapv). The check runs from frame 11 on while the style is NORMAL; from 0.417 to 0.833 s the product is negative and always below nd_recorded_total, so INTERPOLATE_PLAYBACK is chosen whenever SKIP was not chosen first, also when playback runs at the recorded rate or slower within the frame jitter, instead of only when it is 20% faster. INTERPOLATE then stays for the whole demo (extra frame reads and seeks every frame). The intended fixmul has no overflow.
-
-Ours:
-```c
-if ((playback_style == NORMAL_PLAYBACK) && (NewdemoFrameCount > 10))
-	if ((nd_playback_total * INTERPOL_FACTOR) < nd_recorded_total) {
-```
-
-Proposed repair:
-```c
-if ((playback_style == NORMAL_PLAYBACK) && (NewdemoFrameCount > 10))
-	if (fixmul(nd_playback_total, INTERPOL_FACTOR) < nd_recorded_total) {
-```
-
 ### C0601. Demo that fails in its first two frames longjmps to a dead or unset jump buffer
 
 `main/newdemo.c` newdemo_start_playback, line 3591 · crash or hang · damaged or hostile file · source: [DXX-Rebirth 2ecc4c4a0](https://github.com/dxx-rebirth/dxx-rebirth/commit/2ecc4c4a07ca99cc301d0815e31f86ce1f307452)
@@ -5906,6 +5888,14 @@ The LETTERBOX event saves Cockpit_mode in a static before switching to CM_LETTER
 Fixed by the commit "Restore opponent cloaking after a jump to demo end".
 
 The registered newdemo_goto_end reads the cloak mask from the trailer into Newdemo_players_cloaked but does not set PLAYER_FLAGS_CLOAKED in Players[i].flags (the SHAREWARE variant above it does). newdemo_playback_one_frame only refreshes cloak_time from the mask, and object.c draws a player cloaked only when Players[obj->id].flags has PLAYER_FLAGS_CLOAKED, so an opponent whose MULTI_CLOAK event was skipped by the jump is drawn uncloaked until the next cloak event. Needs a demo recorded in a network game (e.g. with DOS 1.5).
+
+### C0578. Demo playback style chosen from a wrapped fix multiply after 0.42 s
+
+`main/newdemo.c` newdemo_playback_one_frame, line 3267 · minor · demo file · source: [DXX-Rebirth 5eaf164d7](https://github.com/dxx-rebirth/dxx-rebirth/commit/5eaf164d724276bc45ea553098194fa7c2693d8a)
+
+Fixed by the commit "Compare demo playback time as a fixed point product".
+
+nd_playback_total * INTERPOL_FACTOR multiplies two fix values as plain ints (INTERPOL_FACTOR = 78643); the product passes 2^31 once nd_playback_total exceeds 27307 (0.417 s) and wraps (-fwrapv). The check runs from frame 11 on while the style is NORMAL; from 0.417 to 0.833 s the product is negative and always below nd_recorded_total, so INTERPOLATE_PLAYBACK is chosen whenever SKIP was not chosen first, also when playback runs at the recorded rate or slower within the frame jitter, instead of only when it is 20% faster. INTERPOLATE then stays for the whole demo (extra frame reads and seeks every frame). The intended fixmul has no overflow.
 
 ### C0599. Starting demo recording in an unwritable directory crashes
 
