@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-117 fixed, 220 open, 81 open and waiting for a decision.
+118 fixed, 219 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -118,7 +118,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0218 | `main/credits.c` credits_show | Empty decoded line in credits.txb makes the decode loop overwrite the stack | DXX-Rebirth | open |
 | C0222 | `main/credits.c` credits_show | A '%' in a credits line is used as printf format: garbage text or crash | DXX-Rebirth | open |
 | C0223 | `main/effects.c` do_special_effects | Effect clip with frame time 0 in the pig freezes the game in an endless loop | DXX-Rebirth | open |
-| C0238 | `main/endlevel.c` start_endlevel_sequence | Demo recorded leaving a level in rear view keeps rear view on in the next level | DXX-Rebirth | open |
+| C0238 | `main/endlevel.c` start_endlevel_sequence | Demo recorded leaving a level in rear view keeps rear view on in the next level | DXX-Rebirth | fixed |
 | C0239 | `main/endlevel.c` start_endlevel_sequence | Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel | DXX-Rebirth | open |
 | W15 | `main/endlevel.c` do_endlevel_flythrough | entry_side unset on the first segment of the exit flythrough |  | fixed |
 | C0225 | `main/endlevel.c` do_endlevel_flythrough | Every exit flythrough reads Segments[-2] and wild vertices in the exit segment | DXX-Rebirth, Chocolate Descent | fixed |
@@ -1900,29 +1900,6 @@ if (ec->vc.frame_time <= 0)
 	continue;
 
 ec->time_left -= FrameTime;
-```
-
-### C0238. Demo recorded leaving a level in rear view keeps rear view on in the next level
-
-`main/endlevel.c` start_endlevel_sequence, line 411 · wrong drawing · demo file · source: [DXX-Rebirth e2607aaff](https://github.com/dxx-rebirth/dxx-rebirth/commit/e2607aaff139de29cbf9a683bcf8eeed6866f023)
-
-start_endlevel_sequence sets Newdemo_state to ND_STATE_PAUSED before reset_rear_view(), and reset_rear_view writes ND_EVENT_RESTORE_REARVIEW only while the state is ND_STATE_RECORDING. If the player touches the exit with rear view on, the demo has no restore event. On playback ND_EVENT_NEW_LEVEL only calls LoadLevel (StartLevel, which also calls reset_rear_view, is not run), so Rear_view and the rear cockpit stay on in the next level until a rear view event happens to be recorded.
-
-Ours:
-```c
-if (Newdemo_state == ND_STATE_RECORDING)		// stop demo recording
-	Newdemo_state = ND_STATE_PAUSED;
-...
-reset_rear_view();		//turn off rear view if set
-```
-
-Proposed repair:
-```c
-if (Newdemo_state != ND_STATE_PLAYBACK && !Player_is_dead)
-	reset_rear_view();		//before demo recording is paused
-
-if (Newdemo_state == ND_STATE_RECORDING)		// stop demo recording
-	Newdemo_state = ND_STATE_PAUSED;
 ```
 
 ### C0239. Exit tunnel walk reads Segments[-2] or hangs in levels with a short or odd tunnel
@@ -6133,6 +6110,14 @@ Args[] is a zero-initialised global of 100 pointers filled with argc entries, so
 Fixed by the commit "Restore fonts and palette when stars.pcx fails".
 
 gr_use_palette_table("credits.256") and three gr_init_font calls (each mallocs the font) run before stars.pcx is read. If pcx_read_bitmap fails, the function only closes the file and returns: the fonts are never freed (again on every later try), the palette was faded out by the menu caller and is not faded back in, and credits.256 with its fade table stays loaded instead of palette.256, so the menus are drawn with the credits palette. The stock hog contains stars.pcx.
+
+### C0238. Demo recorded leaving a level in rear view keeps rear view on in the next level
+
+`main/endlevel.c` start_endlevel_sequence, line 411 · wrong drawing · demo file · source: [DXX-Rebirth e2607aaff](https://github.com/dxx-rebirth/dxx-rebirth/commit/e2607aaff139de29cbf9a683bcf8eeed6866f023)
+
+Fixed by the commit "Record the rear view reset at the level exit".
+
+start_endlevel_sequence sets Newdemo_state to ND_STATE_PAUSED before reset_rear_view(), and reset_rear_view writes ND_EVENT_RESTORE_REARVIEW only while the state is ND_STATE_RECORDING. If the player touches the exit with rear view on, the demo has no restore event. On playback ND_EVENT_NEW_LEVEL only calls LoadLevel (StartLevel, which also calls reset_rear_view, is not run), so Rear_view and the rear cockpit stay on in the next level until a rear view event happens to be recorded.
 
 ### W15. entry_side unset on the first segment of the exit flythrough
 
