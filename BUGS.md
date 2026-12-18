@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-283 fixed, 61 open, 74 open and waiting for a decision.
+284 fixed, 60 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -200,7 +200,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0374 | `main/gameseg.c` set_segment_depths | Segments over 255 steps away vanish from the automap and lose their visited flag | DXX-Rebirth | fixed |
 | C0383 | `main/gameseq.c` gameseq_init_network_players | Level with more than 8 player starts writes past Player_init and Players | DXX-Rebirth | fixed |
 | C0385 | `main/gameseq.c` init_player_stats_level | After a demo has played, fusion gives no warm-up sound and no overcharge damage for a long time | DXX-Rebirth | fixed |
-| C0394 | `main/gameseq.c` set_sound_sources | Overlay texture number from the level file indexes TmapInfo out of bounds | DXX-Rebirth | open |
+| C0394 | `main/gameseq.c` set_sound_sources | Overlay texture number from the level file indexes TmapInfo out of bounds | DXX-Rebirth | fixed |
 | W14 | `main/gameseq.c` | strncpy leaves a text unterminated when it fills the buffer |  | fixed |
 | C0396 | `main/gameseq.c` DoPlayerDead | Anarchy player dying in the mine on the last level enters the high score list | DXX-Rebirth | fixed |
 | C0691 | `main/gameseq.c` DoPlayerDead | Anarchy game ending after death in the mine enters the high score table | DXX-Rebirth | fixed |
@@ -1286,26 +1286,6 @@ for (j=0; j<ControlCenterTriggers.num_links; j++)
 		ControlCenterTriggers.num_links = j;
 		break;
 	}
-```
-
-### C0394. Overlay texture number from the level file indexes TmapInfo out of bounds
-
-`main/gameseq.c` set_sound_sources, line 704 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
-
-gamemine.c:250 and :382 read tmap_num2 from the level without a range check. set_sound_sources uses tm&0x3fff (0..16383) as index into TmapInfo[MAX_TEXTURES=800], then the eclip_num found there as index into Effects[]. A damaged level reads outside both arrays and can start a garbage sound number; the renderer uses the same unchecked number. Entries between NumTextures and 800 are zero, so their eclip_num is 0, not -1, and they play the sound of Effects[0].
-
-Ours:
-```c
-if ((tm=seg->sides[sidenum].tmap_num2) != 0)
-	if ((ec=TmapInfo[tm&0x3fff].eclip_num)!=-1)
-		if ((sn=Effects[ec].sound_num)!=-1) {
-```
-
-Proposed repair:
-```c
-/* gamemine.c, after reading tmap_num2 (both loaders) */
-if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
-	Segments[segnum].sides[sidenum].tmap_num2 = 0;
 ```
 
 ### C0403. Unterminated callsign from a damaged demo overflows the kill list name buffer
@@ -3043,6 +3023,14 @@ Every OBJ_PLAYER/OBJ_GHOST object of the level (in single player and anarchy; in
 Fixed by the commit "Recover the fusion sound timer when GameTime goes back", together with another entry.
 
 Fusion_next_sound_time is reset only in state.c:1040 (restoring a savegame). Demo playback loads GameTime from the demo (newdemo.c:1956), including the title-screen demos, so after a game, a demo and a new game GameTime can be far below the stamp left by the earlier charging. game.c:3271 tests 'Fusion_next_sound_time < GameTime' without a plausibility bound, so the warm-up sound, the robot awareness event and the self damage at overcharge stay off until GameTime catches up (minutes to hours). This is a cause separate from the 9.1 hour GameTime wrap in BUGS.md.
+
+### C0394. Overlay texture number from the level file indexes TmapInfo out of bounds
+
+`main/gameseq.c` set_sound_sources, line 704 · crash or hang · damaged or hostile file · source: [DXX-Rebirth b86072941](https://github.com/dxx-rebirth/dxx-rebirth/commit/b860729412886c9997264208f9f5cb8534db2ea5)
+
+Fixed by the commit "Drop out of range overlay textures from levels".
+
+gamemine.c:250 and :382 read tmap_num2 from the level without a range check. set_sound_sources uses tm&0x3fff (0..16383) as index into TmapInfo[MAX_TEXTURES=800], then the eclip_num found there as index into Effects[]. A damaged level reads outside both arrays and can start a garbage sound number; the renderer uses the same unchecked number. Entries between NumTextures and 800 are zero, so their eclip_num is 0, not -1, and they play the sound of Effects[0].
 
 ### W14. strncpy leaves a text unterminated when it fills the buffer
 

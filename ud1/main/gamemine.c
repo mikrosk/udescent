@@ -248,6 +248,8 @@ int load_mine_data_compiled(CFILE *LoadFile)
 				cfread( &Segments[segnum].sides[sidenum].tmap_num, sizeof(short), 1, LoadFile );
 				// Read short Segments[segnum].sides[sidenum].tmap_num2;
 				cfread( &Segments[segnum].sides[sidenum].tmap_num2, sizeof(short), 1, LoadFile );
+				if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
+					Segments[segnum].sides[sidenum].tmap_num2 = 0;
 				// Read uvl Segments[segnum].sides[sidenum].uvls[4] (u,v>>5, write as short, l>>1 write as short)
 				for (i=0; i<4; i++ )	{
 					cfread( &temp_short, sizeof(short), 1, LoadFile );
@@ -380,6 +382,8 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 				else {
 					// Read short Segments[segnum].sides[sidenum].tmap_num2;
 					cfread( &Segments[segnum].sides[sidenum].tmap_num2, sizeof(short), 1, LoadFile );
+					if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
+						Segments[segnum].sides[sidenum].tmap_num2 = 0;
 				}
 
 				// Read uvl Segments[segnum].sides[sidenum].uvls[4] (u,v>>5, write as short, l>>1 write as short)
