@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-66 fixed, 270 open, 82 open and waiting for a decision.
+67 fixed, 270 open, 81 open and waiting for a decision.
 
 ## Index
 
@@ -21,7 +21,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | open |
 | A09 | `3d/3d.inc` divcheck | Projection overflow test negates only the upper half of the product, so it is inexact |  | fixed |
 | T01 | `3d/clipper.asm` clip_value | Clipping divides without an overflow check; faults only with out-of-range coordinates |  | open, see REVIEW.md |
-| T04 | `3d/clipper.asm` clip_plane | A clipped polygon gets one vertex twice |  | open, see REVIEW.md |
+| T04 | `3d/clipper.asm` clip_plane | A clipped polygon gets one vertex twice |  | fixed |
 | A07 | `3d/draw.asm` g3_draw_line | Line clipping can call itself without limit, crash |  | fixed |
 | A04 | `3d/draw.asm` g3_draw_poly | Flat polygon that overflows after clipping: clips old lists again, frees points twice |  | fixed |
 | A02 | `3d/draw.asm` g3_draw_poly | Flat polygon clipped away completely: walks 4 billion entries, crash |  | fixed |
@@ -7166,6 +7166,14 @@ scale_bitmap takes the compiled-code scaler whenever 0 < dtemp < visible width, 
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A09 (3d/points.asm, overflow test): the test negates only the upper half of the product, so it is inexact. The test is the macro divcheck in 3d/3d.inc, used by points.asm (g3_project_point) and draw.asm (g3_draw_sphere); the fix negates all of edx:eax.
+
+### T04. A clipped polygon gets one vertex twice
+
+`3d/clipper.asm` clip_plane, line 284
+
+Fixed by the commit "Keep the second clip vertex until its last use".
+
+BUGS.md section 1, found while testing the assembly fixes, open and harmless in the game as far as known: 3d/clipper.asm:284: a clipped polygon gets one vertex twice. The documents give no cause or repair.
 
 ### A07. Line clipping can call itself without limit, crash
 
