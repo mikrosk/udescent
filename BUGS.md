@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-295 fixed, 49 open, 74 open and waiting for a decision.
+296 fixed, 48 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -347,7 +347,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | W19 | `main/piggy.c` piggy_register_sound | strncpy leaves the name of a sound unterminated when it fills 12 bytes |  | fixed |
 | C0654 | `main/piggy.c` piggy_init | Missing DESCENT.PIG is not reported; the game runs on empty tables and crashes later | DXX-Rebirth | fixed |
 | C0653 | `main/piggy.c` piggy_init | Bitmap and sound counts from DESCENT.PIG overflow the bitmap and sound tables | DXX-Rebirth | fixed |
-| C0658 | `main/piggy.c` piggy_is_needed | AltSounds values 250 to 254 read past Sounds[] with -lowmem | DXX-Rebirth | open |
+| C0658 | `main/piggy.c` piggy_is_needed | AltSounds values 250 to 254 read past Sounds[] with -lowmem | DXX-Rebirth | fixed |
 | C0652 | `main/piggy.c` piggy_bitmap_page_in | With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps | DXX-Rebirth | open |
 | C0650 | `main/piggy.c` piggy_bitmap_page_in | Bad RLE size in DESCENT.PIG hangs the loader or overruns the bitmap cache | DXX-Rebirth | open |
 | H12 | `main/playsave.c` read_player_file | Pilot file opened with a name padded by spaces | D1X bugfix | fixed |
@@ -1465,27 +1465,6 @@ if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num = 0;
 if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 	Segments[segnum].sides[sidenum].tmap_num2 = 0;
-```
-
-### C0658. AltSounds values 250 to 254 read past Sounds[] with -lowmem
-
-`main/piggy.c` piggy_is_needed, line 724 · minor · damaged or hostile file · source: [DXX-Rebirth 514c63efa](https://github.com/dxx-rebirth/dxx-rebirth/commit/514c63efadd589a542723c04a35db6fb9259a61d)
-
-AltSounds[] comes from bitmaps.bin in the pig. The test < 255 lets 250..254 through, but Sounds has MAX_SOUNDS (250) entries, so Sounds[AltSounds[i]] reads up to 5 bytes past it (the next global). Only when digi_lomem is set (-lowmem); the result only decides whether a sound is loaded.
-
-Ours:
-```c
-if ( !digi_lomem ) return 1;
-
-for (i=0; i<MAX_SOUNDS; i++ )	{
-	if ( (AltSounds[i] < 255) && (Sounds[AltSounds[i]] == soundnum) )
-		return 1;
-}
-```
-
-Proposed repair:
-```c
-if ( (AltSounds[i] < MAX_SOUNDS) && (Sounds[AltSounds[i]] == soundnum) )
 ```
 
 ### C0652. With -lowmem a bad GameBitmapXlat entry in the pig writes outside GameBitmaps
@@ -3550,6 +3529,14 @@ When cfopen fails piggy_init returns 0 and bm_init ignores the result. bm_read_a
 Fixed by the commit "Refuse pig bitmap and sound counts too large".
 
 N_bitmaps and N_sounds are read from the pig and used as loop bounds; the only limits are Asserts in piggy_register_bitmap/sound, compiled out under NDEBUG. N_bitmaps >= MAX_BITMAP_FILES (1800) writes past GameBitmapFlags, GameBitmapOffset, GameBitmaps and AllBitmaps; N_sounds > MAX_SOUND_FILES (250) past SoundOffset, GameSounds and AllSounds. A negative or huge sndh.length also corrupts sbytes and the SoundBits allocation. Guess, not traced: a shareware pig, whose first int is not Pigdata_start, would make the code seek to a wrong offset and read garbage counts (bm_read_all would read garbage tables before that).
+
+### C0658. AltSounds values 250 to 254 read past Sounds[] with -lowmem
+
+`main/piggy.c` piggy_is_needed, line 724 · minor · damaged or hostile file · source: [DXX-Rebirth 514c63efa](https://github.com/dxx-rebirth/dxx-rebirth/commit/514c63efadd589a542723c04a35db6fb9259a61d)
+
+Fixed by the commit "Keep low-memory sound lookup inside Sounds".
+
+AltSounds[] comes from bitmaps.bin in the pig. The test < 255 lets 250..254 through, but Sounds has MAX_SOUNDS (250) entries, so Sounds[AltSounds[i]] reads up to 5 bytes past it (the next global). Only when digi_lomem is set (-lowmem); the result only decides whether a sound is loaded.
 
 ### H12. Pilot file opened with a name padded by spaces
 
