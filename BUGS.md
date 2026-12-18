@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-243 fixed, 100 open, 75 open and waiting for a decision.
+244 fixed, 100 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -92,7 +92,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0153 | `main/args.c` InitArgs | More than 100 command line arguments overwrite globals after Args[] | DXX-Rebirth, DXX-Redux | fixed |
 | H11 | `main/automap.c` do_automap | Automap view turns too slowly at very high frame rates | D1X bugfix | fixed |
 | C0155 | `main/automap.c` add_segment_edges | Automap reads sides[-1] and a wild Walls[] entry for a door not linked back | DXX-Rebirth | open |
-| B06 | `main/bm.c` bm_init | No stars in the sky of the mine exit sequence | D1X bugfix | open, see REVIEW.md |
+| B06 | `main/bm.c` bm_init | No stars in the sky of the mine exit sequence | D1X bugfix | fixed |
 | C0163 | `main/bm.c` bm_read_all | Robot table indices from the pig are used unchecked | DXX-Rebirth | open, see REVIEW.md |
 | C0161 | `main/bm.c` bm_read_all | Damaged pig with too many polygon models overflows Polygon_models[85] | Chocolate Descent | open |
 | C0162 | `main/bm.c` bm_read_all | Reactor gun count from the pig not limited to the 4 gun arrays | DXX-Rebirth | open |
@@ -3330,6 +3330,18 @@ Args[] holds 100 pointers and InitArgs stores one strdup() per argv entry with n
 Fixed by the commit "Add SDL video".
 
 BUGS.md section 2 (faults of the original that DOS hid) row H11: "Turning nearly stops at very high frame rates; needs the retrace wait in video.c". MAP.md H11 "Automap view turns too slowly at very high frame rates" (Main loop, HUD, original main/automap.c:712, D1X main/automap.c:644, confidence medium): Turning on the map is computed from the time of one frame in small integers; with extremely short frames the rounding removes most of the movement. D1X waits until at least 1/100 s has passed per map frame and adds an option to release the processor meanwhile. Not reachable on the original hardware. The repair is in arch/sdl/video.c, not in automap.c: the commit "Add SDL video" emulates the 70 Hz vertical retrace (gr_sync_display waits for it) and passes the automap's page flip on in the linear 320x200 mode too, so the automap waits for the retrace instead of running at thousands of frames per second.
+
+### B06. No stars in the sky of the mine exit sequence
+
+`main/bm.c` bm_init, line 113 · source: D1X bugfix
+
+Fixed by the commit "Fill the star table when the exit sequence starts".
+
+BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "No stars in the sky of the mine exit sequence (main/bm.c:113)". MAP.md B06 (Gameplay, original main/bm.c:113, D1X main/bm.c:127, confidence medium, checked): The star positions are generated only by the start-up path that reads bitmaps.tbl, which is compiled for the editor. The normal path that reads descent.pig never calls it, so all 500 stars sit at the origin and are rejected as behind the viewer. Seen in the released source (PC and Mac); whether the shipped executable behaved the same could not be checked. Our tree: init_endlevel(), which calls generate_starfield(), was called only from bmread.c, which has been removed; nothing calls it now (the call at endlevel.c:511 is commented out).
+
+Checked in the original v1.5 executable: generate_starfield has one caller, init_endlevel, and init_endlevel has none, so the shipped game shows no stars either; the star table stays zero and every star is rejected as behind the viewer. Repaired the way DXX-Rebirth does it: the table is filled when the exit sequence starts. The random numbers drawn at that moment change the random explosions of the exit tunnel.
+
+The other ports: Still open in our code: the only call of init_endlevel is commented out and nothing else calls generate_starfield. Ports differ in the fix: Choco calls init_endlevel() at the end of bm_read_all, Rebirth calls generate_starfield() in start_endlevel_sequence. init_endlevel also registers free_endlevel_data with atexit, which is then never registered (only a memory release at exit). (Chocolate Descent, current code, DXX-Rebirth, current code)
 
 ### H01. Null pointers used while reading bitmaps.tbl (blank lines, unlit weapon models)
 

@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (55)
+## From the comparison with D1X and our own notes: bug or not, repair or not (54)
 
 ### T01. Clipping divides without an overflow check; faults only with out-of-range coordinates
 
@@ -747,27 +747,6 @@ q_almost_got_it:	mov	eax,ebx
 Proposed repair:
 ```asm
 After the last step the original assembly rounds up using the remainder of its final division; the C version recomputes a different remainder. Modelled on 646000 inputs, the results differ only when value+1 is a perfect square. The 64-bit version behaves the same and in addition gives garbage or never ends for lengths of 32768 units or more, because it divides with a signed routine. It shifts vector lengths by 1/65536 unit in rare cases.
-```
-
-### B06. No stars in the sky of the mine exit sequence
-
-`main/bm.c` bm_init, line 113 · source: D1X bugfix
-
-BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "No stars in the sky of the mine exit sequence (main/bm.c:113)". MAP.md B06 (Gameplay, original main/bm.c:113, D1X main/bm.c:127, confidence medium, checked): The star positions are generated only by the start-up path that reads bitmaps.tbl, which is compiled for the editor. The normal path that reads descent.pig never calls it, so all 500 stars sit at the origin and are rejected as behind the viewer. Seen in the released source (PC and Mac); whether the shipped executable behaved the same could not be checked. Our tree: init_endlevel(), which calls generate_starfield(), was called only from bmread.c, which has been removed; nothing calls it now (the call at endlevel.c:511 is commented out).
-
-Checked in the original v1.5 executable: generate_starfield has one caller, init_endlevel, and init_endlevel has none, so the shipped game shows no stars either; the star table stays zero and every star is rejected as behind the viewer. Repaired the way DXX-Rebirth does it: the table is filled when the exit sequence starts. The random numbers drawn at that moment change the random explosions of the exit tunnel.
-
-The other ports: Still open in our code: the only call of init_endlevel is commented out and nothing else calls generate_starfield. Ports differ in the fix: Choco calls init_endlevel() at the end of bm_read_all, Rebirth calls generate_starfield() in start_endlevel_sequence. init_endlevel also registers free_endlevel_data with atexit, which is then never registered (only a memory release at exit). (Chocolate Descent, current code, DXX-Rebirth, current code)
-
-Ours:
-```c
-int bm_init()
-{
-	init_polygon_models();
-	piggy_init();				// This calls bm_read_all
-	piggy_read_sounds();
-	return 0;
-}
 ```
 
 ### H02. Average texture colour read pixels as signed characters
