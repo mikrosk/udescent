@@ -2367,6 +2367,9 @@ void ReadControls()
 					if (joy_get_button_down_cnt(i)>0) Death_sequence_aborted = 1;
 				for (i=0; i<3; i++ )	
 					if (mouse_button_down_count(i)>0) Death_sequence_aborted = 1;
+				#ifdef NETWORK
+				if (!multi_sending_message && !multi_defining_message)
+				#endif
 				for (i=0; i<256; i++ )	
 					if (key_down_count(i)>0) Death_sequence_aborted = 1;
 				if (Death_sequence_aborted)

@@ -501,7 +501,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (61)
+## From the comparison with D1X and our own notes: bug or not, repair or not (60)
 
 ### T01. Clipping divides without an overflow check; faults only with out-of-range coordinates
 
@@ -933,31 +933,6 @@ Ours:
 Proposed repair:
 ```c
 Controls are now read during the death sequence, limited to rotation inside kconfig.c, and keys, joystick and mouse buttons assigned to rotation no longer trigger the respawn. Active by default, so holding a turn key no longer skips the death sequence as in the original. No effect on the network format.
-```
-
-### B20. Typing a multiplayer message while dead ends the death sequence at once
-
-`main/game.c` ReadControls, line 2357 · source: D1X bugfix
-
-BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Typing a multiplayer message while dead ends the death sequence at once (main/game.c:2974)". MAP.md B20 (Main loop, HUD, original main/game.c:2974, D1X main/game.c:3213, confidence medium, checked): While the player explodes, the original checks the press counters of all 256 keys and respawns on any of them, including the letters of a message being typed, although it removes the same keys from normal handling. The player respawns with the controls switched off because the message line is still open. D1X skips the check while a message or macro is being entered.
-
-The other ports: Same as B20: the key_down_count loop over all 256 keys runs while the player is exploded, including the letters of a message being typed. Code is as claimed. (DXX-Redux, current code)
-
-Ours:
-```c
-				for (i=0; i<4; i++ )	
-					if (joy_get_button_down_cnt(i)>0) Death_sequence_aborted = 1;
-				for (i=0; i<3; i++ )	
-					if (mouse_button_down_count(i)>0) Death_sequence_aborted = 1;
-				for (i=0; i<256; i++ )	
-					if (key_down_count(i)>0) Death_sequence_aborted = 1;
-				if (Death_sequence_aborted)
-					game_flush_inputs();
-```
-
-Proposed repair:
-```c
-D1X skips the key check while a message or macro is being entered.
 ```
 
 ### G16. Other players hear a fusion cannon being overcharged
