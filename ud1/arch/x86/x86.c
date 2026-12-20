@@ -1,8 +1,7 @@
 /*
  * Linux services for the x86 assembly modules: LDT selectors for the texture mappers,
  * which read the texture through es: and the fade table through fs:, and memory that is
- * both writable and executable for the bitmap scaler, which patches its own unrolled loop,
- * and for the cockpit copy, which runs code that 2d/ibitblt.c generates.
+ * both writable and executable for the bitmap scaler, which patches its own unrolled loop.
  */
 
 #pragma pack(push)

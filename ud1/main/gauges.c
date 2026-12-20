@@ -1313,6 +1313,7 @@ void draw_energy_bar(int energy)
 
 	gr_set_current_canvas( get_current_game_screen() );
 	gr_ubitmapm( LEFT_ENERGY_GAUGE_X, LEFT_ENERGY_GAUGE_Y, &Canv_LeftEnergyGauge->cv_bitmap );
+	cockpit_frame_changed( LEFT_ENERGY_GAUGE_X, LEFT_ENERGY_GAUGE_Y, LEFT_ENERGY_GAUGE_X+Canv_LeftEnergyGauge->cv_w-1, LEFT_ENERGY_GAUGE_Y+Canv_LeftEnergyGauge->cv_h-1 );
 
 	// Draw right energy bar
 	gr_set_current_canvas( Canv_RightEnergyGauge );
@@ -1333,6 +1334,7 @@ void draw_energy_bar(int energy)
 
 	gr_set_current_canvas( get_current_game_screen() );
 	gr_ubitmapm( RIGHT_ENERGY_GAUGE_X, RIGHT_ENERGY_GAUGE_Y, &Canv_RightEnergyGauge->cv_bitmap );
+	cockpit_frame_changed( RIGHT_ENERGY_GAUGE_X, RIGHT_ENERGY_GAUGE_Y, RIGHT_ENERGY_GAUGE_X+Canv_RightEnergyGauge->cv_w-1, RIGHT_ENERGY_GAUGE_Y+Canv_RightEnergyGauge->cv_h-1 );
 
 }
 
@@ -1437,6 +1439,7 @@ void draw_numerical_display(int shield, int energy)
 					  
 	gr_set_current_canvas( get_current_game_screen() );
 	gr_ubitmapm( NUMERICAL_GAUGE_X, NUMERICAL_GAUGE_Y, &Canv_NumericalGauge->cv_bitmap );
+	cockpit_frame_changed( NUMERICAL_GAUGE_X, NUMERICAL_GAUGE_Y, NUMERICAL_GAUGE_X+Canv_NumericalGauge->cv_w-1, NUMERICAL_GAUGE_Y+Canv_NumericalGauge->cv_h-1 );
 }
 
 

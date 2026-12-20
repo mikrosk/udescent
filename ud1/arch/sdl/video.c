@@ -261,7 +261,7 @@ static void set_window(int w, int h)
 	}
 	note_flip_waits();
 
-	need_shadow = !paged && ((screen->flags & SDL_HWSURFACE) || SDL_MUSTLOCK(screen) || screen->pitch != w);
+	need_shadow = !paged && ((screen->flags & SDL_HWSURFACE) || SDL_MUSTLOCK(screen));
 #ifdef DEBUG
 	need_shadow |= !paged && force_shadow;
 #endif

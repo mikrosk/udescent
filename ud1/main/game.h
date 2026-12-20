@@ -337,6 +337,9 @@ extern void save_screen_shot(int automap_flag);
 
 extern grs_canvas * get_current_game_screen();
 
+//The gauges drew over the part of the cockpit frame within left, top, right, bot
+void cockpit_frame_changed(int left, int top, int right, int bot);
+
 //valid modes for cockpit
 #define CM_FULL_COCKPIT 	0	//normal screen with cockput
 #define CM_REAR_VIEW			1	//looking back with bitmap
@@ -384,8 +387,8 @@ extern int			VR_render_width;
 extern int			VR_render_height;
 extern int			VR_compatible_menus;
 extern grs_canvas *VR_offscreen_buffer;		// The offscreen data buffer
-extern grs_canvas	VR_render_buffer;						//  The part of the offscreen buffer that is rendered to.
-extern grs_canvas	VR_render_sub_buffer;				//  The 3d window in VR_render_buffer.
+extern grs_canvas	VR_render_buffer;						//  The offscreen buffer, scratch for the gauges.
+extern grs_canvas	VR_render_sub_buffer;				//  The 3d window on the screen page.
 extern grs_canvas	VR_screen_pages[2];					//  Two pages of VRAM if paging is available
 extern grs_canvas	VR_screen_sub_pages[2];				//  Two sub pages of VRAM if paging is available
 

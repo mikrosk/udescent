@@ -146,16 +146,6 @@ inlret	macro	value
 	jne	@decode_data_asm_again_ddn
 	inlret
 
-; 2d/ibitblt.c
-
-; void gr_ibitblt_do_asm(char *start_si, char *start_di, ubyte * code)
-	inl	gr_ibitblt_do_asm, esi, edi, eax
-	pushaw
-	cld
-	call	eax
-	popaw
-	inlret
-
 ; 2d/rle.c
 
 ; int gr_rle_decode_asm( ubyte * src, ubyte * dest )

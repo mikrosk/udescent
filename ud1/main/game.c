@@ -397,7 +397,8 @@ int stop_count,start_count;
 int time_stopped,time_started;
 #endif
 
-ubyte * Game_cockpit_copy_code = NULL;
+ibitblt_mask * Game_cockpit_copy_code = NULL;	// the cockpit frame over the 3D window, if any
+static ibitblt_mask * Cockpit_masks[N_COCKPIT_BITMAPS];	// made once per cockpit
 
 ubyte new_cheats[]= {KEY_B^0xaa, KEY_B^0xaa, KEY_B^0xaa, KEY_F^0xaa, KEY_A^0xaa,
 							KEY_U^0xaa, KEY_I^0xaa, KEY_R^0xaa, KEY_L^0xaa, KEY_H^0xaa,
@@ -413,8 +414,8 @@ int			VR_render_width	= 0;
 int			VR_render_height	= 0;
 int			VR_compatible_menus	= 0;
 grs_canvas  *VR_offscreen_buffer	= NULL;		// The offscreen data buffer
-grs_canvas	VR_render_buffer;						//  The part of the offscreen buffer that is rendered to.
-grs_canvas	VR_render_sub_buffer;				//  The 3d window in VR_render_buffer.
+grs_canvas	VR_render_buffer;						//  The offscreen buffer, scratch for the gauges.
+grs_canvas	VR_render_sub_buffer;				//  The 3d window on the screen page.
 grs_canvas	VR_screen_pages[2];					//  Two pages of VRAM if paging is available
 grs_canvas	VR_editor_canvas;						//  The canvas that the editor writes to.
 
@@ -599,6 +600,8 @@ void update_cockpits(int force_redraw)
 		gr_set_current_canvas(&VR_screen_pages[VR_current_page]);
 		PIGGY_PAGE_IN(cockpit_bitmap[Cockpit_mode]);
 		gr_ubitmapm(0,0, &GameBitmaps[cockpit_bitmap[Cockpit_mode].index]);	
+		if (Game_cockpit_copy_code)
+			gr_ibitblt_keep(Game_cockpit_copy_code, &grd_curcanv->cv_bitmap, 0, 0, grd_curcanv->cv_bitmap.bm_w-1, grd_curcanv->cv_bitmap.bm_h-1);
 		break;
 	case CM_FULL_SCREEN:
 		break;
@@ -651,24 +654,29 @@ void init_cockpit()
 
 	gr_set_curfont( GAME_FONT );
 
-	if (Game_cockpit_copy_code)
-		free(Game_cockpit_copy_code);
 	Game_cockpit_copy_code  = NULL;
 
 	switch( Cockpit_mode )	{
 	case CM_FULL_COCKPIT:
 	case CM_REAR_VIEW:		{
-		grs_bitmap *bm = &GameBitmaps[cockpit_bitmap[Cockpit_mode].index];
+		ibitblt_mask *mask;
 
 		PIGGY_PAGE_IN(cockpit_bitmap[Cockpit_mode]);
-		gr_set_current_canvas(VR_offscreen_buffer);
-		gr_bitmap( 0, 0, bm );
-		bm = &VR_offscreen_buffer->cv_bitmap;
-		bm->bm_flags = BM_FLAG_TRANSPARENT;
-		gr_ibitblt_find_hole_size ( bm, &minx, &miny, &maxx, &maxy );
-		Game_cockpit_copy_code  = gr_ibitblt_create_mask( bm, minx, miny, maxx-minx+1, maxy-miny+1, VR_offscreen_buffer->cv_bitmap.bm_rowsize );
-		bm->bm_flags = 0;		// Clear all flags for offscreen canvas
-		game_init_render_sub_buffers( 0, 0, maxx-minx+1, maxy-miny+1 );
+		if (!Cockpit_masks[Cockpit_mode])	{
+			grs_bitmap *bm = &GameBitmaps[cockpit_bitmap[Cockpit_mode].index];
+
+			gr_set_current_canvas(VR_offscreen_buffer);
+			gr_bitmap( 0, 0, bm );
+			bm = &VR_offscreen_buffer->cv_bitmap;
+			bm->bm_flags = BM_FLAG_TRANSPARENT;
+			gr_ibitblt_find_hole_size ( bm, &minx, &miny, &maxx, &maxy );
+			Cockpit_masks[Cockpit_mode] = gr_ibitblt_create_mask( bm, minx, miny, maxx-minx+1, maxy-miny+1 );
+			if (!Cockpit_masks[Cockpit_mode])
+				Error("No memory for the cockpit");
+			bm->bm_flags = 0;		// Clear all flags for offscreen canvas
+		}
+		mask = Game_cockpit_copy_code = Cockpit_masks[Cockpit_mode];
+		game_init_render_sub_buffers( mask->x, mask->y, mask->w, mask->h );
 		break;
 		}
 	case CM_FULL_SCREEN:
@@ -897,9 +905,17 @@ void shrink_window()
 
 }
 
+// The 3D view is drawn straight into the screen page; this sets where
 void game_init_render_sub_buffers( int x, int y, int w, int h )
 {
-	gr_init_sub_canvas( &VR_render_sub_buffer, &VR_render_buffer, x, y, w, h );
+	gr_init_sub_canvas( &VR_render_sub_buffer, &VR_screen_pages[0], x, y, w, h );
+}
+
+//The gauges drew over the part of the cockpit frame within left, top, right, bot
+void cockpit_frame_changed(int left, int top, int right, int bot)
+{
+	if (Game_cockpit_copy_code)
+		gr_ibitblt_keep(Game_cockpit_copy_code, &get_current_game_screen()->cv_bitmap, left, top, right, bot);
 }
 
 
@@ -1441,45 +1457,35 @@ void game_draw_hud_stuff()
 
 extern int gr_wait_for_retrace;
 
-//render a frame for the game
+//render a frame for the game: the 3D view goes straight into its window on
+//the screen page (with paging, the page not shown), then the cockpit frame
+//is put back over it
 void game_render_frame_mono(void)
 {
 	grs_canvas Screen_3d_window;
+	int page = ( Game_double_buffer && VR_use_paging ) ? !VR_current_page : 0;
 
-	gr_init_sub_canvas( &Screen_3d_window, &VR_screen_pages[0],
+	gr_init_sub_canvas( &Screen_3d_window, &VR_screen_pages[page],
 			VR_render_sub_buffer.cv_bitmap.bm_x, VR_render_sub_buffer.
 			cv_bitmap.bm_y, VR_render_sub_buffer.cv_bitmap.bm_w,
 			VR_render_sub_buffer.cv_bitmap.bm_h);
 
-	if ( Game_double_buffer )	
-		gr_set_current_canvas(&VR_render_sub_buffer);
-	else	{
-		gr_set_current_canvas(&Screen_3d_window);
-	}
+	gr_set_current_canvas(&Screen_3d_window);
 
 	render_frame();
 
 	game_draw_hud_stuff();
 
-	if ( Game_double_buffer ) {		//copy to visible screen
-		if ( Game_cockpit_copy_code==NULL )	{
-			if ( VR_use_paging )	{		
-				VR_current_page = !VR_current_page;
-				gr_set_current_canvas( &VR_screen_pages[VR_current_page] );
-				gr_bm_ubitblt( VR_render_sub_buffer.cv_w,
-					  VR_render_sub_buffer.cv_h, VR_render_sub_buffer.
-					  cv_bitmap.bm_x, VR_render_sub_buffer.cv_bitmap.bm_y,
-					  0, 0, &VR_render_sub_buffer.cv_bitmap,
-					  &VR_screen_pages[VR_current_page].cv_bitmap );
-				gr_wait_for_retrace = 0;
-				gr_show_canvas( &VR_screen_pages[VR_current_page] );
-				gr_wait_for_retrace = 1;
-			} else {
-				gr_bm_ubitblt( VR_render_sub_buffer.cv_w, VR_render_sub_buffer.cv_h, VR_render_sub_buffer.cv_bitmap.bm_x, VR_render_sub_buffer.cv_bitmap.bm_y, 0, 0, &VR_render_sub_buffer.cv_bitmap, &VR_screen_pages[0].cv_bitmap );
-			}
-		} else	{
-			gr_ibitblt( &VR_render_buffer.cv_bitmap, &VR_screen_pages[0].cv_bitmap, Game_cockpit_copy_code );
-		}
+	if ( Game_cockpit_copy_code )
+		gr_ibitblt( Game_cockpit_copy_code, &VR_screen_pages[page].cv_bitmap );
+
+	gr_set_current_canvas( &VR_screen_pages[page] );
+
+	if ( page != VR_current_page )	{
+		VR_current_page = page;
+		gr_wait_for_retrace = 0;
+		gr_show_canvas( &VR_screen_pages[VR_current_page] );
+		gr_wait_for_retrace = 1;
 	}
 
 	if (Cockpit_mode==CM_FULL_COCKPIT || Cockpit_mode==CM_STATUS_BAR) {
@@ -2378,6 +2384,8 @@ extern void john_cheat_func_4(int);
 //called at the end of the program
 void close_game() 
 {
+	int i;
+
 	if (VR_offscreen_buffer)	{
 		gr_free_canvas(VR_offscreen_buffer);			
 		VR_offscreen_buffer = NULL;
@@ -2387,9 +2395,10 @@ void close_game()
 
 	restore_effect_bitmap_icons();
 
-	if (Game_cockpit_copy_code)	{
-		free(Game_cockpit_copy_code);
-		Game_cockpit_copy_code = NULL;
+	Game_cockpit_copy_code = NULL;
+	for (i = 0; i < N_COCKPIT_BITMAPS; i++)	{
+		gr_ibitblt_free_mask(Cockpit_masks[i]);
+		Cockpit_masks[i] = NULL;
 	}
 
 	if (background_bitmap.bm_data)
