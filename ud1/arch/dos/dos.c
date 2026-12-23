@@ -7,6 +7,7 @@
 #include <sys/statvfs.h>
 #ifdef __MINT__
 #include <mint/basepage.h>
+#include <mint/osbind.h>
 #endif
 #pragma pack(pop)
 
@@ -345,13 +346,23 @@ void _dos_setdrive(unsigned drive, unsigned *total)
 
 unsigned _dos_getdiskfree(unsigned drive, struct diskfree_t *df)
 {
-	struct statvfs sv;
 	unsigned long long avail;
+#ifdef __MINT__
+	/* statvfs of mintlib needs MiNT */
+	_DISKINFO di;
+
+	(void)drive;
+	if (Dfree(&di, 0))
+		return 1;
+	avail = (unsigned long long)di.b_free * di.b_clsiz * di.b_secsiz / 32768;
+#else
+	struct statvfs sv;
 
 	(void)drive;
 	if (statvfs(".", &sv))
 		return 1;
 	avail = (unsigned long long)sv.f_bavail * sv.f_frsize / 32768;
+#endif
 	df->bytes_per_sector = 512;
 	df->sectors_per_cluster = 64;
 	df->avail_clusters = avail > 65535 ? 65535 : (unsigned)avail;
