@@ -28,18 +28,7 @@ g3_code_point:
 |returns d0=codes. a0 is kept.
 g3_rotate_point:
 	lea	-ROT_SIZE(%sp),%sp
-
-	movem.l	(%a1),%d0-%d2
-	lea	View_position,%a1
-	sub.l	(%a1)+,%d0
-	sub.l	(%a1)+,%d1
-	move.l	%d0,ROT_VEC+v_x(%sp)
-	sub.l	(%a1),%d2
-	move.l	%d1,ROT_VEC+v_y(%sp)
-	lea	View_matrix,%a1
-	move.l	%d2,ROT_VEC+v_z(%sp)
-
-	rotate_and_code l,1,0,%a1,%a1,rotate_big
+	rotate_and_code l,1,0,%a1,%a1,rotate_big,View_position+v_x,View_position+v_y,View_position+v_z,View_matrix
 	lea	ROT_SIZE(%sp),%sp
 	rts
 
@@ -54,7 +43,7 @@ rotate_big:
 	bra	g3_code_point
 
 
-|projects a point. takes a0=point, which is kept
+|projects a point. takes a0=point, which is kept. changes d0-d2 a1 fp0-fp2
 |Both quotients come from one reciprocal of z, see bias31 in 3d_m68k.inc.
 g3_project_point:
 	move.w	p3_codes(%a0),%d0	|codes and flags
@@ -75,9 +64,11 @@ g3_project_point:
 	move.l	p3_y(%a0),%d1
 	add.l	%d1,%d1
 	subx.l	%d1,%d1		|sign of y
+	lea	Canv_w2,%a1
 
 	fabs.l	p3_x(%a0),%fp1
-	fmul.l	Canv_w2,%fp1
+	fmul.l	(%a1),%fp1
+	lea	Canv_h2,%a1
 	fmul.x	%fp0,%fp1
 	fadd.x	%fp2,%fp1
 	fmove.x	%fp1,(%sp)
@@ -87,11 +78,13 @@ g3_project_point:
 	bne.s	project_big
 	move.l	4(%sp),%d2
 	add.l	#0x40000000,%d2		|take off the constant
+	fmul.l	(%a1),%fp1
 	eor.l	%d0,%d2
 	sub.l	%d0,%d2
 	add.l	Canv_w2,%d2
-	fmul.l	Canv_h2,%fp1
 	move.l	%d2,p3_sx(%a0)
+	move.l	(%a1),%d0
+	add.l	%d1,%d0			|Canv_h2 - ((y ^ sign) - sign)
 	fmul.x	%fp0,%fp1
 	fadd.x	%fp2,%fp1
 	fmove.x	%fp1,(%sp)
@@ -101,12 +94,10 @@ g3_project_point:
 	move.l	4(%sp),%d2
 	add.l	#0x40000000,%d2
 	eor.l	%d1,%d2
-	sub.l	%d1,%d2
-	move.l	Canv_h2,%d0
 	sub.l	%d2,%d0
 	move.l	%d0,p3_sy(%a0)
 
-	or.b	#PF_PROJECTED,p3_flags(%a0)	|projected
+	addq.b	#PF_PROJECTED,p3_flags(%a0)	|projected, the bit was clear
 	lea	12(%sp),%sp
 no_project:
 	rts

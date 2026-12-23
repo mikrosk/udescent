@@ -117,9 +117,11 @@
 	.long	0x401e0000,0xc0000000,0x00000001
 	.endm
 
-|Rotates a vector by a matrix, fills in a point (a0) and its codes, clears its flags.
-|The vector is at ROT_VEC(sp). \sz, \scale: l,1 for a vms_matrix, d,2 for one of doubles, at \ofs(\reg).
+|Rotates the vector (a1)+ minus \px,\py,\pz by a matrix, fills in a point (a0) and its codes,
+|clears its flags. The difference is kept at ROT_VEC(sp).
+|\sz, \scale: l,1 for a vms_matrix, d,2 for one of doubles, at \ofs(\reg).
 |Goes to \slow if a result does not fit, then the point is not complete.
+|\mat: address for \reg if that is a1
 |out: d0=codes	changed: d1 d2 \t fp0 fp1. \reg and \t may be the same
 	.equ	ROT_TMP,0
 	.equ	ROT_DX,16	|vector as doubles
@@ -128,12 +130,24 @@
 	.equ	ROT_VEC,40
 	.equ	ROT_SIZE,52
 
-.macro	rotate_and_code	sz,scale,ofs,reg,t,slow
+.macro	rotate_and_code	sz,scale,ofs,reg,t,slow,px,py,pz,mat
+	move.l	(%a1)+,%d0
+	sub.l	\px,%d0
+	move.l	%d0,ROT_VEC+v_x(%sp)
 	fmove.l	ROT_VEC+v_x(%sp),%fp0
+	move.l	(%a1)+,%d1
+	sub.l	\py,%d1
+	move.l	(%a1)+,%d2
+	.ifnb	\mat
+	lea	\mat,\reg
+	.endif
 	fmove.d	%fp0,ROT_DX(%sp)
 	fmul.\sz \ofs+m3*\scale(\reg),%fp0
+	move.l	%d1,ROT_VEC+v_y(%sp)
 	clr.b	p3_flags(%a0)		|not projected
 	fmove.l	ROT_VEC+v_y(%sp),%fp1
+	sub.l	\pz,%d2
+	move.l	%d2,ROT_VEC+v_z(%sp)
 	fmove.d	%fp1,ROT_DY(%sp)
 	fmul.\sz \ofs+m6*\scale(\reg),%fp1
 	fadd.x	%fp1,%fp0

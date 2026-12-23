@@ -181,17 +181,7 @@ rotate_points:
 	move.l	(%a4),(%a5)
 
 rotate_loop:
-	move.l	(%a1)+,%d0
-	sub.l	RL_POS+v_x(%sp),%d0
-	move.l	(%a1)+,%d1
-	sub.l	RL_POS+v_y(%sp),%d1
-	move.l	%d0,ROT_VEC+v_x(%sp)
-	move.l	(%a1)+,%d2
-	sub.l	RL_POS+v_z(%sp),%d2
-	move.l	%d1,ROT_VEC+v_y(%sp)
-	move.l	%d2,ROT_VEC+v_z(%sp)
-
-	rotate_and_code d,2,RL_MATRIX,%sp,%d4,rotate_loop_big
+	rotate_and_code d,2,RL_MATRIX,%sp,%d4,rotate_loop_big,RL_POS+v_x(%sp),RL_POS+v_y(%sp),RL_POS+v_z(%sp)
 rotate_next:
 	lea	sizeof_g3s_point(%a0),%a0
 	subq.l	#1,%d3
@@ -274,12 +264,12 @@ skip_glow:
 op_tmappoly:
 	moveq	#0,%d3
 	move.w	2(%a2),%d3	|num verts
-	moveq	#-2,%d4
-	and.l	%d3,%d4
-	lea	32(%a2,%d4.l*2),%a5	|get uvl list
 	lea	4(%a2),%a0	|point
 	lea	16(%a2),%a1	|normal
+	moveq	#-2,%d4
+	and.l	%d3,%d4
 	jsr	g3_check_normal_facing
+	lea	32(%a2,%d4.l*2),%a5	|get uvl list
 	tst.b	%d0
 	beq	tmap_not_facing
 
@@ -314,8 +304,8 @@ l_loop:	move.l	%d0,8(%a0)
 	lea	30(%a2),%a4	|point number list
 	bsr	make_point_list
 
+	moveq	#0,%d1
 	move.w	28(%a2),%d1	|get bitmap number
-	and.l	#0xffff,%d1
 	move.l	bitmap_ptr,%a0
 	move.l	(%a0,%d1.l*4),-(%sp)
 	lea	point_list,%a0
@@ -326,10 +316,8 @@ l_loop:	move.l	%d0,8(%a0)
 
 |polygon is not facing (or we've plotted it). jump to next opcode
 tmap_not_facing:
-	move.l	%d3,%d0
-	add.l	%d0,%d0
-	add.l	%d3,%d0
-	lea	(%a5,%d0.l*4),%a2	|point past uvls
+	lea	(%a5,%d3.l*8),%a2
+	lea	(%a2,%d3.l*4),%a2	|point past uvls
 	next
 
 |light of the polygon at a2 from its surface normal and the light of the model
@@ -460,9 +448,8 @@ g3_init_polygon_model:
 |takes a2=ptr to model. changes d0-d2 a0 a1 a2
 init_loop:
 	moveq	#0,%d1
-	move.w	(%a2),%d0	|get opcode
 	move.w	2(%a2),%d1	|count of points
-	tst.w	%d0		|eof
+	move.w	(%a2),%d0	|get opcode
 	bne.s	not_eof
 	rts
 not_eof:

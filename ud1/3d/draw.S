@@ -367,28 +367,26 @@ not_temp:
 |takes d0=nv, a0=point list, a1=uvl_list, 4(sp)=bitmap
 |returns d0=0 if called 2d, 1 if all points off screen
 g3_draw_tmap:
-	movem.l	%d3-%d6/%a2-%a4,-(%sp)
+	movem.l	%d3-%d4/%a2-%a4,-(%sp)
 
 	lea	Vbuf0,%a2	|list of ptrs
 	move.l	%d0,%d3
 	moveq	#0,%d1		|init codes
 	moveq	#-1,%d2
+	moveq	#PF_UVS+PF_LVS,%d4
 
 |loop to check codes, make list of point ptrs, and copy uvl's into points
 t_codes_loop:
 	move.l	(%a0)+,%a3	|get point number
-	move.l	(%a1)+,%d4	|get u
-	move.l	(%a1)+,%d5	|get v
 	move.l	%a3,(%a2)+	|store in ptr array
 
 	and.b	p3_codes(%a3),%d2	|update codes_and
 	or.b	p3_codes(%a3),%d1	|update codes_or
 
-	move.l	(%a1)+,%d6	|get l
-	move.l	%d4,p3_u(%a3)
-	move.l	%d5,p3_v(%a3)
-	move.l	%d6,p3_l(%a3)
-	or.b	#PF_UVS+PF_LVS,p3_flags(%a3)	|this point's got em
+	move.l	(%a1)+,p3_u(%a3)
+	move.l	(%a1)+,p3_v(%a3)
+	move.l	(%a1)+,p3_l(%a3)
+	or.b	%d4,p3_flags(%a3)	|this point's got em
 
 	subq.l	#1,%d0
 	bne.s	t_codes_loop	|..nope
@@ -397,18 +395,18 @@ t_codes_loop:
 	bne.s	t_face_off_screen	|not visible at all
 
 	lea	Vbuf0,%a2
-	move.l	32(%sp),%a4	|bitmap ptr
+	move.l	24(%sp),%a4	|bitmap ptr
 	tst.b	%d1		|how about codes_or
 	bne.s	t_must_clip_face	|non-zero means must clip
 
 	bsr.s	draw_tmap_2d
-	movem.l	(%sp)+,%d3-%d6/%a2-%a4
+	movem.l	(%sp)+,%d3-%d4/%a2-%a4
 	rts
 
 |all the way off screen. return
 t_face_off_screen:
 	moveq	#1,%d0		|no draw
-	movem.l	(%sp)+,%d3-%d6/%a2-%a4
+	movem.l	(%sp)+,%d3-%d4/%a2-%a4
 	rts
 
 |we require a 3d clip
@@ -430,7 +428,7 @@ t_must_clip_face:
 	bsr.s	draw_tmap_2d
 t_clipped_away:
 	bsr	free_temp_points
-	movem.l	(%sp)+,%d3-%d6/%a2-%a4
+	movem.l	(%sp)+,%d3-%d4/%a2-%a4
 	rts
 
 |draws the face with d3 points in the list a2, bitmap a4
@@ -443,12 +441,15 @@ draw_tmap_2d:
 
 t_proj_loop:
 	move.l	(%a3)+,%a0	|a0 = point
-	btst	#0,p3_flags(%a0)	|PF_PROJECTED
-	bne.s	t_pnt_projected
+	move.b	p3_flags(%a0),%d0
+	lsr.b	#1,%d0		|PF_PROJECTED
+	bcs.s	t_pnt_projected
 	jsr	g3_project_point
+	move.b	p3_flags(%a0),%d0
+	lsr.b	#1,%d0
 t_pnt_projected:
-	btst	#1,p3_flags(%a0)	|PF_OVERFLOW
-	bne.s	tmap_overflow
+	lsr.b	#1,%d0		|PF_OVERFLOW
+	bcs.s	tmap_overflow
 
 	subq.l	#1,%d4
 	bne.s	t_proj_loop

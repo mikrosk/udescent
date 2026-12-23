@@ -56,7 +56,7 @@ free_temp_point:
 
 |clip a particular value (eg. x, y, u).
 |assumes a0,a1=start,end points, a2=dest point, fp0=fraction, fp2=bias31
-|stores new value and returns it in d0. changes d1
+|stores new value and returns it in d0. changes d1 d2
 .macro	clip_value ofs
 	move.l	\ofs(%a1),%d0		|end
 	sub.l	\ofs(%a0),%d0		|-start
@@ -65,18 +65,22 @@ free_temp_point:
 	add.l	%d0,%d0
 	subx.l	%d1,%d1			|sign of the difference
 	fmul.x	%fp0,%fp1
+	move.l	#0x40000000,%d2		|takes off the constant
+	eor.l	%d1,%d2
+	sub.l	%d1,%d2			|once for the constant, once for the quotient
+	sub.l	%d1,%d2
+	add.l	\ofs(%a0),%d2		|+start
 	fadd.x	%fp2,%fp1
 	fmove.x	%fp1,CLIP_TMP(%sp)
 	cmp.w	#BIAS31_EXP,CLIP_TMP(%sp)
 	beq.s	8f
 	bsr	clip_exact
+	add.l	\ofs(%a0),%d0
 	bra.s	9f
 8:	move.l	CLIP_TMP+4(%sp),%d0
-	add.l	#0x40000000,%d0		|take off the constant
 	eor.l	%d1,%d0
-	sub.l	%d1,%d0
-9:	add.l	\ofs(%a0),%d0		|+start
-	move.l	%d0,\ofs(%a2)
+	add.l	%d2,%d0
+9:	move.l	%d0,\ofs(%a2)
 	.endm
 
 |clips an edge against one plane.
