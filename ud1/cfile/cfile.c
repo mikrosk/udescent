@@ -169,13 +169,14 @@ void cfile_init_hogfile(char *fname, hogfile * hog_files, int * nfiles )
 {
 	char id[4];
 	FILE * fp;
-	int i, len;
+	int i, len, left, size;
 
 	*nfiles = 0;
 
 	fp = cfile_get_filehandle( fname, "rb" );
 	if ( fp == NULL ) return;
 
+	size = filelength( fileno( fp ) );
 	fread( id, 3, 1, fp );
 	if ( strncmp( id, "DHF", 3 ) )	{
 		fclose(fp);
@@ -200,8 +201,10 @@ void cfile_init_hogfile(char *fname, hogfile * hog_files, int * nfiles )
 			fclose(fp);
 			return;
 		}
-		hog_files[*nfiles].length = len;
 		hog_files[*nfiles].offset = ftell( fp );
+		left = size - hog_files[*nfiles].offset;
+		if ( len > left ) len = left;		// file is truncated
+		hog_files[*nfiles].length = len;
 		*nfiles = (*nfiles) + 1;
 		// Skip over
 		i = fseek( fp, len, SEEK_CUR );
@@ -388,6 +391,8 @@ int cfseek( CFILE *fp, long int offset, int where )
 	default:
 		return 1;
 	}	
+	if ( goal_position < 0 || goal_position > fp->size )
+		goal_position = fp->size;		// reads fail there
 	c = fseek( fp->file, fp->lib_offset + goal_position, SEEK_SET );
 	fp->raw_position = ftell(fp->file)-fp->lib_offset;
 	return c;

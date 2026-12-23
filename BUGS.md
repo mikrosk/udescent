@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-344 fixed, 6 open, 74 open and waiting for a decision.
+345 fixed, 6 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -54,6 +54,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0809 | `arch/x86/inline.asm` scale_row_asm_transparent | Zero-width briefing PCX in a mission makes the savegame thumbnail read 64 KB past the picture |  | fixed |
 | C0808 | `arch/x86/inline.asm` gr_linear_darken | Menu background narrower than 6 pixels or missing SCORES.PCX darkens memory 2^32 times, crash | DXX-Rebirth | fixed |
 | C0079 | `cfile/cfile.c` cfile_init_hogfile | Hog with a negative entry length or over 250 entries quits the game | DXX-Rebirth | fixed |
+| T12 | `cfile/cfile.c` cfseek | Bad offset or length in a hog or pig makes the file itself longer on the Atari |  | fixed |
 | C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | fixed |
 | C0084 | `cfile/cfile.c` cfread | Negative size from a damaged file passes cfread's end check and overflows the buffer | Chocolate Descent | fixed |
 | G22 | `fix/fix.asm` fix_asin | C arcsine and arccosine return the wrong result for exactly -1.0 | D1X bugfix | open, see REVIEW.md |
@@ -836,6 +837,14 @@ gr_linear_darken tests the count only after the first pixel (dec ecx / jnz), so 
 Fixed by the commit "Stop reading a hog at a negative entry length".
 
 The entry length is stored and used for fseek(len, SEEK_CUR) unchecked. With len = -17 the loop re-reads the same header until 250 entries are filled and then calls exit(1) with "HOGFILE IS LIMITED TO 250 FILES"; other negative values seek back into earlier data and fill the table with garbage entries. A valid mission hog with more than 250 files ends the game the same way when the mission is chosen. A negative length that stays in the table becomes CFILE size; cfread's check converts it to a huge unsigned value and reads on past the entry. The 13-byte name is not forced to end with 0, but stricmp then stops at the searched name's terminator, so that part only makes such an entry unfindable.
+
+### T12. Bad offset or length in a hog or pig makes the file itself longer on the Atari
+
+`cfile/cfile.c` cfseek, cfile_init_hogfile, line 376 · memory or data corruption · damaged or hostile file
+
+Fixed by the commit "Stay inside hog and pig files when seeking".
+
+fseek of mintlib fills a file with zeros up to a position behind its end, also if it was opened for reading only. A hog entry whose length reaches past the end, or an offset such as SoundOffset from a damaged pig, was used unchecked. In a test under Hatari a hog of 58 bytes grew to 3 MB.
 
 ### C0077. Last line of a text file without final newline is lost
 
