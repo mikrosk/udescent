@@ -158,17 +158,21 @@ decode_data_asm:
 
 | 2d/rle.c
 
-| int gr_rle_decode_asm( ubyte * src, ubyte * dest )
+| int gr_rle_decode_asm( ubyte * src, ubyte * dest, ubyte * dest_end )
 
 | d0	color
 | d1	length of a run
-| d2	0x01010101
+| d2	space left in the destination
 	.balign	4
 	.globl	gr_rle_decode_asm
 gr_rle_decode_asm:
-	move.l	#0x01010101,%d2
-	jra	2f
+	move.l	4(%sp),%d2
+	sub.l	%a1,%d2
+	jhi	2f
+	jra	5f
 1:	move.b	%d0,(%a1)+		| Unique
+	subq.l	#1,%d2
+	jeq	5f			| destination full
 2:	move.b	(%a0)+,%d0		| NextByte
 	cmp.b	#0xe0,%d0
 	jcs	1b
@@ -177,24 +181,32 @@ gr_rle_decode_asm:
 	jeq	5f
 	moveq	#0,%d0
 	move.b	(%a0)+,%d0
-	subq.l	#4,%d1
+	sub.l	%d1,%d2
+	jcs	8f
+9:	subq.l	#4,%d1
 	jlt	4f
-	mulu.l	%d2,%d0
+	mulu.l	#0x01010101,%d0
 	move.l	%d0,(%a1,%d1.l)		| the last 4 bytes, may overlap the others
 3:	move.l	%d0,(%a1)+
 	subq.l	#4,%d1
 	jgt	3b
 	lea	4(%a1,%d1.l),%a1
-	jra	2b
+	tst.l	%d2
+	jne	2b
+5:	move.l	%a1,%d0
+	rts
 4:	move.b	%d0,(%a1)+		| 1 to 3 pixels
 	addq.l	#2,%d1
-	jlt	2b
+	jlt	7f
 	jeq	6f
 	move.b	%d0,(%a1)+
 6:	move.b	%d0,(%a1)+
-	jra	2b
-5:	move.l	%a1,%d0
-	rts
+7:	tst.l	%d2
+	jne	2b
+	jra	5b
+8:	add.l	%d2,%d1			| no longer than the space left
+	moveq	#0,%d2
+	jra	9b
 
 | void rle_stosb(char *dest, int len, int color)
 | void rep_stosb(char *ScreenPtr, int RunLength, int Color)
