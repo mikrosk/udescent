@@ -375,7 +375,7 @@ uint check_point_to_face(vms_vector *checkp,segment *sp, side *s,int facenum,int
 
 	for (edge=edgemask=0;edge<nv;edge++) {
 		vec2d edgevec,checkvec;
-		long long d;
+		long double d;
 
 		v0 = (vms_vector_array *)&Vertices[vertex_list[facenum*3+edge]];
 		v1 = (vms_vector_array *)&Vertices[vertex_list[facenum*3+((edge+1)%nv)]];
@@ -386,9 +386,11 @@ uint check_point_to_face(vms_vector *checkp,segment *sp, side *s,int facenum,int
 		checkvec.i = check_i - v0->xyz[i];
 		checkvec.j = check_j - v0->xyz[j];
 
-		d = ((long long)checkvec.i*edgevec.j >> 16) - ((long long)checkvec.j*edgevec.i >> 16);
+		d = (long double)checkvec.i*edgevec.j - (long double)checkvec.j*edgevec.i;
 
-		if (d < 0)              		//we are outside of triangle
+		//the fractions fixmul drops only matter if the products are this close
+		if (d < 0 && (d <= -65536 ||		//we are outside of triangle
+		    ((long long)checkvec.i*edgevec.j >> 16) < ((long long)checkvec.j*edgevec.i >> 16)))
 			edgemask |= (1<<edge);
 	}
 
