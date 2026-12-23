@@ -23,7 +23,7 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 - yes: converted, and the code named in "Used in" ran with it in the game on m68k
 - unused: converted, but nothing in the game uses the value
 
-## Files and memory: 93 places, 74 confirmed
+## Files and memory: 93 places, 75 confirmed
 
 ### 2d/font.c
 
@@ -63,7 +63,7 @@ E006, fields nothing uses: Hdpi, Vdpi, BytesPerLine
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E047 |  888 | edge search: two shorts compared as a long         |                         | no        |
+| E047 |  888 | edge search: two shorts compared as a long         | main/automap.c:950      | yes       |
 
 ### main/bm.c
 

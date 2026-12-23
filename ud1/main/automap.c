@@ -226,10 +226,7 @@ static char rcsid[] = "$Id: automap.c 2.2 1995/03/21 14:41:26 john Exp $";
 #define EF_TOO_FAR		64		// An edge that is too far away
 
 typedef struct Edge_info {
-	union {
-		short	verts[2];		// 4 bytes
-		long vv;
-	};
+	short	verts[2];			// 4 bytes
 	ubyte sides[4];			// 4 bytes
 	short segnum[4];			// 8 bytes	// This might not need to be stored... If you can access the normals of a side.
 	ubyte flags;				// 1 bytes 	// See the EF_??? defines above.
@@ -881,11 +878,8 @@ void draw_all_edges(void)
 //finds edge, filling in edge_ptr. if found old edge, returns index, else return -1
 static int automap_find_edge(int v0,int v1,Edge_info **edge_ptr)
 {
-	long vv;
 	short hash,oldhash;
 	int ret;
-
-	vv = (v1<<16) + v0;
 
 	oldhash = hash = ((v0*5+v1) % Max_edges);
 
@@ -893,7 +887,7 @@ static int automap_find_edge(int v0,int v1,Edge_info **edge_ptr)
 
 	while (ret==-1) {
 		if (Edges[hash].num_faces == 0 ) ret=0;
-		else if (Edges[hash].vv == vv) ret=1;
+		else if (Edges[hash].verts[0] == v0 && Edges[hash].verts[1] == v1) ret=1;
 		else {
 			if (++hash==Max_edges) hash=0;
 			if (hash==oldhash) Error("Edge list full!");
