@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-345 fixed, 5 open, 65 open and waiting for a decision, 10 only in the PC version (tag x86-final) or in D1X.
+346 fixed, 5 open, 64 open and waiting for a decision, 10 only in the PC version (tag x86-final) or in D1X.
 
 ## Index
 
@@ -46,7 +46,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | O03 | `arch/sdl/digi.c` voice_set_gain | Sound volumes above 0x7fff are clamped; not compared with DOS |  | open, see REVIEW.md |
 | C0067 | `arch/sdl/digi.c` digi_get_sound_loc | Sounds behind illusory walls are silent although the player can fly through | DXX-Redux, DXX-Rebirth | open, see REVIEW.md |
 | O04 | `arch/sdl/midi.c` hmp_track | The 0.1 to 0.6 s lead-in before a song's loop point is skipped |  | open, see REVIEW.md |
-| G27 | `arch/sdl/timer.c` timer_get_fixed_seconds | SDL clock counts whole milliseconds instead of the DOS timer chip ticks | D1X bugfix | open, see REVIEW.md |
+| G27 | `arch/sdl/timer.c` timer_get_fixed_seconds | Clock advances in steps of 5 ms, so frame times are uneven | D1X bugfix | fixed |
 | O02 | `arch/sdl/video.c` video_update | A screen drawn just before a long load (the "Loading" box) is not shown |  | open, see REVIEW.md |
 | A12 | `arch/x86/inline.asm` gr_linear_movsd | Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy | D1X bugfix | fixed |
 | C0018 | `arch/x86/inline.asm` gr_linear_rep_movsdm | Zero-width font character or empty picture makes the copy loops run 2^32 times | DXX-Rebirth | fixed |
@@ -768,6 +768,14 @@ BUGS.md A06 (3d/points.asm, g3_project_point): an overflow clears the "temporary
 Fixed by the commit "Limit the screen size of blobs close to the eye".
 
 divcheck only guarantees that the 2D half width w = size*Canv_w2/z (and half height h) fits below 2^31. g3_draw_bitmap then stores sx-w and sx+w, and scale_bitmap divides by x1-x0 = 2w in FIND_SCALED_NUM. For w >= 2^30 (16384 px) that difference wraps negative, so the clipped u (or v for h) comes out negative, about -bm_w/2. scale_row_asm_transparent takes the texel with 'shr eax,16', so it reads sbits[~65500] per pixel (64 KB past the row, or past scale_rle_data for RLE bitmaps), a negative v starts rows before the bitmap, and the full-screen-clipped blob draws garbage. At 320x200 this needs the blob centre between size/205 and size/102 units in front of the eye, e.g. z 0.05..0.1 for a size 10 robot explosion the player flies through. Whether the far read can fault is a guess (it stays in .bss or the pig buffer in most layouts).
+
+### G27. Clock advances in steps of 5 ms, so frame times are uneven
+
+`arch/sdl/timer.c` timer_get_fixed_seconds, line 123 · source: D1X bugfix
+
+Fixed by the commit "Measure frame times finer than 5 ms".
+
+The time came from the 200 Hz counter of TOS alone. A frame of 62 ms was taken as 60 or 65 ms, and everything moves by speed times frame time. The original read the 1.19 MHz timer of the PC; D1X has the same fault with steps of 1 ms. The counter is driven by timer C of the MFP, whose data register gives the position within a step to 26 us.
 
 ### A12. Strip under 4 pixels wide to an unaligned address: the count goes negative, huge copy
 

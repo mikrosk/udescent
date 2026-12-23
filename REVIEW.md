@@ -524,7 +524,7 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (45)
+## From the comparison with D1X and our own notes: bug or not, repair or not (44)
 
 ### T02. Rod corner calculation divides without an overflow check
 
@@ -600,29 +600,6 @@ Ours:
 		}
 		q = mid_put_delta( q, t - last );
 		last = t;
-```
-
-### G27. SDL clock counts whole milliseconds instead of the DOS timer chip ticks
-
-`arch/sdl/timer.c` timer_get_fixed_seconds, line 105 · source: D1X bugfix
-
-The frame time comes from SDL_GetTicks, so it is quantised to 1 ms; the original read the 1.19 MHz timer. At high frame rates the physics step gets a coarse value (at 200 fps, 5 ms give or take 1 ms). The clock still wraps after about 9 hours, as in the original. (Engine, D1X `../tar/d1x-20030225/d1x/arch/sdl/timer.c:6`, confidence high) Our tree: arch/sdl/timer.c converts the 200 Hz system timer to 1.19 MHz pulses and these to fixed seconds, so the frame time is quantised to 5 ms. The D1X arch/sdl/timer.c does not exist in our tree.
-
-Ours:
-```c
-static fix timer_stamp_to_fix(unsigned long long stamp)
-{
-	return (fix)((stamp << 16) / TIMER_FREQUENCY);
-}
-fix timer_get_fixed_seconds()
-{
-	return timer_stamp_to_fix(timer_get_stamp64());
-}
-```
-
-Proposed repair:
-```c
-The frame time comes from SDL_GetTicks, so it is quantised to 1 ms; the original read the 1.19 MHz timer. At high frame rates the physics step gets a coarse value (at 200 fps, 5 ms give or take 1 ms). The clock still wraps after about 9 hours, as in the original.
 ```
 
 ### O02. A screen drawn just before a long load (the "Loading" box) is not shown

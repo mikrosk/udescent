@@ -1,5 +1,6 @@
 /* Timer: the PC timer chip as bios/timer.asm programs it, counted from the host clock */
 
+#include <mint/osbind.h>
 #include <mint/sysvars.h>
 
 #include "sdlarch.h"
@@ -16,10 +17,34 @@ static struct {
 	ubyte Installed;
 } TimerData = { 0, 65536 };
 
+#define MFP_TCDR	((volatile unsigned char *)0xfffffa23L)
+#define TIMER_C_COUNT	192		/* timer C counts down from here 200 times a second */
+
+/* clock_gettime of mintlib jumps by up to 2 s on TOS */
 static unsigned long long timer_host_pulses(void)
 {
-	/* clock_gettime of mintlib jumps by up to 2 s on TOS */
-	return (unsigned long long)(unsigned long)get_sysvar(_hz_200) * TIMER_FREQUENCY / 200;
+	static unsigned long long last;
+	unsigned long long now;
+	unsigned long ticks;
+	unsigned char count;
+	long ssp;
+
+	/* not Supexec: FreeMiNT runs its function like a signal handler, which is slow */
+	ssp = Super(0L);
+	do {
+		ticks = *_hz_200;
+		count = *MFP_TCDR;
+		(void)*MFP_TCDR;	/* time for a pending interrupt to be taken */
+	} while (ticks != *_hz_200);
+	SuperToUser(ssp);
+
+	now = (unsigned long long)ticks * TIMER_C_COUNT;
+	if (count < TIMER_C_COUNT)
+		now += TIMER_C_COUNT - count;
+	if (now < last)
+		now = last;
+	last = now;
+	return now * TIMER_FREQUENCY / (200 * TIMER_C_COUNT);
 }
 
 static void timer_load_count(int count_val)
