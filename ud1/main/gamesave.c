@@ -321,6 +321,7 @@ static char rcsid[] = "$Id: gamesave.c 2.2 1995/04/23 14:53:12 john Exp $";
 #include "gamefont.h"
 #include "gamesave.h"
 #include "laser.h"
+#include "byteswap.h"
 
 char Gamesave_current_filename[128];
 
@@ -599,7 +600,7 @@ static int read_int(CFILE *file)
 	if (cfread( &i, sizeof(i), 1, file) != 1)
 		Error( "Error reading int in gamesave.c" );
 
-	return i;
+	return INTEL_INT(i);
 }
 
 static fix read_fix(CFILE *file)
@@ -609,7 +610,7 @@ static fix read_fix(CFILE *file)
 	if (cfread( &f, sizeof(f), 1, file) != 1)
 		Error( "Error reading fix in gamesave.c" );
 
-	return f;
+	return INTEL_INT(f);
 }
 
 static short read_short(CFILE *file)
@@ -619,7 +620,7 @@ static short read_short(CFILE *file)
 	if (cfread( &s, sizeof(s), 1, file) != 1)
 		Error( "Error reading short in gamesave.c" );
 
-	return s;
+	return INTEL_SHORT(s);
 }
 
 static short read_fixang(CFILE *file)
@@ -629,7 +630,7 @@ static short read_fixang(CFILE *file)
 	if (cfread( &f, sizeof(f), 1, file) != 1)
 		Error( "Error reading fixang in gamesave.c" );
 
-	return f;
+	return INTEL_SHORT(f);
 }
 
 static byte read_byte(CFILE *file)
@@ -853,6 +854,32 @@ void read_object(object *obj,CFILE *f,int version)
 
 }
 
+static void swap_wall(wall *w)
+{
+	w->segnum = INTEL_INT(w->segnum);
+	w->sidenum = INTEL_INT(w->sidenum);
+	w->hps = INTEL_INT(w->hps);
+	w->linked_wall = INTEL_INT(w->linked_wall);
+	w->pad = INTEL_SHORT(w->pad);
+}
+
+static void swap_active_door(active_door *d)
+{
+	d->n_parts = INTEL_INT(d->n_parts);
+	swap_shorts(d->front_wallnum,2);
+	swap_shorts(d->back_wallnum,2);
+	d->time = INTEL_INT(d->time);
+}
+
+static void swap_matcen_info(matcen_info *m)
+{
+	m->robot_flags = INTEL_INT(m->robot_flags);
+	m->hit_points = INTEL_INT(m->hit_points);
+	m->interval = INTEL_INT(m->interval);
+	m->segnum = INTEL_SHORT(m->segnum);
+	m->fuelcen_num = INTEL_SHORT(m->fuelcen_num);
+}
+
 // -----------------------------------------------------------------------------
 // Load game 
 // Loads all the relevant data for a level.
@@ -898,6 +925,9 @@ int load_game_data(CFILE *LoadFile)
 
 	if (cfread( &game_top_fileinfo, sizeof(game_top_fileinfo), 1, LoadFile) != 1)
 		Error( "Error reading game_top_fileinfo in gamesave.c" );
+	game_top_fileinfo.fileinfo_signature = INTEL_SHORT(game_top_fileinfo.fileinfo_signature);
+	game_top_fileinfo.fileinfo_version = INTEL_SHORT(game_top_fileinfo.fileinfo_version);
+	game_top_fileinfo.fileinfo_sizeof = INTEL_INT(game_top_fileinfo.fileinfo_sizeof);
 
 	// Check signature
 	if (game_top_fileinfo.fileinfo_signature != 0x6705)
@@ -1008,6 +1038,7 @@ int load_game_data(CFILE *LoadFile)
 
 					if (cfread(&Walls[i], game_fileinfo.walls_sizeof, 1,LoadFile)!=1)
 						Error( "Error reading Walls[%d] in gamesave.c", i);
+					swap_wall(&Walls[i]);
 				}
 				else if (game_top_fileinfo.fileinfo_version >= 17) {
 					v19_wall w;
@@ -1073,6 +1104,7 @@ int load_game_data(CFILE *LoadFile)
 
 					if (cfread(&ActiveDoors[i], game_fileinfo.doors_sizeof,1,LoadFile)!=1)
 						Error( "Error reading ActiveDoors[%d] in gamesave.c", i);
+					swap_active_door(&ActiveDoors[i]);
 				}
 				else {
 					v19_door d;
@@ -1139,6 +1171,7 @@ int load_game_data(CFILE *LoadFile)
 				if ( sizeof(ControlCenterTriggers) == game_fileinfo.control_sizeof )	{
 					if (cfread(&ControlCenterTriggers, game_fileinfo.control_sizeof,1,LoadFile)!=1)
 					 	Error( "Error reading ControlCenterTriggers in gamesave.c", i);
+					swap_shorts(&ControlCenterTriggers,sizeof(ControlCenterTriggers)/sizeof(short));
 				} else {
 					ControlCenterTriggers.num_links = read_short( LoadFile );
 					for (j=0; j<MAX_WALLS_PER_LINK; j++ )
@@ -1185,6 +1218,7 @@ int load_game_data(CFILE *LoadFile)
 					Error( "Bad matcen size %d in %s", game_fileinfo.matcen_sizeof, Gamesave_current_filename );
 				if (cfread(&RobotCenters[i], game_fileinfo.matcen_sizeof,1,LoadFile)!=1)
 					Error( "Error reading RobotCenters in gamesave.c", i);
+				swap_matcen_info(&RobotCenters[i]);
 				//	Set links in RobotCenters to Station array
 				for (j=0; j<=Highest_segment_index; j++)
 					if (Segments[j].special == SEGMENT_IS_ROBOTMAKER)

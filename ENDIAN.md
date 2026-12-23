@@ -23,7 +23,7 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 - yes: converted, and the code named in "Used in" ran with it in the game on m68k
 - unused: converted, but nothing in the game uses the value
 
-## Files and memory: 93 places, 40 confirmed
+## Files and memory: 93 places, 58 confirmed
 
 ### 2d/font.c
 
@@ -120,33 +120,39 @@ E073, fields nothing uses: reverse_thrust, brakes
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E096 |  307 | Num_vertices ushort                                |                         | no        |
-| E097 |  311 | Num_segments ushort                                |                         | no        |
-| E098 |  315 | Vertices[] vectors                                 |                         | no        |
-| E099 |  324 | segment children[bit] short                        |                         | no        |
-| E100 |  330 | segment verts[8] short                             |                         | no        |
-| E101 |  339 | segment value short                                |                         | no        |
-| E102 |  347 | static_light ushort                                |                         | no        |
-| E103 |  374 | side tmap_num ushort                               |                         | no        |
-| E104 |  382 | side tmap_num2 short                               |                         | no        |
-| E105 |  387 | uvl u short                                        |                         | no        |
-| E106 |  389 | uvl v short                                        |                         | no        |
-| E107 |  391 | uvl l ushort                                       |                         | no        |
+| E096 |  307 | Num_vertices ushort                                | main/automap.c:520      | yes       |
+| E097 |  311 | Num_segments ushort                                | main/ai.c:3613          | yes       |
+| E098 |  315 | Vertices[] vectors                                 | main/automap.c:780      | yes       |
+| E099 |  324 | segment children[bit] short                        | main/ai.c:3598          | yes       |
+| E100 |  330 | segment verts[8] short                             | main/gameseg.c:236      | yes       |
+| E101 |  339 | segment value short                                |                         | unused    |
+| E102 |  347 | static_light ushort                                | main/lighting.c:439     | yes       |
+| E103 |  374 | side tmap_num ushort                               | main/collide.c:660      | yes       |
+| E104 |  382 | side tmap_num2 short                               | main/collide.c:768      | yes       |
+| E105 |  387 | uvl u short                                        | main/fvi.c:1423         | yes       |
+| E106 |  389 | uvl v short                                        | main/fvi.c:1424         | yes       |
+| E107 |  391 | uvl l ushort                                       | main/render.c:508       | yes       |
 
 ### main/gamesave.c
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E108 |  558 | read_int(), all callers                            |                         | no        |
-| E109 |  568 | read_fix(), all callers                            |                         | no        |
-| E110 |  578 | read_short(), all callers                          |                         | no        |
-| E111 |  588 | read_fixang(), all callers                         |                         | no        |
-| E112 |  854 | file info: signature, version, size                |                         | no        |
-| E113 |  912 | N_save_pof_names, 2 bytes read into an int         |                         | no        |
-| E114 |  950 | walls                                              |                         | no        |
-| E117 | 1008 | active doors                                       |                         | no        |
-| E119 | 1066 | reactor triggers                                   |                         | no        |
-| E120 | 1088 | robot makers                                       |                         | no        |
+| E108 |  558 | read_int(), all callers                            | main/ai.c:1071          | yes       |
+| E109 |  568 | read_fix(), all callers                            | main/ai.c:1511          | yes       |
+| E110 |  578 | read_short(), all callers                          | main/ai.c:990           | yes       |
+| E111 |  588 | read_fixang(), all callers                         | main/newdemo.c:1270     | yes       |
+| E112 |  854 | file info: signature, version, size                | main/gamesave.c:976     | yes       |
+| E113 |  912 | N_save_pof_names, 2 bytes read into an int         | main/gamesave.c:943     | yes       |
+| E114 |  950 | walls                                              | main/wall.c:487         | yes       |
+| E117 | 1008 | active doors                                       | main/wall.c:480         | no        |
+| E119 | 1066 | reactor triggers                                   | main/cntrlcen.c:216     | converted |
+| E120 | 1088 | robot makers                                       | main/fuelcen.c:580      | converted |
+
+E112, fields nothing uses: fileinfo_signature (only checked), fileinfo_sizeof
+
+E114, fields nothing uses: pad
+
+E120, fields nothing uses: hit_points, interval, segnum
 
 ### main/newdemo.c
 

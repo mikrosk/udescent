@@ -163,6 +163,7 @@ static char rcsid[] = "$Id: gamemine.c 2.2 1995/03/06 15:23:14 john Exp $";
 #include "hash.h"
 #include "key.h"
 #include "piggy.h"
+#include "byteswap.h"
 
 #define REMOVE_EXT(s)  (*(strchr( (s), '.' ))='\0')
 
@@ -309,10 +310,12 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 	Assert( version==COMPILED_MINE_VERSION );
 
 	cfread( &temp_ushort, sizeof(ushort), 1, LoadFile );					// 2 bytes = Num_vertices
+	temp_ushort = INTEL_SHORT(temp_ushort);
 	Num_vertices = temp_ushort;
 	Assert( Num_vertices <= MAX_VERTICES );
 
 	cfread( &temp_ushort, sizeof(ushort), 1, LoadFile );					// 2 bytes = Num_segments
+	temp_ushort = INTEL_SHORT(temp_ushort);
 	Num_segments = temp_ushort;
 	Assert( Num_segments <= MAX_SEGMENTS );
 
@@ -322,6 +325,7 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 		Error( "Level has %d segments (maximum is %d).", Num_segments, MAX_SEGMENTS );
 
 	cfread( Vertices, sizeof(vms_vector), Num_vertices, LoadFile );
+	swap_vectors(Vertices,Num_vertices);
 
 	for (segnum=0; segnum<Num_segments; segnum++ )	{
 		int	bit;
@@ -329,9 +333,10 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
  		cfread( &bit_mask, sizeof(ubyte), 1, LoadFile );
 
 		for (bit=0; bit<MAX_SIDES_PER_SEGMENT; bit++) {
-			if (bit_mask & (1 << bit))
+			if (bit_mask & (1 << bit)) {
 		 		cfread( &Segments[segnum].children[bit], sizeof(short), 1, LoadFile );
-			else
+				Segments[segnum].children[bit] = INTEL_SHORT(Segments[segnum].children[bit]);
+			} else
 				Segments[segnum].children[bit] = -1;
 			if (Segments[segnum].children[bit] < -2 || Segments[segnum].children[bit] >= Num_segments)
 				Error( "Segment %d has bad child %d.", segnum, Segments[segnum].children[bit] );
@@ -339,6 +344,7 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 
 		// Read short Segments[segnum].verts[MAX_VERTICES_PER_SEGMENT]
 		cfread( Segments[segnum].verts, sizeof(short), MAX_VERTICES_PER_SEGMENT, LoadFile );
+		swap_shorts(Segments[segnum].verts,MAX_VERTICES_PER_SEGMENT);
 		for (i=0; i<MAX_VERTICES_PER_SEGMENT; i++)
 			if ((ushort)Segments[segnum].verts[i] >= Num_vertices)
 				Error( "Segment %d has bad vertex %d.", segnum, Segments[segnum].verts[i] );
@@ -351,6 +357,7 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 			cfread( &Segments[segnum].matcen_num, sizeof(ubyte), 1, LoadFile );
 			// Read short	Segments[segnum].value
 			cfread( &Segments[segnum].value, sizeof(short), 1, LoadFile );
+			Segments[segnum].value = INTEL_SHORT(Segments[segnum].value);
 		} else {
 			Segments[segnum].special = 0;
 			Segments[segnum].matcen_num = -1;
@@ -359,6 +366,7 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 
 		// Read fix	Segments[segnum].static_light (shift down 5 bits, write as short)
 		cfread( &temp_ushort, sizeof(temp_ushort), 1, LoadFile );
+		temp_ushort = INTEL_SHORT(temp_ushort);
 		Segments[segnum].static_light	= ((fix)temp_ushort) << 4;
 		//cfread( &Segments[segnum].static_light, sizeof(fix), 1, LoadFile );
 	
@@ -386,6 +394,7 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 			if ( (Segments[segnum].children[sidenum]==-1) || (Segments[segnum].sides[sidenum].wall_num!=-1) )	{
 				// Read short Segments[segnum].sides[sidenum].tmap_num;
 				cfread( &temp_ushort, sizeof(ushort), 1, LoadFile );
+				temp_ushort = INTEL_SHORT(temp_ushort);
 
 				Segments[segnum].sides[sidenum].tmap_num = temp_ushort & 0x7fff;
 				if (Segments[segnum].sides[sidenum].tmap_num >= NumTextures)
@@ -396,6 +405,7 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 				else {
 					// Read short Segments[segnum].sides[sidenum].tmap_num2;
 					cfread( &Segments[segnum].sides[sidenum].tmap_num2, sizeof(short), 1, LoadFile );
+					Segments[segnum].sides[sidenum].tmap_num2 = INTEL_SHORT(Segments[segnum].sides[sidenum].tmap_num2);
 					if ((Segments[segnum].sides[sidenum].tmap_num2 & 0x3fff) >= NumTextures)
 						Segments[segnum].sides[sidenum].tmap_num2 = 0;
 				}
@@ -403,10 +413,13 @@ int load_mine_data_compiled_new(CFILE *LoadFile)
 				// Read uvl Segments[segnum].sides[sidenum].uvls[4] (u,v>>5, write as short, l>>1 write as short)
 				for (i=0; i<4; i++ )	{
 					cfread( &temp_short, sizeof(short), 1, LoadFile );
+					temp_short = INTEL_SHORT(temp_short);
 					Segments[segnum].sides[sidenum].uvls[i].u = ((fix)temp_short) << 5;
 					cfread( &temp_short, sizeof(short), 1, LoadFile );
+					temp_short = INTEL_SHORT(temp_short);
 					Segments[segnum].sides[sidenum].uvls[i].v = ((fix)temp_short) << 5;
 					cfread( &temp_ushort, sizeof(temp_ushort), 1, LoadFile );
+					temp_ushort = INTEL_SHORT(temp_ushort);
 					Segments[segnum].sides[sidenum].uvls[i].l = ((fix)temp_ushort) << 1;
 					//cfread( &Segments[segnum].sides[sidenum].uvls[i].l, sizeof(fix), 1, LoadFile );
 				}	
