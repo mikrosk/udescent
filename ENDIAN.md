@@ -23,7 +23,7 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 - yes: converted, and the code named in "Used in" ran with it in the game on m68k
 - unused: converted, but nothing in the game uses the value
 
-## Files and memory: 93 places, 62 confirmed
+## Files and memory: 93 places, 74 confirmed
 
 ### 2d/font.c
 
@@ -158,19 +158,19 @@ E120, fields nothing uses: hit_points, interval, segnum
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E240 |  943 | nd_write_short(), all callers                      |                         | no        |
-| E241 |  948 | nd_write_int(), all callers                        |                         | no        |
-| E242 |  959 | nd_write_fix(), all callers                        |                         | no        |
-| E243 |  964 | nd_write_fixang(), all callers                     |                         | no        |
-| E244 | 1018 | nd_read_short(), all callers                       |                         | no        |
-| E245 | 1023 | nd_read_int(), all callers                         |                         | no        |
-| E246 | 1036 | nd_read_fix(), all callers                         |                         | no        |
-| E247 | 1041 | nd_read_fixang(), all callers                      |                         | no        |
-| E248 | 1101 | signature: short read into an int                  |                         | no        |
-| E249 | 1157 | lifeleft: byte read into a fix                     |                         | no        |
-| E250 | 1985 | N_players: byte read into an int                   |                         | no        |
-| E251 | 2964 | N_players: byte read into an int                   |                         | no        |
-| D1   | 3676 | last_frame_length short (debug builds)             |                         | no        |
+| E240 |  943 | nd_write_short(), all callers                      | main/ai.c:990           | yes       |
+| E241 |  948 | nd_write_int(), all callers                        | main/gameseq.c:532      | yes       |
+| E242 |  959 | nd_write_fix(), all callers                        | main/ai.c:3076          | yes       |
+| E243 |  964 | nd_write_fixang(), all callers                     | main/newdemo.c:1270     | yes       |
+| E244 | 1018 | nd_read_short(), all callers                       | main/ai.c:990           | yes       |
+| E245 | 1023 | nd_read_int(), all callers                         | main/gameseq.c:532      | yes       |
+| E246 | 1036 | nd_read_fix(), all callers                         | main/ai.c:3076          | yes       |
+| E247 | 1041 | nd_read_fixang(), all callers                      | main/newdemo.c:1270     | yes       |
+| E248 | 1101 | signature: short read into an int                  | main/ai.c:1611          | yes       |
+| E249 | 1157 | lifeleft: byte read into a fix                     | main/fireball.c:378     | yes       |
+| E250 | 1985 | N_players: byte read into an int                   | main/game.c:1606        | yes       |
+| E251 | 2964 | N_players: byte read into an int                   | main/game.c:1606        | yes       |
+| D1   | 3676 | last_frame_length short (debug builds)             | main/newdemo.c:3692     | no        |
 
 ### main/piggy.c
 

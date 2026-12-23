@@ -755,6 +755,7 @@ static char rcsid[] = "$Id: newdemo.c 2.7 1995/05/26 16:16:06 john Exp $";
 #include "mission.h"
 #include "piggy.h"
 #include "textures.h"
+#include "byteswap.h"
 
 //#include "nocfile.h"
 
@@ -946,11 +947,13 @@ static void nd_write_byte(byte b)
 
 static void nd_write_short(short s)
 {
+	s = INTEL_SHORT(s);
 	newdemo_write(&s, 2, 1);
 }
 
 static void nd_write_int(int i)
 {
+	i = INTEL_INT(i);
 	newdemo_write(&i, 4, 1);
 }
 
@@ -962,11 +965,13 @@ static void nd_write_string(char *str)
 
 static void nd_write_fix(fix f)
 {
+	f = INTEL_INT(f);
 	newdemo_write(&f, sizeof(fix), 1);
 }
 
 static void nd_write_fixang(fixang f)
 {
+	f = INTEL_SHORT(f);
 	newdemo_write(&f, sizeof(fixang), 1);
 }
 
@@ -1022,11 +1027,13 @@ static void nd_read_byte(void *b)
 static void nd_read_short(short *s)
 {
 	newdemo_read(s, 2, 1);
+	*s = INTEL_SHORT(*s);
 }
 
 static void nd_read_int(int *i)
 {
 	newdemo_read(i, 4, 1);
+	*i = INTEL_INT(*i);
 }
 
 static void nd_read_string(char *str, int size)
@@ -1046,11 +1053,13 @@ static void nd_read_string(char *str, int size)
 static void nd_read_fix(fix *f)
 {
 	newdemo_read(f, sizeof(fix), 1);
+	*f = INTEL_INT(*f);
 }
 
 static void nd_read_fixang(fixang *f)
 {
 	newdemo_read(f, sizeof(fixang), 1);
+	*f = INTEL_SHORT(*f);
 }
 
 static void nd_read_vector(vms_vector *v)
@@ -1097,6 +1106,9 @@ object *prev_obj=NULL;		//ptr to last object read in
  	
 void nd_read_object(object *obj)
 {
+	ushort signature;
+	ubyte life;
+
 	memset(obj, 0, sizeof(object));
 
 /*
@@ -1110,7 +1122,8 @@ void nd_read_object(object *obj)
 
 	nd_read_byte(&(obj->id));
 	nd_read_byte(&(obj->flags));
-	nd_read_short((short *)&(obj->signature));
+	nd_read_short((short *)&signature);
+	obj->signature = signature;
 	nd_read_shortpos(obj);
 
 	if ((obj->type == OBJ_ROBOT && obj->id >= N_robot_types) ||
@@ -1175,8 +1188,8 @@ void nd_read_object(object *obj)
 	if ((obj->type == OBJ_WEAPON) && (obj->render_type == RT_WEAPON_VCLIP))
 		nd_read_fix(&(obj->lifeleft));
 	else {
-		nd_read_byte((ubyte *)&(obj->lifeleft));
-		obj->lifeleft = (fix)((int)obj->lifeleft << 12);
+		nd_read_byte(&life);
+		obj->lifeleft = (fix)((int)life << 12);
 	}
 
 #ifndef SHAREWARE
@@ -2019,7 +2032,8 @@ int newdemo_read_demo_start(int rnd_demo)
 	if (Newdemo_game_mode & GM_MULTI) {
 
 		multi_new_game();
-		nd_read_byte((byte *)&N_players);
+		nd_read_byte(&c);
+		N_players = c;
 		if (N_players > MAX_PLAYERS) {
 			nm_messagebox(NULL, 1, TXT_OK, "%s %s", TXT_CANT_PLAYBACK, TXT_DEMO_CORRUPT);
 			return 1;
@@ -3063,7 +3077,8 @@ void newdemo_goto_end()
 	}
 
 	if (Newdemo_game_mode & GM_MULTI) {
-		nd_read_byte((byte *)&N_players);
+		nd_read_byte(&bbyte);
+		N_players = (ubyte)bbyte;
 		if (N_players > MAX_PLAYERS) {
 			nm_messagebox(NULL, 1, TXT_OK, "%s %s", TXT_CANT_PLAYBACK, TXT_DEMO_CORRUPT);
 			newdemo_stop_playback();
@@ -3800,6 +3815,7 @@ void newdemo_strip_frames(char *outname, int bytes_to_strip)
 		fwrite(buf, 1, read_elems, outfile);
 	fseek(outfile, stop_loc, SEEK_SET);
 	fseek(outfile, 1, SEEK_CUR);
+	last_frame_length = INTEL_SHORT(last_frame_length);
 	fwrite(&last_frame_length, 2, 1, outfile);
 	fclose(outfile);
 	newdemo_stop_playback();
