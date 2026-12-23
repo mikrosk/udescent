@@ -40,11 +40,12 @@ asm_tmap_scanline_lin:
 
 	muls.l	bytes_per_row,%d0
 	move.l	write_buffer,%a1
-	add.l	%d0,%a1
 	move.l	fx_xleft,%d1
-	ble.s	xleft_ok
-	add.l	%d1,%a1
+	bpl.s	xleft_ok
+	moveq	#0,%d1
 xleft_ok:
+	add.l	%d0,%a1
+	add.l	%d1,%a1
 
 | set d2 = # of iterations
 	move.l	fx_xright,%d2
@@ -93,10 +94,10 @@ ok_to_do:
 | a0	read address
 | a1	write address
 
+	addq.l	#1,%d2			| the last pixel is drawn as well
 	tst.l	Transparency_on
-	bne.s	transparent_texture
+	bne.s	loop2
 
-	addq.l	#1,%d2
 	cmp.l	#num_iters,%d2
 	ble.s	loop1
 	move.l	#num_iters,%d2
@@ -113,9 +114,7 @@ loop1:	move.l	%d1,%d3			| get v coordinate
 	bne.s	loop1
 	bra.s	none_to_do
 
-transparent_texture:
-	tst.l	%d2
-	beq.s	none_to_do
+| if texture map has transparency, use this code.
 loop2:	move.l	%d1,%d3			| get v coordinate
 	move.l	%d0,%d4			| get u coordinate
 	lsr.l	%d6,%d3

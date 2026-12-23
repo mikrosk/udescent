@@ -96,10 +96,10 @@ c1_16:	.single	0r0.0625
 | get the integer by using bits 8-15 in the index
 	.macro	GET_DL_DX
 	move.l	fx_dl_dx,%d5
-	asr.l	#8,%d5
 	bpl.s	.Ldl_dx_ok\@
-	addq.l	#1,%d5			| round towards 0 for negative deltas
+	add.l	#255,%d5		| round towards 0 for negative deltas
 .Ldl_dx_ok\@:
+	asr.l	#8,%d5
 	move.l	%d5,%a3
 	.endm
 
@@ -190,7 +190,7 @@ c1_16:	.single	0r0.0625
 
 | The last pair of a chunk, then CHUNK_UV, NEXT_UVZ and INDEX2 for the next one.
 |
-| hold, lit and level contain them in the order which takes the fewest cycles on a 68060.
+| end, lit and level contain them in the order which takes the fewest cycles on a 68060.
 | lit and level also set d5 to the bits which differ between the light of the first and
 | the last pixel of the next chunk.
 	.macro	LAST_plain
@@ -207,58 +207,57 @@ c1_16:	.single	0r0.0625
 	INDEX2
 	.endm
 
-	.macro	LAST_hold
+	.macro	LAST_end
 	move.l	%d1,%d5
+	move.l	%a6,%d0
+	add.l	%a3,%d1
+	move.l	%d1,%d3
 	move.b	(%a0,%d4.w),%d5
+	move.l	QV(%sp),%a6
 	move.l	%a5,%d4
 	move.b	(%a0,%d7.w),%d3
-	move.l	%a6,%d0
-	move.l	QV(%sp),%a6
 	move.l	%a6,%d7
 	sub.l	%d0,%d7
-	move.l	QU(%sp),%a5
 	lsl.l	#6,%d0
 	lsl.l	#2,%d7
-	cmp.b	#255,%d5
-	beq.s	.Lskip1\@
-	move.b	(%a1,%d5.w),%d5
-	add.l	%a3,%d1
-	move.b	%d5,(%a2)
-.Lskip1\@:
-	move.l	%d1,%d5
+	move.l	QU(%sp),%a5
 	lsl.l	%d2,%d0
-	move.b	%d3,%d5
-	lsl.l	%d2,%d7
 	cmp.b	#255,%d3
-	beq.s	.Lskip2\@
-	move.b	(%a1,%d5.w),%d5
-	add.l	%a3,%d1
-	move.b	%d5,1(%a2)
-.Lskip2\@:
+	beq.s	.Lskip1\@
+	move.b	(%a1,%d3.w),%d3
+	move.b	%d3,1(%a2)
+.Lskip1\@:
 	move.l	%a5,%d3
+	lsl.l	%d2,%d7
 	sub.l	%d4,%d3
-	lsl.w	#6,%d4
 	lsl.w	#2,%d3
-	move.w	%d4,%d0
+	lsl.w	#6,%d4
 	move.w	%d3,%d7
+	move.w	%d4,%d0
+	move.l	%d0,%d4
 	move.l	DU1(%sp),%d3
 	move.l	%d7,%a4
-	move.l	%d0,%d4
-	add.l	%a4,%d0
 	rol.l	%d2,%d4
 	add.l	%d3,U1(%sp)
-	move.l	%d0,%d7
 	add.l	%a4,%d0
+	add.l	%a3,%d1
+	cmp.b	#255,%d5
+	beq.s	.Lskip2\@
+	move.b	(%a1,%d5.w),%d5
+	move.b	%d5,(%a2)
+.Lskip2\@:
+	addq.l	#2,%a2
+	lsr.w	%d6,%d4
+	move.l	%d0,%d7
+	rol.l	#6,%d4
 	rol.l	%d2,%d7
 	move.l	DV1(%sp),%d3
-	lsr.w	%d6,%d4
-	lsr.w	%d6,%d7
+	add.l	%a4,%d0
 	add.l	%d3,V1(%sp)
-	rol.l	#6,%d4
+	lsr.w	%d6,%d7
 	move.l	DZ1(%sp),%d3
-	rol.l	#6,%d7
 	add.l	%d3,Z1(%sp)
-	addq.l	#2,%a2
+	rol.l	#6,%d7
 	.endm
 
 	.macro	LAST_lit
@@ -642,7 +641,7 @@ lit_chunk:
 	bra	level_chunk
 
 do_trans1:
-	CHUNK	hold,EndOfLoop4
+	CHUNK	end,EndOfLoop4
 	bra	do_trans1
 
 EndOfLoop4:
@@ -866,13 +865,30 @@ bah_bah:
 small_z_left_over:
 	bsr	small_z_next
 	beq	none_to_do		| would be dividing by 0, so abort
-	tst.l	Lighting_on
-	beq.s	1f
+	bpl.s	small_z_positive
+
+| z went negative: step back by half, a quarter and an eighth of the chunk until it is positive again
+	move.l	DU1(%sp),%d3
+	move.l	DV1(%sp),%d7
+	move.l	DZ1(%sp),%d4
+	moveq	#NBITS-1,%d0
+1:	asr.l	#1,%d3
+	asr.l	#1,%d7
+	asr.l	#1,%d4
+	sub.l	%d3,U(%sp)
+	sub.l	%d7,V(%sp)
+	sub.l	%d4,%d5
+	bpl.s	small_z_positive
+	subq.l	#1,%d0
+	bne.s	1b
+
+small_z_positive:
 	moveq	#1<<(ZSHIFT+1),%d4
 	cmp.l	%d4,%d5
 	bge.s	1f
-	move.l	%d4,Z(%sp)
-1:	bsr	small_z_quotients
+	move.l	%d4,%d5
+1:	move.l	%d5,Z(%sp)
+	bsr	small_z_quotients
 	CHUNK_UV
 	INDEX2
 	move.l	num_left_over(%sp),%d5
@@ -888,7 +904,7 @@ small_z_draw:
 	bne.s	1f
 	PIXELS	lit
 	rts
-1:	PIXELS	hold
+1:	PIXELS	end
 	rts
 small_z_draw_nolight:
 	tst.l	Transparency_on

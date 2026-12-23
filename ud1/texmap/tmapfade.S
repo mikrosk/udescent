@@ -28,7 +28,7 @@ asm_tmap_scanline_shaded:
 | set a0 = address of first pixel to modify
 	move.l	fx_y,%d0
 	cmp.l	window_bottom,%d0
-	bcc	none_to_do
+	bhi	none_to_do
 
 	muls.l	bytes_per_row,%d0
 	move.l	write_buffer,%a0

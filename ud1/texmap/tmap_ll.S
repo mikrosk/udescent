@@ -86,12 +86,12 @@ ok_to_do:
 	lsr.l	#6,%d5			| get 6:10 int:frac delta u into low word
 	move.w	%d4,%d0			| put u coordinate in low word
 	lsl.l	%d6,%d3			| put 6:10 int:frac into high word
-	move.l	fx_dl_dx,%d4
 	move.w	%d5,%d3			| put delta u in low word
-	asr.l	#8,%d4
+	move.l	fx_dl_dx,%d4
 	bpl.s	dl_dx_ok
-	addq.l	#1,%d4			| round towards 0 for negative deltas
+	add.l	#255,%d4		| round towards 0 for negative deltas
 dl_dx_ok:
+	asr.l	#8,%d4
 
 | lighting values are passed in fixed point, but need to be in 8 bit integer, 8 bit fraction so we can easily
 | get the integer by using bits 8-15 in the index
@@ -114,6 +114,6 @@ dl_dx_ok:
 
 do_transparency_ll:
 	INDEX2
-	PIXELS	hold
+	PIXELS	end
 	movem.l	(%sp)+,%d3-%d7/%a2-%a5
 	rts

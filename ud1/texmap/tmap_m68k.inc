@@ -18,7 +18,6 @@
 | kind	colour 255	light
 | lit	drawn		steps on every pixel
 | level	drawn		d3 and d5 contain the level, which is the same for all pixels
-| hold	skipped		steps on drawn pixels only
 | end	skipped		steps on every pixel
 | plain	drawn		none
 | trans	skipped		none
@@ -95,37 +94,6 @@
 	lsr.w	%d6,%d7
 	rol.l	#6,%d7
 	add.l	%a4,%d0
-	.endm
-
-	.macro	PAIR_hold
-	move.l	%d1,%d5
-	move.b	(%a0,%d4.w),%d5
-	move.l	%d0,%d4
-	add.l	%a4,%d0
-	rol.l	%d2,%d4
-	move.b	(%a0,%d7.w),%d3
-	move.l	%d0,%d7
-	lsr.w	%d6,%d4
-	rol.l	%d2,%d7
-	cmp.b	#255,%d5
-	beq.s	.Lskip1\@
-	move.b	(%a1,%d5.w),%d5
-	add.l	%a3,%d1
-	move.b	%d5,(%a2)
-.Lskip1\@:
-	move.l	%d1,%d5
-	rol.l	#6,%d4
-	move.b	%d3,%d5
-	lsr.w	%d6,%d7
-	cmp.b	#255,%d3
-	beq.s	.Lskip2\@
-	move.b	(%a1,%d5.w),%d5
-	add.l	%a3,%d1
-	move.b	%d5,1(%a2)
-.Lskip2\@:
-	add.l	%a4,%d0
-	rol.l	#6,%d7
-	addq.l	#2,%a2
 	.endm
 
 	.macro	PAIR_end
