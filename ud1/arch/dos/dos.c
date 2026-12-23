@@ -5,6 +5,9 @@
 #include <dirent.h>
 #include <fnmatch.h>
 #include <sys/statvfs.h>
+#ifdef __MINT__
+#include <mint/basepage.h>
+#endif
 #pragma pack(pop)
 
 #include <dos.h>
@@ -111,7 +114,12 @@ long filelength(int fd)
 
 size_t stackavail(void)
 {
+#ifdef __MINT__
+	/* the stack is above the bss section */
+	return (char *)__builtin_frame_address(0) - (_base->p_bbase + _base->p_blen);
+#else
 	return 64 * 1024;
+#endif
 }
 
 static unsigned long rand_next = 1;
@@ -263,7 +271,7 @@ static unsigned find_entry(struct find_t *f)
 		strlwr(lname);
 		if (fnmatch(f->pattern, lname, 0))
 			continue;
-		snprintf(path, sizeof(path), "%s%s", f->dir, e->d_name);
+		snprintf(path, sizeof(path), "%s%.12s", f->dir, e->d_name);
 		if (stat(path, &st) || !S_ISREG(st.st_mode))
 			continue;
 		if (n == cap) {
