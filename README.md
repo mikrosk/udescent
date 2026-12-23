@@ -1,30 +1,24 @@
 # udescent
 
-Descent 1 built from the original Parallax source, with the original assembly and a thin SDL 1.2 layer (32-bit Linux/x86).
-Known bugs are in [BUGS.md](BUGS.md).
+Descent 1 for the Atari, built from the original Parallax source with its assembly translated to the 68020 and a thin SDL 1.2
+layer. It needs a 68020, 68030, 68040 or 68060 with FPU. Known bugs are in [BUGS.md](BUGS.md).
+
+The tag `x86-final` is the last version for the PC.
 
 ## Building
 
-Debian, Ubuntu:
+`m68k-atari-mintelf-gcc` with SDL 1.2 and SDL_mixer in its sys-root (the `m68020-60/mfastcall` variant) builds
+`ud1/udescent.prg`:
 
 ```
-sudo apt install gcc-multilib libx11-dev:i386 libxext-dev:i386 libasound2-dev:i386 git curl
-```
-
-Arch, Manjaro (the `lib32` packages need the multilib repository):
-
-```
-sudo pacman -S --needed base-devel lib32-gcc-libs lib32-glibc lib32-libx11 lib32-libxext lib32-alsa-lib git curl
-```
-
-Then:
-
-```
-tools/build-sdl.sh
 make -C ud1
 ```
 
-The first build also downloads and builds JWasm. Run `ud1/udescent` from the directory with the game data.
+Run it from the directory with the game data.
+
+## Music
+
+The music goes to the MIDI port. A file `<song>.wav` beside the game data replaces a song.
 
 ## Game data
 
@@ -37,8 +31,7 @@ The registered version 1.5 is needed: `descent.hog` and `descent.pig`, upper or 
 
 ### Patching 1.0 or 1.4a to 1.5
 
-Use these two patches, one after the other (`sudo apt install dosbox unrar p7zip-full` or
-`sudo pacman -S --needed dosbox unrar 7zip`):
+Use these two patches on a PC, one after the other, with DOSBox, unrar and 7-Zip:
 
 | Patch      | From | To   |
 |------------|------|------|
