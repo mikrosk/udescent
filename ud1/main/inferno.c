@@ -828,11 +828,15 @@ int main(int argc,char **argv)
 		printf( "%s\n", TXT_COMMAND_LINE_18);
       printf( "  -DynamicSockets %s\n", TXT_SOCKET);
 		printf( "  -NoDoubleBuffer %s\n", "Use only one page of video memory" );
+		printf( "  -Fps            %s\n", "Show the frame rate" );
 		set_exit_message("");
 		return(0);
 	}
 
 	printf("\n%s\n", TXT_HELP);	
+
+	if ( FindArg( "-fps" ) )
+		framerate_on = 1;
 
 	if ( FindArg( "-autodemo" ))
 		Auto_demo = 1;

@@ -978,7 +978,6 @@ int set_screen_mode(int sm)
 	return 1;
 }
 
-#ifndef RELEASE
 fix frame_time_list[8] = {0,0,0,0,0,0,0,0};
 fix frame_time_total=0;
 int frame_time_cntr=0;
@@ -995,7 +994,7 @@ void ftoa(char *string, fix f)
 	sprintf( string, "%d.%02d", decimal, fractional );
 }
 
-show_framerate()
+void show_framerate()
 {
 	char temp[50];
 	fix rate;
@@ -1012,7 +1011,6 @@ show_framerate()
 	ftoa( temp, rate );	// Convert fixed to string
 	gr_printf(grd_curcanv->cv_w-50,grd_curcanv->cv_h-20,"FPS: %s ", temp );
 }
-#endif
 
 static int timer_paused=0;		
 
@@ -1370,10 +1368,8 @@ void game_draw_hud_stuff()
 
 	}
 
-#ifndef RELEASE
 	if (framerate_on)
 		show_framerate();
-#endif
 
 #ifndef SHAREWARE
 	if ( (Newdemo_state == ND_STATE_PLAYBACK) )

@@ -14,7 +14,7 @@ The tag `x86-final` is the last version for the PC.
 make -C ud1
 ```
 
-Run it from the directory with the game data.
+Run it from the directory with the game data. `-fps` shows the frame rate.
 
 ## Music
 
