@@ -524,56 +524,22 @@ if ( obj->rtype.pobj_info.alt_textures > 0 && obj->rtype.pobj_info.alt_textures 
 	alt_textures = multi_player_textures[obj->rtype.pobj_info.alt_textures-1];
 ```
 
-## From the comparison with D1X and our own notes: bug or not, repair or not (54)
-
-### T01. Clipping divides without an overflow check; faults only with out-of-range coordinates
-
-`3d/clipper.asm` clip_value, line 111
-
-BUGS.md section 1, found while testing the assembly fixes, open and harmless in the game as far as known: 3d/clipper.asm:107, 3d/rod.asm:315 and vecmat/vecmat.asm:389 divide without an overflow check. Faults only with coordinates outside the range the game uses (random tests). BUGS.md lists the three places in one bullet; T01, T02 and T03 are one entry per place. This entry: clipper.asm, the idiv of the macro clip_value.
-
-Ours:
-```asm
-clip_value	macro	ofs
-	mov	eax,[edi].ofs	;end
-	sub	eax,[esi].ofs	;-start
-	imul	ebx
-	idiv	ecx
-	add	eax,[esi].ofs	;+start
-	mov	[ebp].ofs,eax
-```
-
-### T05. Reads 8 bytes past the texture coordinates of a materialising robot's polygon
-
-`3d/interp.asm` morph_tmappoly, line 915
-
-BUGS.md section 1, found while testing the assembly fixes, open and harmless in the game as far as known: 3d/interp.asm:915: reads 8 bytes past the texture coordinates of a materialising robot's polygon. Our tree (reading): the triangle loop loads the u and v of the next vertex at [ebx] and 4[ebx] on every pass, also on the last one.
-
-Ours:
-```asm
-	mov	edx,[ebx]
-	mov	morph_uvls+24,edx
-	mov	edx,4[ebx]
-	mov	morph_uvls+28,edx
-	add	ebx,12
-	pop	edx
-```
+## From the comparison with D1X and our own notes: bug or not, repair or not (45)
 
 ### T02. Rod corner calculation divides without an overflow check
 
-`3d/rod.asm` calc_rod_corners, line 315
+`3d/rod.S` calc_rod_corners, line 180
 
-BUGS.md section 1, found while testing the assembly fixes, open and harmless in the game as far as known: 3d/clipper.asm:107, 3d/rod.asm:315 and vecmat/vecmat.asm:389 divide without an overflow check. Faults only with coordinates outside the range the game uses (random tests). BUGS.md lists the three places in one bullet; T01, T02 and T03 are one entry per place. This entry: rod.asm, the fixdiv by matrix_scale in calc_rod_corners.
+Found while testing the assembly fixes, harmless in the game as far as known: only coordinates outside the range the game uses reach it (random tests). A quotient of more than 32 bits gives the largest number of its sign; on a 68040 without a floating-point support package it raises an exception. T03 is the same in vm_vec_scale2.
 
 Ours:
 ```asm
-;unscale for aspect
-	mov	eax,delta_vec.x
-	fixdiv	matrix_scale.x
-	mov	delta_vec.x,eax
-	mov	eax,delta_vec.y
-	fixdiv	matrix_scale.y
-	mov	delta_vec.y,eax
+|unscale for aspect
+	move.l	p3_x(%a5),%d0
+	sub.l	p3_x(%a6),%d0
+	move.l	v_x(%a3),%d1
+	fixdiv	%d0,%d1,%d2
+	move.l	%d0,v_x(%a2)
 ```
 
 ### G19. Random numbers: own copy of the Watcom generator, same sequence as DOS
@@ -640,7 +606,7 @@ Ours:
 
 `arch/sdl/timer.c` timer_get_fixed_seconds, line 105 · source: D1X bugfix
 
-The frame time comes from SDL_GetTicks, so it is quantised to 1 ms; the original read the 1.19 MHz timer. At high frame rates the physics step gets a coarse value (at 200 fps, 5 ms give or take 1 ms). The clock still wraps after about 9 hours, as in the original. (Engine, D1X `../tar/d1x-20030225/d1x/arch/sdl/timer.c:6`, confidence high) Our tree: arch/sdl/timer.c counts 1.19 MHz pulses from clock_gettime(CLOCK_MONOTONIC) (millisecond SDL_GetTicks only as a fallback without CLOCK_MONOTONIC) and converts them to fixed seconds, so frame time is not quantised to 1 ms. The D1X arch/sdl/timer.c does not exist in our tree.
+The frame time comes from SDL_GetTicks, so it is quantised to 1 ms; the original read the 1.19 MHz timer. At high frame rates the physics step gets a coarse value (at 200 fps, 5 ms give or take 1 ms). The clock still wraps after about 9 hours, as in the original. (Engine, D1X `../tar/d1x-20030225/d1x/arch/sdl/timer.c:6`, confidence high) Our tree: arch/sdl/timer.c converts the 200 Hz system timer to 1.19 MHz pulses and these to fixed seconds, so the frame time is quantised to 5 ms. The D1X arch/sdl/timer.c does not exist in our tree.
 
 Ours:
 ```c
@@ -678,98 +644,6 @@ void video_update(void)
 		shown_retrace = n;
 		video_show();
 	}
-```
-
-### G22. C arcsine and arccosine return the wrong result for exactly -1.0
-
-`fix/fix.asm` fix_asin, line 1033 · source: D1X bugfix
-
-The original gives -90 and 180 degrees; the C version gives +90 and 0. Two exactly opposite vectors are then reported as having no angle between them. Reached from physics auto-levelling, D1X homing and pitch extraction port. (looking exactly straight up or down). atan2 is not affected. Comes from the Mac C source. Easy to correct in a (Engine, D1X `maths/fixc.c:502`, confidence high, checked) Our tree: fix_asin/fix_acos in fix.asm take the absolute value, look up the table and restore the sign afterwards, so -1.0 gives -90 degrees (original behaviour). The D1X C version does not exist in our tree.
-
-Ours:
-```asm
-	abs_eax		;get abs value
-	push	edx	;save sign
-
-	cmp	eax,10000h
-	jle	no_asin_oflow
-	mov	eax,10000h
-	pop	edx	;get sign back
-	xor	eax,edx	;make sign correct
-	sub	eax,edx
-```
-
-Proposed repair:
-```asm
-The original gives -90 and 180 degrees; the C version gives +90 and 0. Two exactly opposite vectors are then reported as having no angle between them. Reached from physics auto-levelling, D1X homing and pitch extraction port.
-```
-
-### G20. D1X assembly atan2 uses the wrong table for negative sines, up to 3 degrees off
-
-`fix/fix.asm` fix_atan2, line 1078 · source: D1X bugfix
-
-An extra sign flip makes the test compare |cos| with the signed sine, so every negative sine uses the arcsine table, which is coarse near 90 degrees. In a Python model of both versions about 3% of random inputs differ by 10 or more angle units, worst 596 units (3.3 degrees). It affects headings and pitches taken from vectors and matrices. Used by all D1X builds with assembly. Do not copy it; the original assembly and the C version are right. (Engine, D1X `maths/fix.asm:1313`, confidence high) Our tree: fix_atan2 in fix.asm compares |x| with |y| (abs_eax on both) before choosing the arcsin or arccos table, the original and correct form. The D1X fix.asm code in question does not exist in our tree.
-
-Ours:
-```asm
-	pushm	eax,ebx	;save
-	abs_eax
-	xchg	eax,ebx
-	abs_eax
-	cmp	ebx,eax	;compare x to y
-	popm	eax,ebx
-	jl	use_cos
-```
-
-Proposed repair:
-```asm
-An extra sign flip makes the test compare |cos| with the signed sine, so every negative sine uses the arcsine table, which is coarse near 90 degrees. In a Python model of both versions about 3% of random inputs differ by 10 or more angle units, worst 596 units (3.3 degrees). It affects headings and pitches taken from vectors and matrices. Used by all D1X builds with assembly. Do not copy it; the original assembly and the C version are right.
-```
-
-### G21. C atan2 uses floating point instead of the original integer square root and divide
-
-`fix/fix.asm` fix_atan2, line 1088 · source: D1X bugfix
-
-Taken from the PowerPC branch of the Mac source. Modelled over 300000 random inputs, 97% give the same angle, 3% differ by one unit and about 0.02% by 2 or more. Not noticeable in play, but not bit-exact. The integer branch is still in mac/fix/fix.c and can be used instead. (Engine, D1X `maths/fixc.c:182`, confidence high) Our tree: atan2 is assembly (fix.asm) using integer squares and quad_sqrt and an integer fixdiv, not floating point. The D1X C atan2 does not exist in our tree.
-
-Ours:
-```asm
-	imul	eax
-	xchg	eax,ebx
-	mov	ecx,edx
-	imul	eax
-	add	eax,ebx
-	adc	edx,ecx
-	call	quad_sqrt
-	mov	ecx,eax	;ecx = mag
-```
-
-Proposed repair:
-```asm
-Taken from the PowerPC branch of the Mac source. Modelled over 300000 random inputs, 97% give the same angle, 3% differ by one unit and about 0.02% by 2 or more. Not noticeable in play, but not bit-exact. The integer branch is still in mac/fix/fix.c and can be used instead.
-```
-
-### G23. C square roots are one unit smaller for values just below a perfect square
-
-`fix/fix.asm` long_sqrt, line 1233 · source: D1X bugfix
-
-After the last step the original assembly rounds up using the remainder of its final division; the C version recomputes a different remainder. Modelled on 646000 inputs, the results differ only when value+1 is a perfect square. The 64-bit version behaves the same and in addition gives garbage or never ends for lengths of 32768 units or more, because it divides with a signed routine. It shifts vector lengths by 1/65536 unit in rare cases. (Engine, D1X `maths/fixc.c:337`, confidence high) Our tree: long_sqrt and quad_sqrt in fix.asm round up with the remainder of the last division (or dx,dx / inc ax), the original behaviour. The D1X C sqrt does not exist in our tree.
-
-Ours:
-```asm
-almost_got_it:	mov	ax,bx
-	or	dx,dx	;check remainder
-	jz	got_it
-	inc	ax
-q_almost_got_it:	mov	eax,ebx
-	or	edx,edx	;check remainder
-	jz	q_got_it
-	inc	eax
-```
-
-Proposed repair:
-```asm
-After the last step the original assembly rounds up using the remainder of its final division; the C version recomputes a different remainder. Modelled on 646000 inputs, the results differ only when value+1 is a perfect square. The 64-bit version behaves the same and in addition gives garbage or never ends for lengths of 32768 units or more, because it divides with a signed routine. It shifts vector lengths by 1/65536 unit in rare cases.
 ```
 
 ### H02. Average texture colour read pixels as signed characters
@@ -1533,100 +1407,28 @@ Proposed repair:
 The default order tables rank fusion and the mega missile highest, so both can be chosen when the current weapon is empty; the vulcan is taken first if it has ammunition. In that situation the original never chooses fusion or the mega, and falls back to homing, then concussion (smart only after a mega). Weapons picked up are ranked the same way in both by default. The selection code itself is in weapon.c.
 ```
 
-### G26. C vector average rounds towards zero, original rounds down
-
-`vecmat/vecmat.asm` vm_vec_avg, line 307 · source: D1X bugfix
-
-Divide by 2 replaces an arithmetic shift, so negative odd sums differ by one unit (1/65536). Used for boss teleport points, explosion points and debris centres. No visible effect, but not bit-exact. (Engine, D1X `maths/vecmat.c:115`, confidence high) Our tree: vm_vec_avg in vecmat.asm uses sar ebx,1 (round down) for each component (original behaviour). The D1X C version does not exist in our tree.
-
-Ours:
-```asm
-	for	ofs,<x,y,z>
-	 mov	ebx,[esi].ofs
-	 add	ebx,[edi].ofs
-	 sar	ebx,1
-	 mov	[eax].ofs,ebx
-	endm
-```
-
-Proposed repair:
-```asm
-Divide by 2 replaces an arithmetic shift, so negative odd sums differ by one unit (1/65536). Used for boss teleport points, explosion points and debris centres. No visible effect, but not bit-exact.
-```
-
 ### T03. vm_vec_scale2 divides without an overflow check
 
-`vecmat/vecmat.asm` vm_vec_scale2, line 389
+`vecmat/vecmat.S` vm_vec_scale2, line 215
 
-BUGS.md section 1, found while testing the assembly fixes, open and harmless in the game as far as known: 3d/clipper.asm:107, 3d/rod.asm:315 and vecmat/vecmat.asm:389 divide without an overflow check. Faults only with coordinates outside the range the game uses (random tests). BUGS.md lists the three places in one bullet; T01, T02 and T03 are one entry per place. This entry: vecmat.asm, the idiv of vm_vec_scale2.
-
-Ours:
-```asm
-	or	ecx,ecx	; @mk, 01/04/94, prevent divide overflow
-	je	vmvs_out
-	for	ofs,<x,y,z>
-	 mov	eax,[edi].ofs
-	 imul	ebx
-	 idiv	ecx
-	 mov	[edi].ofs,eax
-	endm
-
-vmvs_out:	popm	eax,edx
-	ret
-```
-
-### G25. C dot product wraps on overflow where the original clamps
-
-`vecmat/vecmat.asm` vm_vec_dotprod, line 681 · source: D1X bugfix
-
-The assembly returns +/-32767.99 when the result does not fit; the C version returns the low bits, possibly with the wrong sign. Most callers pass normalised vectors, so it should rarely matter, but a port should add the clamp to vm_vec_dotprod. The matrix multiply and rotate did not clamp in the original either, yet the C vm_vec_rotate uses vm_vec_dotprod, so clamp only outside it. (Engine, D1X `maths/vecmat.c:190`, confidence high) Our tree: vm_vec_dotprod in vecmat.asm clamps to +/-7fffffffh on overflow (original behaviour). The D1X C version does not exist in our tree.
+Found while testing the assembly fixes, harmless in the game as far as known: only coordinates outside the range the game uses reach it (random tests). Only a divisor of 0 is tested. A quotient of more than 32 bits gives the largest number of its sign; on a 68040 without a floating-point support package it raises an exception.
 
 Ours:
 ```asm
-	sar	edx,16	;get real sign from high word
-	mov	ebx,edx
-	cdq		;get sign of our result 
-	cmp	bx,dx	;same sign?
-	je	no_oflow
-	;;debug_brk	'overflow in vm_vec_dotprod'
-	mov	eax,7fffffffh
-	or	ebx,ebx	;check desired sign
-	jns	no_oflow
-	neg	eax
-no_oflow:
+	tst.l	%d1	| @mk, 01/04/94, prevent divide overflow
+	jeq	vmvs_out
+...
+	fmul.x	%fp1,%fp0
+	move.l	\ofs(%a0),%d2
+	fdiv.x	%fp2,%fp0
+	eor.l	%d0,%d2
+	add.l	%d2,%d2
+	subx.l	%d2,%d2
+	fadd.d	fix_trunc(%d2.l*8),%fp0
+	fmove.l	%fp0,\ofs(%a0)
 ```
 
-Proposed repair:
-```asm
-The assembly returns +/-32767.99 when the result does not fit; the C version returns the low bits, possibly with the wrong sign. Most callers pass normalised vectors, so it should rarely matter, but a port should add the clamp to vm_vec_dotprod. The matrix multiply and rotate did not clamp in the original either, yet the C vm_vec_rotate uses vm_vec_dotprod, so clamp only outside it.
-```
-
-### G24. C cross-product helper shrinks tiny vectors instead of enlarging them
-
-`vecmat/vecmat.asm` check_vec, line 828 · source: D1X bugfix
-
-Before computing a surface normal, the original shifts small edge vectors left for precision; the C version shifts right. In a model, edges below 1/2 unit lose precision and edges of 1/16 unit or less give a wrong or almost zero normal. This can affect very small walls in add-on levels and polygons of robots that are just materialising. Error from the Mac source; D1X builds without assembly have it. Change the second group of >>= to <<=. (Engine, D1X `maths/vecmat.c:436`, confidence high, checked) Our tree: check_vec in vecmat.asm shifts small edge vectors left (sal) before the cross product, the original behaviour. The D1X C vecmat.c code does not exist in our tree.
-
-Ours:
-```asm
-not_too_big:	test	ebx,0ffff8000h
-	jnz	not_too_small
-check_4_up:	test	ebx,0fffff000h
-	jnz	check_2_up
-	add	cl,4
-	sal	ebx,4
-	jmp	check_4_up
-	sal	[esi].x,cl
-	sal	[esi].y,cl
-	sal	[esi].z,cl
-```
-
-Proposed repair:
-```asm
-Before computing a surface normal, the original shifts small edge vectors left for precision; the C version shifts right. In a model, edges below 1/2 unit lose precision and edges of 1/16 unit or less give a wrong or almost zero normal. This can affect very small walls in add-on levels and polygons of robots that are just materialising. Error from the Mac source; D1X builds without assembly have it. Change the second group of >>= to <<=.
-```
-
-## Plausible (73)
+## Plausible (72)
 
 ### C0054. Colour cache keeps indices of the old palette after credits switch palettes
 
@@ -1654,19 +1456,18 @@ Move 'int Num_computed_colors=0;' above gr_use_palette_table and add after the l
 
 ### C0795. Concave model polygon clipped by several screen edges can overrun Vbuf and the temp point pool
 
-`3d/clipper.asm` get_temp_point, line 86 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth cdf0d887f](https://github.com/dxx-rebirth/dxx-rebirth/commit/cdf0d887f6091193b8f7348c68c9cfaed75b3bcb)
+`3d/clipper.S` get_temp_point, line 35 · memory or data corruption · damaged or hostile file · source: [DXX-Rebirth cdf0d887f](https://github.com/dxx-rebirth/dxx-rebirth/commit/cdf0d887f6091193b8f7348c68c9cfaed75b3bcb)
 
-clip_plane writes one output entry per kept vertex and two per off-plane vertex whose neighbours are both on, with no limit on the destination list (Vbuf0/Vbuf1, 100 entries each, and it also appends two entries at [src+nverts*4]). get_temp_point takes free_points[free_point_num] with the range check only in debug builds, so past 100 live temp points it uses the dword free_point_num as a point pointer and writes p3_flags through it. A convex polygon gains at most one vertex per plane, so stock models and 3/4-vertex level sides cannot get there; it needs a concave or self-intersecting model polygon whose vertices alternate across the planes. Not settled: whether a polygon of at most 25 vertices (more already overruns point_list, BUGS.md C0005) can really pass 100 points through the four planes.
+clip_plane writes one output entry per kept vertex and two per off-plane vertex whose neighbours are both on, with no limit on the destination list (Vbuf0/Vbuf1, 100 entries each, and it also appends two entries at [src+nverts*4]). get_temp_point takes free_points[free_point_num] without a range check, so past 100 live temp points it uses the longword free_point_num as a point pointer and writes p3_flags through it. A convex polygon gains at most one vertex per plane, so stock models and 3/4-vertex level sides cannot get there; it needs a concave or self-intersecting model polygon whose vertices alternate across the planes. Not settled: whether a polygon of at most 25 vertices (more already overruns point_list, BUGS.md C0005) can really pass 100 points through the four planes.
 
 Ours:
 ```asm
-get_temp_point:	mov	ebp,free_point_num
-	mov	ebp,free_points[ebp*4]
-	inc	free_point_num
-	mov	[ebp].p3_flags,PF_TEMP_POINT	;clear proj,set temp
-...
-	mov	[edi],eax	;store in dest list
-	add	edi,4
+.macro	get_temp_point p,t
+	move.l	free_point_num,\t
+	addq.l	#1,free_point_num
+	move.l	free_points(\t\().l*4),\p
+	move.b	#PF_TEMP_POINT,p3_flags(\p)	|clear proj,set temp
+	.endm
 ```
 
 Proposed repair:
@@ -1676,25 +1477,28 @@ In get_temp_point, when free_point_num >= MAX_POINTS_IN_POLY, set a flag that ma
 
 ### C0805. Engine glow of a back-facing polygon lights the next textured polygon of the model instead
 
-`3d/interp.asm` op_tmappoly, line 315 · wrong drawing · older or shareware data · source: [DXX-Rebirth 8208ab9e5](https://github.com/dxx-rebirth/dxx-rebirth/commit/8208ab9e53b0198f08ea033b8463e1c8b39ff0a7)
+`3d/interp.S` op_tmappoly, line 287 · wrong drawing · older or shareware data · source: [DXX-Rebirth 8208ab9e5](https://github.com/dxx-rebirth/dxx-rebirth/commit/8208ab9e53b0198f08ea033b8463e1c8b39ff0a7)
 
-op_glow sets the global glow_num; op_tmappoly clears it only on the facing path (mov glow_num,-1 after using it), and only g3_draw_polygon_model's entry resets it, not op_sortnorm/op_subcall. So when the polygon after a GLOW record faces away, the next facing TMAPPOLY anywhere later in the walk gets glow_values[0] (engine_glow_value, 0.2..1.0) as its light. The Mac C original resets glow_num on every recursive entry, which limits this to the rest of one list. Simulated on the 1.5 DESCENT.PIG with all sortnorm orders: the only models with GLOW are 43 (player ship), 44 (its simpler model) and 45 (dying ship); 43 and 44 end with their glow polygons, and only model 45 drawn whole leaks (into one later polygon), but model 45 is drawn only per submodel (explode_model sets subobj_flags=1 right after switching to it), where no leak occurs. Not settled: other data versions or modified pigs.
+op_glow sets the global glow_num; op_tmappoly clears it only on the facing path (set to -1 after using it), and only g3_draw_polygon_model's entry resets it, not op_sortnorm/op_subcall. So when the polygon after a GLOW record faces away, the next facing TMAPPOLY anywhere later in the walk gets glow_values[0] (engine_glow_value, 0.2..1.0) as its light. The Mac C original resets glow_num on every recursive entry, which limits this to the rest of one list. Simulated on the 1.5 DESCENT.PIG with all sortnorm orders: the only models with GLOW are 43 (player ship), 44 (its simpler model) and 45 (dying ship); 43 and 44 end with their glow polygons, and only model 45 drawn whole leaks (into one later polygon), but model 45 is drawn only per submodel (explode_model sets subobj_flags=1 right after switching to it), where no leak occurs. Not settled: other data versions or modified pigs.
 
 Ours:
 ```asm
-	call	g3_check_normal_facing
-	jng	tmap_not_facing
+	jsr	g3_check_normal_facing
+	tst.b	%d0
+	beq	tmap_not_facing
 ...
-	mov	eax,[esi+eax*4]
-	mov	glow_num,-1
+	move.l	(%a0,%d0.l*4),%d0
+	moveq	#-1,%d1
+	move.l	%d1,glow_num
 ...
-;op_sortnorm/op_subcall: call_next without resetting glow_num
+|op_sortnorm, op_subcall: the lists they call start without resetting glow_num
 ```
 
 Proposed repair:
 ```asm
-tmap_not_facing:	mov	glow_num,-1	;a glow applies to the next polygon only
-	mov	ebx,ecx
+tmap_not_facing:
+	moveq	#-1,%d1
+	move.l	%d1,glow_num	|a glow applies to the next polygon only
 ```
 
 ### C0393. Level sounds started during level load use the previous level's viewer index
@@ -2229,11 +2033,11 @@ Proposed repair:
 Without NDEBUG guard: if no RobotCenters[j].fuelcen_num == i for j < Num_robot_centers, set Station[i].Lives = 0.
 ```
 
-### C0280. Nearly parallel edge and move: fixdiv overflow, SIGFPE crash in collision test
+### C0280. Nearly parallel edge and move: fixdiv overflow in collision test
 
 `main/fvi.c` check_line_to_line, line 544 · crash or hang · third-party levels or missions
 
-oflow_check (arch/x86/inline.asm) returns true when |a|*|b| >= 2^47, i.e. it tests whether fixmul(a,b) overflows. check_line_to_line uses it before fixdiv(d,cross_mag2), whose idiv overflows when |d| >= 32768*cross_mag2. With both vectors normalised (special_check_line_to_face, active because NEW_FVI_STUFF is 1), t = in-plane offset / sin(angle); cross_mag2 is 0 below about 0.22 degrees (caught), so an overflow needs |t| >= 32768 units with an in-plane offset of about 128 units or more between the edge line and the move line. Then oflow_check passes, idiv raises #DE and the program dies (no SIGFPE handler in arch/). Guess from the arithmetic: needs segments/faces of roughly 128 units or more; whether a stock level has them was not checked.
+oflow_check (2d/inline.S) returns true when |a|*|b| >= 2^47, i.e. it tests whether fixmul(a,b) overflows. check_line_to_line uses it before fixdiv(d,cross_mag2), whose quotient does not fit when |d| >= 32768*cross_mag2. With both vectors normalised (special_check_line_to_face, active because NEW_FVI_STUFF is 1), t = in-plane offset / sin(angle); cross_mag2 is 0 below about 0.22 degrees (caught), so an overflow needs |t| >= 32768 units with an in-plane offset of about 128 units or more between the edge line and the move line. Then oflow_check passes and the quotient gives the largest number of its sign; on a 68040 without a floating-point support package it raises an exception. The largest number does no harm: the caller drops a move parameter outside of the move and limits the edge parameter to the edge. Guess from the arithmetic: needs segments/faces of roughly 128 units or more; whether a stock level has them was not checked.
 
 Ours:
 ```c
@@ -2637,7 +2441,7 @@ saved_player = Players[Player_num];
 
 `main/newdemo.c` interpolate_frame, line 3032 · crash or hang · demo file · source: [DXX-Rebirth e5cc87f4a](https://github.com/dxx-rebirth/dxx-rebirth/commit/e5cc87f4a2578ec5cf61763fb1a44c003ce661d7)
 
-fixdiv is the raw shl/idiv pragma (fix/fix.h), no guard. In INTERPOLATE playback newdemo_playback_one_frame sets d_recorded = nd_recorded_total - nd_playback_total, which is below FrameTime and may be 0 or negative. Normally the while loop adds recorded frame times until the difference is >= FrameTime, so d_recorded > 0 at the call. When the first frame read in that loop changes the level (multi-level demo) or malloc fails, the loop breaks before adding anything and interpolate_frame gets the raw difference: exactly 0 raises #DE (SIGFPE); a negative value gives a negative, unclamped factor that moves objects backwards for one frame. Not settled: how often the difference is exactly 0 (fix units of 1/65536 s) at a level change.
+fixdiv (fix/fix.h) has no guard. In INTERPOLATE playback newdemo_playback_one_frame sets d_recorded = nd_recorded_total - nd_playback_total, which is below FrameTime and may be 0 or negative. Normally the while loop adds recorded frame times until the difference is >= FrameTime, so d_recorded > 0 at the call. When the first frame read in that loop changes the level (multi-level demo) or malloc fails, the loop breaks before adding anything and interpolate_frame gets the raw difference: exactly 0 gives the factor F1_0, except on a 68040 without a floating-point support package, where it raises an exception; a negative value gives a negative, unclamped factor that moves objects backwards for one frame. Not settled: how often the difference is exactly 0 (fix units of 1/65536 s) at a level change.
 
 Ours:
 ```c
@@ -2918,7 +2722,7 @@ if (obj==ConsoleObject && <velocity 0> && <thrust non-zero> &&
 
 `main/physics.c` phys_apply_force, line 1169 · crash or hang · third-party levels or missions · source: DXX-Rebirth, current code
 
-fixdiv is a bare idiv (fix.h / arch/x86/inline.asm), so mass 0 raises a divide error (SIGFPE). obj_create sets mass 0 for MT_PHYSICS objects; robots, debris, powerups, weapons and the player get a mass afterwards, robots from Robot_info, so stock levels do not reach it. Level objects that are not robots keep the mass read from the file (gamesave.c read_fix); a reactor or clutter object stored with MT_PHYSICS and mass 0 is passed to phys_apply_force by bump_two_objects/bump_this_object when the player rams it. Whether any shipped or third-party level contains such an object is not known.
+fixdiv (fix/fix.h) has no guard: for mass 0 it gives the largest number of its sign; on a 68040 without a floating-point support package it raises an exception. The object then flies off with 32768 times the force as its speed. obj_create sets mass 0 for MT_PHYSICS objects; robots, debris, powerups, weapons and the player get a mass afterwards, robots from Robot_info, so stock levels do not reach it. Level objects that are not robots keep the mass read from the file (gamesave.c read_fix); a reactor or clutter object stored with MT_PHYSICS and mass 0 is passed to phys_apply_force by bump_two_objects/bump_this_object when the player rams it. Whether any shipped or third-party level contains such an object is not known.
 
 Ours:
 ```c
@@ -3263,45 +3067,22 @@ else
 (at all 4 places in ntexture_map_lighted, 4 in ntexture_map_lighted_linear, 4 in texture_map_flat)
 ```
 
-### C0814. Perspective mapper divides by the span's start z unchecked: z 0 traps (SIGFPE)
+### C0816. Exit flythrough through degenerate segments extracts angles from an unset matrix
 
-`texmap/tmap_per.asm` asm_tmap_scanline_per_, line 258 · crash or hang · third-party levels or missions · source: [Chocolate Descent 2ebb26141](https://github.com/InsanityBringer/ChocolateDescent/commit/2ebb261411f6111b0f1c06ff3be3dab8167eaed2)
+`vecmat/vecmat.S` vm_extract_angles_matrix, line 1031 · crash or hang · third-party levels or missions
 
-ecx = _fx_z (zleft from ntexture_map_lighted) is used by idiv for the first pixel in tmap_loop0, NotDwordAligned1, NotDwordAligned1_nolight and the initial U0/V0 division at DwordAligned1; the 'je _div_0_abort' test only follows the first add of _fx_dz_dx. zleft starts at a vertex z (fixdiv(12.0, depth), at least 1 raw unit) and is stepped by dz_dy = fixmul(dz, recip_dy), which rounds down, so on an edge running from near to far it can undershoot the far vertex by up to one raw unit per row and reach 0. That needs the far vertex's raw z below the edge height in rows, i.e. a vertex more than about 4000 units away (raw z < 200) on a tall edge of a face that is still within Max_perspective_depth (at most 8 segments) of the viewer. Not settled: whether any level, stock or custom with very long segments, produces such a face; stock segments make it practically impossible.
-
-Ours:
-```asm
-	mov	ecx,_fx_z
-...
-tmap_loop0:
-	mov	eax, ebp	; get v
-	mov	edx, eax
-	sar	edx, 31
-	idiv	ecx	; eax = (v/z)
-```
-
-Proposed repair:
-```asm
-	mov	ecx,_fx_z
-	test	ecx,ecx
-	jle	_none_to_do	; z 0 or wrapped: nothing sensible to draw
-```
-
-### C0816. Exit flythrough through degenerate segments extracts angles from an unset matrix: divide trap
-
-`vecmat/vecmat.asm` vm_extract_angles_matrix, line 1537 · crash or hang · third-party levels or missions
-
-vm_extract_angles_matrix divides with the raw fixdiv macro (shl/sar + idiv), which raises #DE (SIGFPE, game ends) when the quotient does not fit 32 bits. For any matrix the first division is harmless: the divisor is the larger of |sin h|,|cos h| (>= 0.707) of the heading taken from the same fvec, so the quotient is the horizontal length of fvec; it overflows only for |fvec| >= 32768. The second pair, m4/cp and m5/cp, overflows when cp is small against m4/m5. do_endlevel_flythrough passes dest_orient, a local that vm_vector_2_matrix leaves untouched when headvec (centre of the next segment minus centre of the current one) is zero (bad_vector returns without writing). Stack garbage there can exceed both limits. Not settled: whether a level can have two connected exit-path segments with the same centre (only broken custom levels) and what the stack holds at that point.
+vm_extract_angles_matrix divides with the fixdiv macro, which has no guard: a quotient of more than 32 bits gives the largest number of its sign; on a 68040 without a floating-point support package it raises an exception. For any matrix the first division is harmless: the divisor is the larger of |sin h|,|cos h| (>= 0.707) of the heading taken from the same fvec, so the quotient is the horizontal length of fvec; it overflows only for |fvec| >= 32768. The second pair, m4/cp and m5/cp, overflows when cp is small against m4/m5. do_endlevel_flythrough passes dest_orient, a local that vm_vector_2_matrix leaves untouched when headvec (centre of the next segment minus centre of the current one) is zero (bad_vector returns without writing). Stack garbage there can exceed both limits. Not settled: whether a level can have two connected exit-path segments with the same centre (only broken custom levels) and what the stack holds at that point.
 
 Ours:
 ```asm
-get_cosp:	fixdiv	ebx	;cp = chcp / ch
+get_cosp:
+	fixdiv	%d0,%d1,%d2	|cp = chcp / ch
 ...
-	mov	eax,[esi].m4	;m4 = sbcp
-	fixdiv	ecx	;get sb
-	mov	ebx,eax	;save sb
-	mov	eax,[esi].m5	;get cbcp
-	fixdiv	ecx	;get cb
+	move.l	m4(%a3),%d1	|m4 = sbcp
+	fixdiv	%d1,%d3,%d2	|get sb
+
+	move.l	m5(%a3),%d0	|get cbcp
+	fixdiv	%d0,%d3,%d2	|get cb
 ```
 
 Proposed repair:
@@ -3309,6 +3090,22 @@ Proposed repair:
 endlevel.c do_endlevel_flythrough: start from a valid matrix, so a zero headvec keeps the old orientation:
 	vms_matrix dest_orient = obj->orient;
 ```
+
+## Faults the assembly of this tree does not have (11)
+
+Open or undecided for the PC version (tag x86-final), looked up in the .S files.
+
+- T01 `3d/clipper.S` clip_value: Clipping divides without an overflow check. The quotient is compared with the 32-bit range first, and the largest number of its sign is taken if it does not fit.
+- T05 `3d/interp.S` morph_tmappoly: Reads 8 bytes past the texture coordinates of a materialising robot's polygon. The loop reads the coordinates of a vertex when its triangle is drawn, so nothing is read after the last one.
+- T07 `fix/fix.S` fix_asin, fix_acos: Arcsine and arccosine of 0x80000000 read outside of the table. The limit is an unsigned compare, so the value is taken as -1.0.
+- G20 `fix/fix.S` fix_atan2: D1X assembly atan2 uses the wrong table for negative sines. The absolute values of sine and cosine are compared, as in the original.
+- G21 `fix/fix.S` fix_atan2: D1X's C atan2 uses floating point and differs from the original in 3% of the cases. fix.S uses the FPU too, but rounds as the integer code of the original does.
+- G22 `fix/fix.S` fix_asin, fix_acos: D1X's C version returns the wrong result for exactly -1.0. fix.S returns -90 and 180 degrees, as the original.
+- G23 `fix/fix.S` long_sqrt, quad_sqrt: D1X's C square roots are one unit smaller for values just below a perfect square. fix.S rounds these up, as the original.
+- G24 `vecmat/vecmat.S` check_vec: D1X's C version shrinks tiny vectors instead of enlarging them. vecmat.S shifts them left, as the original.
+- G25 `vecmat/vecmat.S` vm_vec_dotprod: D1X's C dot product wraps on overflow. vecmat.S returns 0x7fffffff or -0x7fffffff, as the original.
+- G26 `vecmat/vecmat.S` vm_vec_avg: D1X's C vector average rounds towards zero. vecmat.S rounds down, as the original.
+- C0814 `texmap/tmap_per.S` asm_tmap_scanline_per: The perspective mapper divides by the span's start z unchecked. A span which starts at z = 0 is not drawn.
 
 ## Judged not to be bugs (134)
 
@@ -3335,10 +3132,10 @@ One line each with the reason.
 - C0057 `2d/palette.c` gr_use_palette_table: Palette file size only checked by a compiled-out Assert. cfread reads at most the fixed 768+8704 bytes into the static arrays, so a short or long palette file only gives wrong colours (the rest keeps the previous palette), with no out of bounds access. (source: [DXX-Rebirth 372ab2a8d](https://github.com/dxx-rebirth/dxx-rebirth/commit/372ab2a8ddbae9b929ae72207d4059955c5f0575))
 - C0055 `2d/palette.c` gr_find_closest_color: Closest colour search never returns palette index 254. Index 254 is the super-transparent colour (bitmap.c maps super_transparent_color to 254, texmerge.c skips c==254), so excluding it from remapping is intended; returning 254 would punch holes into overlay textures. (source: DXX-Rebirth, current code)
 - C0059 `2d/pcx.c` pcx_errormsg: pcx_errormsg walks past the message list for a large error number. The highest code is PCX_ERROR_MEMORY (7), which lands on the array's implicit final NUL inside pcx_error_messages (an empty message), so no code reaches past the array. (source: [DXX-Rebirth f6125b5f2](https://github.com/dxx-rebirth/dxx-rebirth/commit/f6125b5f2d8e0fb142d8b29f365fe476d4a28341))
-- C0014 `3d/points.asm` g3_code_point: Point exactly 32768.0 units behind the eye not coded as behind. Needs a rotated z of exactly 0x80000000; stock levels stay within 2338 units of the origin and at such distances the rotation itself already overflows, so the single value is not a separate fault. (source: [Chocolate Descent c5904b668](https://github.com/InsanityBringer/ChocolateDescent/commit/c5904b668abc835f7e0ec7dfcea3881fb9ad1634))
-- C0015 `3d/setup.asm` g3_end_frame: Temporary clip points are never reset between frames. Only matters if a path leaks temporary points; the leaks found (A02-A07 in BUGS.md) are fixed and the finder names no remaining one. (source: [DXX-Rebirth cdf0d887f](https://github.com/dxx-rebirth/dxx-rebirth/commit/cdf0d887f6091193b8f7348c68c9cfaed75b3bcb))
-- C0016 `arch/x86/inline.asm` fixdiv: fixdiv/fixmuldiv trap on a zero divisor or oversized quotient. Not a fault by itself and the same as the DOS build (MAP.md M03); a finding needs a caller that can pass such values, and those are judged at their call sites. (source: [DXX-Rebirth f34a57f3f](https://github.com/dxx-rebirth/dxx-rebirth/commit/f34a57f3f7d712cc6c471384aac7fedd437d5395))
-- C0810 `fix/fix.asm` fix_acos: fix_acos/fix_asin index far before the table for input 0x80000000. Every caller passes a value bounded near +-1.0: fix_atan2 divides the smaller component by the magnitude, vm_vec_delta_ang normalizes both vectors, vm_extract_angles_vector normalizes first, and the only _norm/_normalized users (digi.c with vm_vec_normalized_dir_quick, physics.c via vm_vec_delta_ang) give dot products or components of (near) unit vectors, so 0x80000000 cannot arrive; larger values are clamped by the existing jle.
+- C0014 `3d/points.S` g3_code_point: Point exactly 32768.0 units behind the eye not coded as behind. Needs a rotated z of exactly 0x80000000; stock levels stay within 2338 units of the origin and at such distances the rotation itself already overflows, so the single value is not a separate fault. (source: [Chocolate Descent c5904b668](https://github.com/InsanityBringer/ChocolateDescent/commit/c5904b668abc835f7e0ec7dfcea3881fb9ad1634))
+- C0015 `3d/setup.S` g3_end_frame: Temporary clip points are never reset between frames. Only matters if a path leaks temporary points; the leaks found (A02-A07 in BUGS.md) are fixed and the finder names no remaining one. (source: [DXX-Rebirth cdf0d887f](https://github.com/dxx-rebirth/dxx-rebirth/commit/cdf0d887f6091193b8f7348c68c9cfaed75b3bcb))
+- C0016 `fix/fix.h` fixdiv: fixdiv/fixmuldiv have no guard against a zero divisor or oversized quotient. The PC version stops there; here the result is the largest number of its sign, except on a 68040 without a floating-point support package, which raises an exception. Not a fault by itself; a finding needs a caller that can pass such values, and those are judged at their call sites. (source: [DXX-Rebirth f34a57f3f](https://github.com/dxx-rebirth/dxx-rebirth/commit/f34a57f3f7d712cc6c471384aac7fedd437d5395))
+- C0810 `fix/fix.S` fix_acos: fix_acos/fix_asin index far before the table for input 0x80000000. fix.S takes the value as -1.0, see T07.
 - C0102 `main/ai.c` ai_fire_laser_at_player: abs() around the comparison in the robot lead-aim test. player_direction_vector is bpp_diff - bpp_diff, always 0, so the test is true with either abs placement and moving the parentheses changes nothing; making robots really lead the player would change original gameplay. (source: [DXX-Rebirth 5c476ddcc](https://github.com/dxx-rebirth/dxx-rebirth/commit/5c476ddcc339caa6ffcc75f3c861528e05cc791f))
 - C0119 `main/ai.c` do_boss_dying_frame: Boss death end block repeats or never fires after loading a game. explode_object sets control_type = CT_NONE, so the AI and this block run only once, and GameTime is saved and restored with Boss_dying_start_time (state.c:669/873), so it does not go back after loading. (source: [DXX-Rebirth d09569b56](https://github.com/dxx-rebirth/dxx-rebirth/commit/d09569b56c5885ae39bdbf8a5536700f9942995e))
 - C0098 `main/ai.c` ai_do_actual_firing_stuff: Robot whose gun is exactly at 0,0,0 never fires. gun_point is a world position from calc_gun_point; all three 16.16 coordinates being exactly 0 is one point in space and has no practical effect, the change in Rebirth is a refactoring. (source: [DXX-Rebirth dbab38b8e](https://github.com/dxx-rebirth/dxx-rebirth/commit/dbab38b8eada155abf3b154a3cea683a4a9c7f6c))
@@ -3436,22 +3233,22 @@ One line each with the reason.
 - C0771 `main/wall.c` wall_frame_process: Waiting door may lack the WALL_DOOR_OPENED flag in netgames. WALL_DOOR_WAITING is only set by do_door_open() after it has set WALL_DOOR_OPENED (i > n/2 comes before i >= n-1 for any clip of 2 or more frames), and a lost open packet leaves the door CLOSED, not WAITING; the D2 fallback has no counterpart cause in our code. (source: [DXX-Rebirth 387645f7c](https://github.com/dxx-rebirth/dxx-rebirth/commit/387645f7c861e9dad5d517bb5f0ac291c4b3a258))
 - C0785 `main/weapon.c` auto_select_weapon: Already-selected sound repeated every frame when no primary weapon can fire. In our code auto_select_weapon(0) runs only after a shot was actually fired (laser.c:1103) or when a flare empties the energy (laser.c:873); with lasers selected and no energy the fire loop breaks before it, so the sound plays once on the shot that drains the energy, not every frame (an empty selected vulcan, Rebirth's case, is switched to lasers by the same loop). (source: [DXX-Rebirth 2e682e140](https://github.com/dxx-rebirth/dxx-rebirth/commit/2e682e140dab8bcab8573036ab949f60d8269e67))
 - C0020 `texmap/ntmap.c` draw_tmap: draw_tmap clamps z of the shared 3D point in place. Only points closer than 256/65536 units are changed, every later user clamps the same way and the clip codes were already computed, so there is no visible effect. (source: [DXX-Rebirth 84fd2b027](https://github.com/dxx-rebirth/dxx-rebirth/commit/84fd2b027a9367e3b805b535d87079694fb930bd))
-- C0025 `texmap/ntmap.c` ntexture_map_lighted: Polygon whose vertices all round to y = -1 draws a span through y_pointers[-1]. No vertex gets above row 0: the top plane is clipped last and sets z = y, so every vertex has z > 0 and y <= z, and the projection rounds y * h/2 / z towards zero.
-- C0817 `vecmat/vecmat.asm` vm_vec_delta_ang: vm_vec_delta_ang normalizes its input vectors in place. The only caller (physics.c auto-levelling) passes obj->orient.uvec and temp_matrix.uvec, both unit vectors of orientation matrices; normalizing them in place changes only rounding-sized length errors, not direction, so orthogonality and behaviour are unaffected (and it is the original DOS behaviour).
-- C0818 `vecmat/vecmat.asm` vm_vec_delta_ang: vm_vec_delta_ang reports 90 degrees for a zero-length vector. In the only caller (physics.c:383) temp_matrix is always written by vm_vector_2_matrix (a zero or parallel desired_upvec falls back to the forward-vector-only path), so a zero uvec needs a zero obj->orient.fvec or uvec, i.e. an already broken object orientation, which no code path produces. (source: [DXX-Rebirth 5e4bd5c73](https://github.com/dxx-rebirth/dxx-rebirth/commit/5e4bd5c73f24a36654038cef8cfe242bf49e0b83))
-- C0040 `vecmat/vecmat.asm` vm_extract_angles_vector: vm_extract_angles_vector leaves the angles unchanged for a zero vector. physics_turn_towards_vector returns on a null vector first, and get_angs_to_object writes into globals that keep their previous angles, so nothing uninitialised is used. (source: [DXX-Rebirth dac7f5e13](https://github.com/dxx-rebirth/dxx-rebirth/commit/dac7f5e13b838e68ee0405f9114479cb75761a5f))
-- H20 `texmap/scanline.c`: Darkening a line reads and writes the same pointer in one statement. MAP.md H20 "Darkening a line reads and writes the same pointer in one statement" (Engine, original texmap/scanline.c:72, D1X texmap/scanline.c:92, confidence high): the original C routine does "*dest++ = table[... *dest]", where the order is undefined, so a compiler may darken using the next pixel. Harmless in the original because the assembly version was used. D1X fixed it in c_tmap_scanline_shaded but added the same mistake in its own C gr_linear_darken (2d/2dsline.c:135), which draws the darkened menu boxes. Not listed in BUGS.md. Our tree: texmap/scanline.c no longer exists (removed by commit "Remove files not used by the game build"); the game uses the assembly (texmap/tmapfade.asm), and gr_linear_darken is the original inline assembly (arch/x86/inline.asm), so the fault is not in our build.
+- C0025 `texmap/ntmap.c` ntexture_map_lighted: Polygon whose vertices all round to y = -1 draws a span through y_pointers[-1]. No vertex gets above row 0: the top plane is clipped last and sets z = y, so every vertex has z > 0 and y <= z, and the projection rounds y * h/2 / z towards zero. Measured with clipper.S, points.S and draw.S: 1.6 million random polygons in five window sizes on an emulated 68030, 68040 and 68060, 774162 of them entirely in row 0, none above it.
+- C0817 `vecmat/vecmat.S` vm_vec_delta_ang: vm_vec_delta_ang normalizes its input vectors in place. The only caller (physics.c auto-levelling) passes obj->orient.uvec and temp_matrix.uvec, both unit vectors of orientation matrices; normalizing them in place changes only rounding-sized length errors, not direction, so orthogonality and behaviour are unaffected (and it is the original DOS behaviour).
+- C0818 `vecmat/vecmat.S` vm_vec_delta_ang: vm_vec_delta_ang reports 90 degrees for a zero-length vector. In the only caller (physics.c:383) temp_matrix is always written by vm_vector_2_matrix (a zero or parallel desired_upvec falls back to the forward-vector-only path), so a zero uvec needs a zero obj->orient.fvec or uvec, i.e. an already broken object orientation, which no code path produces. (source: [DXX-Rebirth 5e4bd5c73](https://github.com/dxx-rebirth/dxx-rebirth/commit/5e4bd5c73f24a36654038cef8cfe242bf49e0b83))
+- C0040 `vecmat/vecmat.S` vm_extract_angles_vector: vm_extract_angles_vector leaves the angles unchanged for a zero vector. physics_turn_towards_vector returns on a null vector first, and get_angs_to_object writes into globals that keep their previous angles, so nothing uninitialised is used. (source: [DXX-Rebirth dac7f5e13](https://github.com/dxx-rebirth/dxx-rebirth/commit/dac7f5e13b838e68ee0405f9114479cb75761a5f))
+- H20 `texmap/scanline.c`: Darkening a line reads and writes the same pointer in one statement. MAP.md H20 "Darkening a line reads and writes the same pointer in one statement" (Engine, original texmap/scanline.c:72, D1X texmap/scanline.c:92, confidence high): the original C routine does "*dest++ = table[... *dest]", where the order is undefined, so a compiler may darken using the next pixel. Harmless in the original because the assembly version was used. D1X fixed it in c_tmap_scanline_shaded but added the same mistake in its own C gr_linear_darken (2d/2dsline.c:135), which draws the darkened menu boxes. Not listed in BUGS.md. Our tree: texmap/scanline.c no longer exists (removed by commit "Remove files not used by the game build"); the game uses the assembly (texmap/tmapfade.S, and gr_linear_darken in 2d/inline.S), so the fault is not in our build.
 - H21 `2d/font.c` find_kern_entry: Text code relies on char being unsigned. Covered by the build: the Makefile compiles with -funsigned-char, which is also what the original Watcom build used. The same option covers H02, H06 and H08. With it, 27 of the 36 casts on char values in the code do nothing; they stay, because gcc warns about char subscripts even with that option.
 - W04 `main/gameseg.c` get_num_faces: get_num_faces returns nothing for a bad side type; Error() exits. BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/gameseg.c:290: get_num_faces returns nothing for a bad side type; not a bug, Error() exits.
 - W11 `main/piggy.c` piggy_bitmap_page_in: org_i unset only if piggy_low_memory changes meanwhile; it does not. BUGS.md section 3, found through compiler warnings (line numbers of the original files may be off by a few lines): main/piggy.c:918: org_i is unset only if piggy_low_memory changes meanwhile; it does not. Not a bug. The commit "Fix faults of the original which DOS hid" sets org_i = i outside the condition all the same.
 - B12 `main/dumpmine.c`: Level dump error message printed a null pointer instead of the file name (editor only). BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Level dump error message printed a null pointer instead of the file name (editor only) (main/dumpmine.c:653): -, the level editor is gone". MAP.md B12 (Gameplay, original main/dumpmine.c:653, D1X main/dumpmine.c:665, confidence high, checked): If the text dump of a level cannot be opened, the message formats the null file handle as a string. Never reached in the normal game. The file no longer exists: it was removed with the level editor (commit "Remove the rest of the level editor").
 - B25 `ui/menubar.c`: Level editor: Edit menu has more entries than its table (editor only). BUGS.md section 3 lists it under "From the comparison with D1X" (open unless marked, to be picked one by one later): "Level editor: Edit menu has more entries than its table (editor only) (ui/menubar.c:82): -, see B12". MAP.md B25 (Engine, original ui/menubar.c:82, D1X ui/menubar.c:85, confidence high, checked): med.mnu defines 32 entries for the Edit menu, but the table holds 30, so loading it writes into the next menu. Releasing Alt then crashed the editor. Found by Arne de Bruijn in February 1998; D1X raised the limit to 40. The file no longer exists (removed by commit "Remove files not used by the game build"); the level editor is gone.
-- O01 `arch/x86/x86.c` write_entry: Texture mappers need LDT selectors; without them the game stops with an error. BUGS.md section 4 (our own port): arch/x86/x86.c: the texture mappers need LDT selectors (modify_ldt); on kernels without them the game stops with "Error allocating fade table selector!". Status "-": nothing to do. The message is raised in arch/sdl/video.c:247.
+- O01 `arch/x86/x86.c` write_entry: Texture mappers need LDT selectors; without them the game stops with an error. PC version only: this tree has no selectors.
 - G01 `main/laser.c` Laser_do_weapon_sequence: Homing weapons burn out twice as fast while tracking a target. Not in our code. The entry described a change D1X made in 1998: a constant extra loss of life for every tracking homing weapon, on top of the original loss in proportion to how hard the weapon turns. Our code is the Parallax original, which only has the loss by turn. D1X-Rebirth removed the D1X addition in 2010 to restore the original game.
 
 ## Notes for a big-endian or strict-alignment port, not bugs (14)
 
-- P04 `2d/ibitblt.c` move_and_draw: Misaligned int writes in the cockpit copy code generator; fine on x86 and 68020+. The cockpit copy code generator (2d/ibitblt.c) writes x86 machine code into a buffer; its 32-bit operands land at odd addresses, which x86 allows for data writes. On every 68k an instruction must start at an even address, and on the 68000 data access must be even too, so for an m68k port the generator has to be replaced, not repaired. Parallax's Mac version (archives/d1srcmac.tar.gz, 2d/ibitblt.c) uses tables of hole start and length per scanline instead.
+- P04 `2d/ibitblt.c` move_and_draw: Misaligned int writes in the cockpit copy code generator. PC version only: 2d/ibitblt.c of this tree generates no code, it copies the pixels by a table of runs.
 - C0044 `2d/font.c` gr_init_font, line 662: Font file magic compared as a little-endian multi-character constant. file_id is read as a native int and compared with 'NFSP'; on a big-endian CPU the bytes "PSFN" give a different int and every font is rejected with Error(). The m68k port must compare the 4 bytes (memcmp with "PSFN") and also swap datasize and the header fields (see MAP.md P44).
 - C0062 `2d/pcx.c` pcx_read_bitmap, line 91: PCX header read and written as a raw little-endian structure. PCXHeader (packed, short Xmin..BytesPerLine) is read with one cfread and written with one fwrite in pcx_write_bitmap. On a big-endian CPU the sizes come out byte-swapped, so every title, briefing and backdrop picture fails or decodes with a wrong size, and screenshots get swapped headers. The m68k port must read and write the short fields as little-endian (as Redux's PCXHeader_read_n does).
 - C0086 `iff/iff.c` get_sig, line 269: IFF chunk tags assembled through a host-order long. get_sig stores the bytes into s[3..0] and returns *(long *)s, which equals MAKE_SIG(...) only on a little-endian CPU; on m68k no FORM/BMHD/BODY/CMAP tag matches and no IFF loads. Use return MAKE_SIG(s[3],s[2],s[1],s[0]) (put_sig needs the mirror change, editor only). C0086's second point, the uninitialised bmheader, is the C0090 line.

@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-345 fixed, 6 open, 74 open and waiting for a decision.
+345 fixed, 5 open, 65 open and waiting for a decision, 10 only in the PC version (tag x86-final) or in D1X.
 
 ## Index
 
@@ -20,7 +20,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0793 | `2d/scale.c` scale_bitmap | Scaled-up sprite showing only two texel columns at the screen edge is not drawn |  | fixed |
 | C0794 | `2d/scalea.asm` rls_do_cc_setup_asm_ | Sprite wider than 321 texels scaled up in 640x480 patches code outside the scaler, crash |  | fixed |
 | A09 | `3d/3d.inc` divcheck | Projection overflow test negates only the upper half of the product, so it is inexact |  | fixed |
-| T01 | `3d/clipper.asm` clip_value | Clipping divides without an overflow check; faults only with out-of-range coordinates |  | open, see REVIEW.md |
+| T01 | `3d/clipper.S` clip_value | Clipping divides without an overflow check; faults only with out-of-range coordinates |  | not in this tree, see REVIEW.md |
 | T04 | `3d/clipper.asm` clip_plane | A clipped polygon gets one vertex twice |  | fixed |
 | A07 | `3d/draw.asm` g3_draw_line | Line clipping can call itself without limit, crash |  | fixed |
 | A04 | `3d/draw.asm` g3_draw_poly | Flat polygon that overflows after clipping: clips old lists again, frees points twice |  | fixed |
@@ -37,11 +37,11 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0802 | `3d/interp.asm` op_subcall | SUBCALL submodel number of 10 or more reads rotation angles from outside the object | DXX-Rebirth | fixed |
 | C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | fixed |
 | A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | fixed |
-| T05 | `3d/interp.asm` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | open, see REVIEW.md |
+| T05 | `3d/interp.S` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | not in this tree, see REVIEW.md |
 | T08 | `3d/interp.asm` morph_flatpoly | Materialising robot: flat polygon with 2 vertices loops 2^32 times |  | fixed |
 | A06 | `3d/points.asm` g3_project_point | Projection overflow clears the "temporary point" flag: points leak until the next frame |  | fixed |
 | C0806 | `3d/rod.asm` g3_draw_bitmap | Blob centred just in front of the eye wraps its screen width: one frame of garbage |  | fixed |
-| T02 | `3d/rod.asm` calc_rod_corners | Rod corner calculation divides without an overflow check |  | open, see REVIEW.md |
+| T02 | `3d/rod.S` calc_rod_corners | Rod corner calculation divides without an overflow check |  | open, see REVIEW.md |
 | G19 | `arch/dos/dos.c` dos_rand | Random numbers: own copy of the Watcom generator, same sequence as DOS | D1X bugfix | open, see REVIEW.md |
 | O03 | `arch/sdl/digi.c` voice_set_gain | Sound volumes above 0x7fff are clamped; not compared with DOS |  | open, see REVIEW.md |
 | C0067 | `arch/sdl/digi.c` digi_get_sound_loc | Sounds behind illusory walls are silent although the player can fly through | DXX-Redux, DXX-Rebirth | open, see REVIEW.md |
@@ -57,11 +57,11 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | T12 | `cfile/cfile.c` cfseek | Bad offset or length in a hog or pig makes the file itself longer on the Atari |  | fixed |
 | C0077 | `cfile/cfile.c` cfgets | Last line of a text file without final newline is lost | DXX-Rebirth | fixed |
 | C0084 | `cfile/cfile.c` cfread | Negative size from a damaged file passes cfread's end check and overflows the buffer | Chocolate Descent | fixed |
-| G22 | `fix/fix.asm` fix_asin | C arcsine and arccosine return the wrong result for exactly -1.0 | D1X bugfix | open, see REVIEW.md |
-| G20 | `fix/fix.asm` fix_atan2 | D1X assembly atan2 uses the wrong table for negative sines, up to 3 degrees off | D1X bugfix | open, see REVIEW.md |
-| G21 | `fix/fix.asm` fix_atan2 | C atan2 uses floating point instead of the original integer square root and divide | D1X bugfix | open, see REVIEW.md |
-| G23 | `fix/fix.asm` long_sqrt | C square roots are one unit smaller for values just below a perfect square | D1X bugfix | open, see REVIEW.md |
-| T07 | `fix/fix.asm` fix_asin | Arcsine and arccosine of 0x80000000 read outside of the table |  | open |
+| G22 | `fix/fix.S` fix_asin | C arcsine and arccosine return the wrong result for exactly -1.0 | D1X bugfix | not in this tree, see REVIEW.md |
+| G20 | `fix/fix.S` fix_atan2 | D1X assembly atan2 uses the wrong table for negative sines, up to 3 degrees off | D1X bugfix | not in this tree, see REVIEW.md |
+| G21 | `fix/fix.S` fix_atan2 | C atan2 uses floating point instead of the original integer square root and divide | D1X bugfix | not in this tree, see REVIEW.md |
+| G23 | `fix/fix.S` long_sqrt | C square roots are one unit smaller for values just below a perfect square | D1X bugfix | not in this tree, see REVIEW.md |
+| T07 | `fix/fix.S` fix_asin | Arcsine and arccosine of 0x80000000 read outside of the table |  | not in this tree, see REVIEW.md |
 | C0088 | `iff/iff.c` get_word | IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow | DXX-Rebirth | fixed |
 | W13 | `iff/iff.c` parse_body | Size unset for a picture that is neither PBM nor ILBM |  | fixed |
 | C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | fixed |
@@ -433,12 +433,12 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0033 | `texmap/tmapfade.asm` asm_tmap_scanline_shaded | Cloaked object darkening skips the bottom row of the view window | DXX-Rebirth | fixed |
 | C0029 | `texmap/tmapflat.c` tmap_scanline_flat | Flat and cloaked polygon spans starting at x = -1 are one pixel too wide | DXX-Rebirth | fixed |
 | C0041 | `vecmat/vecmat.asm` vm_vec_avg | Average of two coordinates beyond 16384 units wraps; boss teleport test uses wrong spot | DXX-Rebirth | fixed |
-| G26 | `vecmat/vecmat.asm` vm_vec_avg | C vector average rounds towards zero, original rounds down | D1X bugfix | open, see REVIEW.md |
-| T03 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 divides without an overflow check |  | open, see REVIEW.md |
+| G26 | `vecmat/vecmat.S` vm_vec_avg | C vector average rounds towards zero, original rounds down | D1X bugfix | not in this tree, see REVIEW.md |
+| T03 | `vecmat/vecmat.S` vm_vec_scale2 | vm_vec_scale2 divides without an overflow check |  | open, see REVIEW.md |
 | A05 | `vecmat/vecmat.asm` vm_vec_scale2 | vm_vec_scale2 with divisor 0 returns to a garbage address | D1X bugfix | fixed |
-| G25 | `vecmat/vecmat.asm` vm_vec_dotprod | C dot product wraps on overflow where the original clamps | D1X bugfix | open, see REVIEW.md |
+| G25 | `vecmat/vecmat.S` vm_vec_dotprod | C dot product wraps on overflow where the original clamps | D1X bugfix | not in this tree, see REVIEW.md |
 | A08 | `vecmat/vecmat.asm` check_vec | vm_vec_perp and vm_vec_normal never return for a difference of 0x80000000 |  | fixed |
-| G24 | `vecmat/vecmat.asm` check_vec | C cross-product helper shrinks tiny vectors instead of enlarging them | D1X bugfix | open, see REVIEW.md |
+| G24 | `vecmat/vecmat.S` check_vec | C cross-product helper shrinks tiny vectors instead of enlarging them | D1X bugfix | not in this tree, see REVIEW.md |
 
 ## Open
 
@@ -456,27 +456,6 @@ Ours:
 Proposed repair:
 ```c
 Descent 2 sets the clock back 10 minutes before the limit.
-```
-
-### T07. Arcsine and arccosine of 0x80000000 read outside of the table
-
-`fix/fix.asm` fix_asin, line 1031 · crash or hang · not shown in the game
-
-The absolute value of 0x80000000 is still negative, so it passes the test against 10000h and becomes a negative table index. fix_acos has the same test. Random tests reached it through the angle between two very long vectors. fix.S takes the value as -1.0.
-
-Ours:
-```asm
-	abs_eax		;get abs value
-	push	edx	;save sign
-
-	cmp	eax,10000h
-	jle	no_asin_oflow
-	mov	eax,10000h
-```
-
-Proposed repair:
-```asm
-	jle	no_asin_oflow	->	jbe	no_asin_oflow	(the same in fix_acos)
 ```
 
 ### T09. Cockpit is marked for redrawing on only one of the two display pages
@@ -3373,7 +3352,7 @@ Known as F81 ("An add-on that uses the extra colours reads past the two-entry co
 ## 5. Not tested yet
 
 - Real sound card, real mouse, real joystick
-- Shareware data, network, m68k
+- Shareware data, network, a real Atari
 
 ## 6. Facts worth keeping
 
@@ -3382,7 +3361,8 @@ Known as F81 ("An add-on that uses the extra colours reads past the two-entry co
 - Patch v1.0 to 1.4a and then to 1.5. The direct 1.0 to 1.5 patch disables music from level 8 on.
   Correct sizes: descent.hog 6856701, descent.pig 4920305.
 - Songs (.hmp) run at 120 ticks per second and loop from controller 110 to controller 111.
-- The assembly in this repository is byte-exact to descentr.exe 1.5 (tools/verify-asm.sh). Not compared and removed:
+- The .S files are translated from the PC assembly in the tag x86-final, which is byte-exact to descentr.exe 1.5
+  except for the fixes listed here. Not compared and removed:
   3d/horizon.asm, which is not in the exe, and texmap/tmap_fl1.asm, which is in the exe but only reached by the
   level editor's lighting mode.
 
