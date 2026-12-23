@@ -53,6 +53,7 @@ static char rcsid[] = "$Id: pcx.c 1.6 1995/03/01 15:38:12 john Exp $";
 #include "mem.h"
 #include "pcx.h"
 #include "cfile.h"
+#include "byteswap.h"
 
 int pcx_encode_line(ubyte *inBuff, int inLen, FILE * fp);
 
@@ -75,6 +76,16 @@ typedef struct	{
 	ubyte		filler[60];
 } PCXHeader;
 
+static void swap_pcx_header(PCXHeader *header)
+{
+	header->Xmin = INTEL_SHORT(header->Xmin);
+	header->Ymin = INTEL_SHORT(header->Ymin);
+	header->Xmax = INTEL_SHORT(header->Xmax);
+	header->Ymax = INTEL_SHORT(header->Ymax);
+	header->Hdpi = INTEL_SHORT(header->Hdpi);
+	header->Vdpi = INTEL_SHORT(header->Vdpi);
+	header->BytesPerLine = INTEL_SHORT(header->BytesPerLine);
+}
 
 int pcx_read_bitmap( char * filename, grs_bitmap * bmp,int bitmap_type ,ubyte * palette )
 {
@@ -92,6 +103,7 @@ int pcx_read_bitmap( char * filename, grs_bitmap * bmp,int bitmap_type ,ubyte * 
 		cfclose( PCXfile );
 		return PCX_ERROR_NO_HEADER;
 	}
+	swap_pcx_header( &header );
 
 	// Is it a 256 color PCX file?
 	if ((header.Manufacturer != 10)||(header.Encoding != 1)||(header.Nplanes != 1)||(header.BitsPerPixel != 8)||(header.Version != 5))	{
@@ -214,6 +226,7 @@ int pcx_write_bitmap( char * filename, grs_bitmap * bmp, ubyte * palette )
 	header.Xmax = bmp->bm_w-1;
 	header.Ymax = bmp->bm_h-1;
 	header.BytesPerLine = bmp->bm_w;
+	swap_pcx_header( &header );
 
 	PCXfile = fopen( filename , "wb" );
 	if ( !PCXfile )

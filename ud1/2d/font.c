@@ -132,6 +132,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #include "cfile.h"
 #include "mono.h"
+#include "byteswap.h"
 
 #define FONT        grd_curcanv->cv_font
 #define FG_COLOR    grd_curcanv->cv_font_fg_color
@@ -661,7 +662,9 @@ grs_font * gr_init_font( char * fontname )
 		Error( "Can't open font file %s", fontname );
 
 	cfread(&file_id,sizeof(file_id),1,fontfile);
+	file_id = INTEL_INT(file_id);
 	cfread(&datasize,sizeof(datasize),1,fontfile);
+	datasize = INTEL_INT(datasize);
 
 	if (file_id != 'NFSP')
 		Error( "File %s is not a font file", fontname );
@@ -669,6 +672,13 @@ grs_font * gr_init_font( char * fontname )
 	if ((datasize < (int) sizeof(grs_font)) || ((font = (grs_font *) malloc(datasize)) == NULL) ||
 	    (cfread(font,1,datasize,fontfile) != datasize))
 		Error( "Font file %s is damaged", fontname );
+
+	font->ft_w = INTEL_SHORT(font->ft_w);
+	font->ft_h = INTEL_SHORT(font->ft_h);
+	font->ft_flags = INTEL_SHORT(font->ft_flags);
+	font->ft_baseline = INTEL_SHORT(font->ft_baseline);
+	font->ft_bytewidth = INTEL_SHORT(font->ft_bytewidth);
+	swap_ints(&font->ft_data,4);		//ft_data, ft_chars, ft_widths, ft_kerndata: offsets in the file
 
 	nchars = font->ft_maxchar-font->ft_minchar+1;
 
@@ -682,6 +692,7 @@ grs_font * gr_init_font( char * fontname )
 			Error( "Font file %s is damaged", fontname );
 
 		font->ft_widths = (short *) (((int) font->ft_widths) + ((ubyte *) font));
+		swap_shorts(font->ft_widths,nchars);
 
 		font->ft_data = ((int) font->ft_data) + ((ubyte *) font);
 

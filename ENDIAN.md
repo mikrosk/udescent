@@ -23,23 +23,29 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 - yes: converted, and the code named in "Used in" ran with it in the game on m68k
 - unused: converted, but nothing in the game uses the value
 
-## Files and memory: 93 places, 34 confirmed
+## Files and memory: 93 places, 40 confirmed
 
 ### 2d/font.c
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E001 |  659 | file id 'PSFN', int                                |                         | no        |
-| E002 |  660 | font data size, int                                |                         | no        |
-| E003 |  667 | header: 5 shorts, 4 offsets                        |                         | no        |
-| E004 |  673 | character widths, short                            |                         | no        |
+| E001 |  659 | file id 'PSFN', int                                |                         | unused    |
+| E002 |  660 | font data size, int                                | 2d/font.c:668           | yes       |
+| E003 |  667 | header: 5 shorts, 4 offsets                        | 2d/font.c:570           | yes       |
+| E004 |  673 | character widths, short                            | 2d/font.c:188           | yes       |
+
+E003, fields nothing uses: ft_bytewidth
 
 ### 2d/pcx.c
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E005 |   91 | PCX header, shorts                                 |                         | no        |
-| E006 |  211 | PCX header written, shorts                         |                         | no        |
+| E005 |   91 | PCX header, shorts                                 | 2d/pcx.c:115            | yes       |
+| E006 |  211 | PCX header written, shorts                         | 2d/pcx.c:115            | yes       |
+
+E005, fields nothing uses: Hdpi, Vdpi, BytesPerLine
+
+E006, fields nothing uses: Hdpi, Vdpi, BytesPerLine
 
 ### cfile/cfile.c
 
@@ -51,7 +57,7 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E009 |  269 | IFF chunk id, 4 characters as a long               |                         | no        |
+| E009 |  269 | IFF chunk id, 4 characters as a long               | iff/iff.c:643           | yes       |
 
 ### main/automap.c
 
