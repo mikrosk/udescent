@@ -166,9 +166,6 @@ int texmerge_init(int num_cached_textures)
 			// Make temp tmap for use when combining
 		Cache[i].bitmap = gr_create_bitmap( 64, 64 );
 
-		//if (get_selector( Cache[i].bitmap->bm_data, 64*64,  &Cache[i].bitmap->bm_selector))
-		//	Error( "ERROR ALLOCATING CACHE BITMAP'S SELECTORS!!!!" );
-
 		Cache[i].last_frame_used = -1;
 		Cache[i].top_bmp = NULL;
 		Cache[i].bottom_bmp = NULL;

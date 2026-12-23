@@ -7,7 +7,6 @@
 #include "grdef.h"
 #include "palette.h"
 #include "error.h"
-#include "dpmi.h"
 
 /* Enough for two pages of 640x480 */
 #define VIDEO_MEMORY_SIZE	(640 * 960)
@@ -362,9 +361,6 @@ int gr_init(int mode)
 	grd_curscreen->sc_canvas.cv_font_fg_color = 0;
 	grd_curscreen->sc_canvas.cv_font_bg_color = 0;
 	gr_set_current_canvas(&grd_curscreen->sc_canvas);
-
-	if (!dpmi_allocate_selector(&gr_fade_table, 256 * GR_FADE_LEVELS, &gr_fade_table_selector))
-		Error("Error allocating fade table selector!");
 
 	gr_installed = 1;
 	atexit((void (*)(void))gr_close);

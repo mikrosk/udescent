@@ -743,9 +743,6 @@ int init_graphics()
 		case  1:		//No VGA adapter installed
 						printf("%s\n", TXT_REQUIRES_VGA );
 						return 1;
-		case 10:		//Error allocating selector for A0000h
-						printf( "%s\n",TXT_ERROR_SELECTOR );
-						return 1;
 		case 11:		//Not a valid mode support by gr.lib
 						printf( "%s\n", TXT_ERROR_GRAPHICS );
 						return 1;

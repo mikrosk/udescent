@@ -124,8 +124,6 @@ extern	int	linear_if_far_flag;
 extern	int	dither_intensity_lighting;
 extern	int	Interlacing_on;
 
-extern	short	_pixel_data_selector;
-
 extern ubyte * tmap_flat_cthru_table;
 extern ubyte tmap_flat_color;
 extern ubyte tmap_flat_shade_value;

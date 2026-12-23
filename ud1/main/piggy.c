@@ -354,7 +354,6 @@ static char rcsid[] = "$Id: piggy.c 2.10 1995/10/07 13:17:26 john Exp $";
 #include "bm.h"
 #include "hash.h"
 #include "args.h"
-#include "dpmi.h"
 #include "palette.h"
 #include "gamefont.h"
 #include "rle.h"
@@ -833,10 +832,6 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 			Piggy_bitmap_cache_next+=bmp->bm_h*bmp->bm_w;
 		}
 	
-		if ( bmp->bm_selector ) {
-			if (!dpmi_modify_selector_base( bmp->bm_selector, bmp->bm_data ))
-				Error( "Error modifying selector base in piggy.c\n" );
-		}
 		start_time();
 	}
 

@@ -901,7 +901,7 @@ void copy_iff_to_grs(grs_bitmap *bm,iff_bitmap_header *bmheader)
 	bm->bm_rowsize = bmheader->w;
 	bm->bm_data = bmheader->raw_data;
 
-	bm->bm_flags = bm->bm_selector = 0;
+	bm->bm_flags = 0;
 }
 
 //if bm->bm_data is set, use it (making sure w & h are correct), else

@@ -1099,8 +1099,6 @@ void calc_frame_time()
 		mprintf((1,"Bad FrameTime - value = %x\n",FrameTime));
 		if (FrameTime == 0)
 			Int3();	//	Call Mike or Matt or John!  Your interrupts are probably trashed!
-//		if ( !dpmi_virtual_memory )
-//			Int3();		//Get MATT if hit this!
 	}
 	#endif
 

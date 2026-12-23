@@ -424,8 +424,7 @@ grs_bitmap char_bm = {
 				BM_LINEAR,					//type
 				BM_FLAG_TRANSPARENT,		//flags
 				0,								//rowsize
-				NULL,							//data
-				0								//selector
+				NULL							//data
 };
 
 int gr_internal_color_string(int x, int y, char *s )

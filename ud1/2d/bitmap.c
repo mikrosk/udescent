@@ -83,7 +83,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #include "gr.h"
 #include "grdef.h"
-#include "dpmi.h"
 
 grs_bitmap *gr_create_bitmap(int w, int h )
 {
@@ -97,7 +96,6 @@ grs_bitmap *gr_create_bitmap(int w, int h )
 	new->bm_type = 0;
 	new->bm_flags = 0;
 	new->bm_rowsize = w;
-	new->bm_selector = 0;
 
     new->bm_data = (unsigned char *)malloc( w*h );
 
@@ -117,7 +115,6 @@ grs_bitmap *gr_create_bitmap_raw(int w, int h, unsigned char * raw_data )
 	new->bm_type = 0;
 	new->bm_rowsize = w;
 	new->bm_data = raw_data;
-	new->bm_selector = 0;
 
 	return new;
 }
@@ -132,7 +129,6 @@ void gr_init_bitmap( grs_bitmap *bm, int mode, int x, int y, int w, int h, int b
 	bm->bm_type = mode;
 	bm->bm_rowsize = bytesperline;
 	bm->bm_data = data;
-	bm->bm_selector = 0;
 }
 
 
@@ -149,7 +145,6 @@ grs_bitmap *gr_create_sub_bitmap(grs_bitmap *bm, int x, int y, int w, int h )
 	new->bm_type = bm->bm_type;
 	new->bm_rowsize = bm->bm_rowsize;
 	new->bm_data = bm->bm_data+(unsigned int)((y*bm->bm_rowsize)+x);
-	new->bm_selector = 0;
 
 	return new;
 }
@@ -268,15 +263,6 @@ void gr_remap_bitmap_good( grs_bitmap * bmp, ubyte * palette, int transparent_co
 		bmp->bm_flags |= BM_FLAG_SUPER_TRANSPARENT;
 }
 
-
-int gr_bitmap_assign_selector( grs_bitmap * bmp )
-{
-	if (!dpmi_allocate_selector( bmp->bm_data, bmp->bm_w*bmp->bm_h, &bmp->bm_selector )) {
-		bmp->bm_selector = 0;
-		return 1;
-	}
-	return 0;
-}
 
 void gr_bitmap_check_transparency( grs_bitmap * bmp )
 {

@@ -203,9 +203,8 @@ typedef struct _grs_bitmap {
 	short	    bm_rowsize;     // unsigned char offset to next row
 	unsigned char *      bm_data;	     // ptr to pixel data...
 								//   Linear = *parent+(rowsize*y+x)
-	unsigned short bm_selector;
 	ubyte			avg_color;		//	Average color of all pixels in texture map.
-	byte			unused;			//	to 4-byte align.
+	byte			unused[3];		//	to 4-byte align.
 } grs_bitmap;
 
 typedef struct _grs_canvas {
@@ -260,9 +259,6 @@ extern void gr_pal_clear();
 extern void gr_pal_setblock( int start, int number, unsigned char * pal );
 extern void gr_pal_getblock( int start, int number, unsigned char * pal );
 
-extern int gr_init_A0000();         // Initializes _A0000. Returns true if failed.
-extern unsigned short _A0000;       // Selector for screen segment
-
 //shut down the 2d.  Restore the screen mode.
 int gr_close();
 
@@ -274,9 +270,7 @@ int gr_close();
 //  5=No VESA driver found.
 //  6=Bad Status after VESA call/
 //  7=Not enough DOS memory to call VESA functions.
-//  8=Error using DPMI.
 //  9=Error setting logical line width.
-// 10=Error allocating selector for A0000h
 // 11=Not a valid mode support by gr.lib
 // Returns one of the above without setting mode
 int gr_check_mode(int mode);	
@@ -468,9 +462,6 @@ extern ubyte gr_palette[256*3];
 extern ubyte gr_fade_table[256*GR_FADE_LEVELS];
 extern ubyte gr_inverse_table[32*32*32];
 
-extern ushort gr_inverse_table_selector;
-extern ushort gr_fade_table_selector;
-
 // Remaps a bitmap into the current palette. If transparent_color is between 0 and 255
 // then all occurances of that color are mapped to whatever color the 2d uses for 
 // transparency. This is normally used right after a call to iff_read_bitmap like
@@ -490,15 +481,6 @@ extern void gr_remap_bitmap_good( grs_bitmap * bmp, ubyte * palette, int transpa
 extern void gr_palette_step_up( int r, int g, int b );
 
 extern void gr_bitmap_check_transparency( grs_bitmap * bmp );
-
-// Allocates a selector that has a base address at 'address' and length 'size'.
-// Returns 0 if successful... BE SURE TO CHECK the return value since there
-// is a limited number of selectors available!!!
-extern int get_selector( void * address, int size, unsigned int * selector );
-
-// Assigns a selector to a bitmap. Returns 0 if successful.  BE SURE TO CHECK
-// this return value since there is a limited number of selectors!!!!!!!
-extern int gr_bitmap_assign_selector( grs_bitmap * bmp );
 
 //#define GR_GETCOLOR(r,g,b) (gr_inverse_table[( (((r)&31)<<10) | (((g)&31)<<5) | ((b)&31) )])
 //#define gr_getcolor(r,g,b) (gr_inverse_table[( (((r)&31)<<10) | (((g)&31)<<5) | ((b)&31) )])

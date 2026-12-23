@@ -192,8 +192,6 @@ int	write_buffer;
 #define	MAX_Y_POINTERS	480
 int	y_pointers[MAX_Y_POINTERS];
 
-short	pixel_data_selector;		// selector for current pixel data for texture mapper
-
 fix fix_recip[FIX_RECIP_TABLE_SIZE];
 
 int	Lighting_enabled;
@@ -272,11 +270,8 @@ void init_interface_vars_to_assembler(void)
 		init_fix_recip_table();
 }
 
-int tmap_set_selector(int selector, void *buffer, unsigned int size);
-
 // -------------------------------------------------------------------------------------
 //                             VARIABLES
-extern short	pixel_data_selector;		// selector for current pixel data for texture mapper
 extern g3ds_tmap Tmap1;
 
 // -------------------------------------------------------------------------------------
@@ -1025,13 +1020,6 @@ void draw_tmap(grs_bitmap *bp,int nverts,g3s_point **vertbuf)
 	Transparency_on = bp->bm_flags & BM_FLAG_TRANSPARENT;
 	if (bp->bm_flags & BM_FLAG_NO_LIGHTING)
 		Lighting_on = 0;
-
-	//	Set selector for current texture map.
-	if ( bp->bm_selector == 0 )	{
-		if (gr_bitmap_assign_selector( bp ) )
-			Error( "Couldn't assign selector in ntmap.c!\n" );
-	}
-	pixel_data_selector = bp->bm_selector;
 
 	// Setup texture map in Tmap1
 	Tmap1.nv = nverts;						// Initialize number of vertices
