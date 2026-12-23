@@ -359,7 +359,7 @@ int state_get_save_file(char * fname, char * dsc, int multi )
 			if ( !memcmp( id, dgss_id, 4 )) {
 				//Read version
 				fread( &version, sizeof(int), 1, fp );
-				if (version >= STATE_COMPATIBLE_VERSION)	{
+				if (version >= STATE_COMPATIBLE_VERSION && version <= STATE_VERSION)	{
 					// Read description
 					fread( desc[i], sizeof(char)*DESC_LENGTH, 1, fp );
 					desc[i][DESC_LENGTH-1] = 0;
@@ -422,7 +422,7 @@ int state_get_restore_file(char * fname, int multi )
 			if ( !memcmp( id, dgss_id, 4 )) {
 				//Read version
 				fread( &version, sizeof(int), 1, fp );
-				if (version >= STATE_COMPATIBLE_VERSION)	{
+				if (version >= STATE_COMPATIBLE_VERSION && version <= STATE_VERSION)	{
 					// Read description
 					fread( desc[i], sizeof(char)*DESC_LENGTH, 1, fp );
 					desc[i][DESC_LENGTH-1] = 0;
@@ -852,7 +852,7 @@ int state_restore_all_sub(char *filename, int multi)
 
 //Read version
 	fread( &version, sizeof(int), 1, fp );
-	if (version < STATE_COMPATIBLE_VERSION)	{
+	if (version < STATE_COMPATIBLE_VERSION || version > STATE_VERSION)	{
 		fclose(fp);
 		return 0;
 	}

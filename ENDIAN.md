@@ -215,7 +215,7 @@ E271, fields nothing uses: kill_ratio, hostage_ratio
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| S1   |  357 | savegame of the other byte order refused           |                         | no        |
+| S1   |  357 | savegame of the other byte order refused           | main/state.c:847        | converted |
 
 ## Network and modem: 116 places, 0 confirmed
 
