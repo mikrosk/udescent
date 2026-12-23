@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-346 fixed, 5 open, 64 open and waiting for a decision, 10 only in the PC version (tag x86-final) or in D1X.
+347 fixed, 4 open, 64 open and waiting for a decision, 10 only in the PC version (tag x86-final) or in D1X.
 
 ## Index
 
@@ -169,7 +169,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0314 | `main/game.c` ReadControls | Demo fast forward and rewind speed scales with the frame rate | DXX-Rebirth | open, see REVIEW.md |
 | C0311 | `main/game.c` ReadControls | Typing 10 characters into the level warp cheat writes past the stack buffer | DXX-Rebirth | fixed |
 | C0310 | `main/game.c` ReadControls | After the turbo cheat the next key is compared with a byte past new_cheats | DXX-Rebirth | fixed |
-| M01 | `main/game.c` GameLoop | The game clock overflows after 9.1 hours of play | descent-source mailing list, 1998 | open |
+| M01 | `main/game.c` GameLoop | The game clock overflows after 9.1 hours of play | descent-source mailing list, 1998, Descent 2 | fixed |
 | C0299 | `main/game.c` GameLoop | After a demo the fusion cannon charges silently and never overcharges for a long time | DXX-Rebirth | fixed |
 | G16 | `main/game.c` GameLoop | Other players hear a fusion cannon being overcharged | D1X bugfix | fixed |
 | C0301 | `main/game.c` GameLoop | Fusion charging shakes the ship harder at higher frame rates | DXX-Rebirth | open, see REVIEW.md |
@@ -441,22 +441,6 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G24 | `vecmat/vecmat.S` check_vec | C cross-product helper shrinks tiny vectors instead of enlarging them | D1X bugfix | not in this tree, see REVIEW.md |
 
 ## Open
-
-### M01. The game clock overflows after 9.1 hours of play
-
-`main/game.c` GameLoop, line 3202 · source: descent-source mailing list, 1998
-
-BUGS.md section 3, found on the descent-source mailing list of 1998 (D1X never fixed it): main/game.c, GameTime: the game clock overflows after 9.1 hours of play. It is kept in savegames and never reset. 1.5 repaired only the boss that stopped creating robots. Left: fusion has no warm-up sound and no overcharge damage for up to 18 hours or until a game is loaded; robots of that level make no attack sounds; a boss may cloak only when hit. Descent 2 sets the clock back 10 minutes before the limit. Our tree: GameTime is advanced by FrameTime in GameLoop and saved and restored in state.c. The branch port-fixes has "Recover the fusion sound timer when GameTime goes back", which treats a fusion sound timer far ahead of GameTime as expired; by my reading of the code that also covers the fusion symptom after the wrap, not the robot and boss symptoms.
-
-Ours:
-```c
-		GameTime += FrameTime;
-```
-
-Proposed repair:
-```c
-Descent 2 sets the clock back 10 minutes before the limit.
-```
 
 ### T09. Cockpit is marked for redrawing on only one of the two display pages
 
@@ -1550,6 +1534,16 @@ newmenu accepts a character while value < text_len, stores it at text[value++] a
 Fixed by the commit "Restart the turbo cheat after it is entered".
 
 The turbo branch is the only cheat that does not reset its index on success, so cheat_turbomode_index stays 6. The next key is compared with new_cheats[6*5+0] = new_cheats[30], one past the 30 byte array; the index is reset only if that byte does not match. The read hits the neighbouring global; the only visible effect is that typing 'buggin' twice in a row does not toggle the mode back.
+
+### M01. The game clock overflows after 9.1 hours of play
+
+`main/gameseq.c` StartNewLevel, line 1445 · wrong game behaviour · long session · source: descent-source mailing list, 1998, Descent 2
+
+Fixed by the commit "Set the game clock back between levels".
+
+GameTime counts seconds in 16.16 and overflows after 32767 s. It is kept in savegames and a new game does not reset it, so the play time of all levels adds up. Times stored before the overflow are then up to 18 hours ahead. Measured on level 7 with the clock preset: after an overflow during the level 91 of 94 robots have a sound timer they never reach, and with a clock that overflowed on an earlier level the boss does not cloak by itself (0 times in 35 s, 2 times with the fix).
+
+Descent 2 sets the clock back during play. Here it is set back at the start of a level if it is past 4.5 hours, because the times of robots, weapons and players are set there anyway. Loading a savegame does not change the clock. Left: one level played for more than 4.5 hours.
 
 ### C0299. After a demo the fusion cannon charges silently and never overcharges for a long time
 

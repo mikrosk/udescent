@@ -150,7 +150,7 @@ multi_check_robot_timeout(void)
 	static fix lastcheck = 0;
 	int i;
 
-	if (GameTime > lastcheck + F1_0)
+	if (GameTime > lastcheck + F1_0 || GameTime < lastcheck)
 	{
 		lastcheck = GameTime;
 		for (i = 0; i < MAX_ROBOTS_CONTROLLED; i++) 

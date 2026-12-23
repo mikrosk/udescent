@@ -1446,6 +1446,13 @@ void StartNewLevel(int level_num)
 	if (!(Game_mode & GM_MULTI)) {
 		do_briefing_screens(level_num);
 	}
+
+	//	GameTime overflows after 32767 seconds. Between levels almost no time of the past is still in use.
+	if (GameTime < 0 || GameTime > i2f(0x7fff)/2) {
+		GameTime = 0;
+		Boss_cloak_start_time = Boss_cloak_end_time = 0;
+	}
+
 	StartNewLevelSub(level_num, 1 );		
 
 }
