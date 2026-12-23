@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-343 fixed, 7 open, 74 open and waiting for a decision.
+344 fixed, 6 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -38,7 +38,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | fixed |
 | A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | fixed |
 | T05 | `3d/interp.asm` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | open, see REVIEW.md |
-| T08 | `3d/interp.asm` morph_flatpoly | Materialising robot: flat polygon with 2 vertices loops 2^32 times |  | open |
+| T08 | `3d/interp.asm` morph_flatpoly | Materialising robot: flat polygon with 2 vertices loops 2^32 times |  | fixed |
 | A06 | `3d/points.asm` g3_project_point | Projection overflow clears the "temporary point" flag: points leak until the next frame |  | fixed |
 | C0806 | `3d/rod.asm` g3_draw_bitmap | Blob centred just in front of the eye wraps its screen width: one frame of garbage |  | fixed |
 | T02 | `3d/rod.asm` calc_rod_corners | Rod corner calculation divides without an overflow check |  | open, see REVIEW.md |
@@ -478,27 +478,6 @@ Proposed repair:
 	jle	no_asin_oflow	->	jbe	no_asin_oflow	(the same in fix_acos)
 ```
 
-### T08. Materialising robot: flat polygon with 2 vertices loops 2^32 times
-
-`3d/interp.asm` morph_flatpoly, line 781 · crash or hang · damaged or hostile file
-
-The number of triangles is the number of vertices minus 2 and the loop tests it at its end. morph_tmappoly tests for fewer than 3 vertices, morph_flatpoly does not. No model of version 1.5 has such a polygon. interp.S draws nothing.
-
-Ours:
-```asm
-	cmp	ecx,3	;3 points is good!
-	je	flat_got3
-	sub	ecx,2	;tri count
-```
-
-Proposed repair:
-```asm
-	cmp	ecx,3	;3 points is good!
-	je	flat_got3
-	jb	flat_done_draw
-	sub	ecx,2	;tri count
-```
-
 ### T09. Cockpit is marked for redrawing on only one of the two display pages
 
 `main/gameseq.c` last_drawn_cockpit, line 347 · wrong drawing · not shown in the game
@@ -785,6 +764,14 @@ Model data comes straight from DESCENT.PIG (bm.c reads model_data_size bytes). o
 Fixed by the commit "Fix bugs of the PC assembly".
 
 BUGS.md A01 (3d/interp.asm:844, tmap_got3): when a materialising robot is drawn, triangles use a memory address as light value, and it is also written into the model. Seen in random tests; nobody has checked how often it happens in the real game. The fix removed the tmap_got3 path, so polygons with 3 points also go through the triangle loop.
+
+### T08. Materialising robot: flat polygon with 2 vertices loops 2^32 times
+
+`3d/interp.asm` morph_flatpoly, line 781 · crash or hang · damaged or hostile file
+
+Fixed by the commit "Skip model polygons with a bad vertex count".
+
+The number of triangles is the number of vertices minus 2 and the loop tests it at its end. morph_tmappoly tested for fewer than 3 vertices, morph_flatpoly did not. No model of version 1.5 has such a polygon.
 
 ### A06. Projection overflow clears the "temporary point" flag: points leak until the next frame
 
