@@ -140,7 +140,7 @@ polymodel Polygon_models[MAX_POLYGON_MODELS];	// = {&bot11,&bot17,&robot_s2,&rob
 
 int N_polygon_models = 0;
 
-#define MAX_POLYGON_VECS 1000		// MAX_INTERP_POINTS in 3d/interp.asm
+#define MAX_POLYGON_VECS 1000		// MAX_INTERP_POINTS in 3d/interp.S
 g3s_point robot_points[MAX_POLYGON_VECS];
 
 #define PM_COMPATIBLE_VERSION 6
@@ -617,7 +617,7 @@ void draw_polygon_model(vms_vector *pos,vms_matrix *orient,vms_angvec *anim_angl
 
 }
 
-//opcodes of the polygon model interpreter in 3d/interp.asm
+//opcodes of the polygon model interpreter in 3d/interp.S
 #define OP_EOF			0
 #define OP_DEFPOINTS		1
 #define OP_FLATPOLY		2

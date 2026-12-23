@@ -1,4 +1,4 @@
-| Header file for 3d library, m68k. See 3d.inc, vecmat.inc and gr.inc for x86.
+| Header file for 3d library
 |
 | Functions with a prototype in 3d.h are called like C functions (-mfastcall).
 | Registers of the other ones are described where they are.

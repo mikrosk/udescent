@@ -1,4 +1,4 @@
-| Fixed-point macros for the m68k assembly, see fix.inc for the x86 ones.
+| Fixed-point macros for the assembly
 | None of them uses an instruction which the 68060 lacks.
 |
 | Arguments are registers: d.. data, a.. address, fp.. floating-point. \k holds the constant 16.
