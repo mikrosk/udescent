@@ -114,9 +114,8 @@ opaque_column:
 	move.l	%d3,%d4
 expand_column:
 	mulu.l	%d7,%d0
-	move.l	%d6,%d5
 	move.l	%d0,(%a5,%d4.l)
-	tst.l	%d5
+	move.l	%d6,%d5
 	jne	expand_long
 expand_next:
 	move.l	(%a2)+,%d4

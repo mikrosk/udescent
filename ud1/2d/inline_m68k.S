@@ -100,10 +100,9 @@ gr_linear_rep_movsdm:
 	subq.l	#4,%d2
 	jge	4b
 5:	move.l	(%sp)+,%d3
-	moveq	#4,%d1
-	add.l	%d2,%d1			| the last 0 to 3 pixels
+	move.l	%d2,%d1
 	moveq	#0,%d2
-	tst.l	%d1
+	addq.l	#4,%d1			| the last 0 to 3 pixels
 	jne	1b
 9:	rts
 
@@ -182,17 +181,17 @@ gr_rle_decode_asm:
 	jlt	4f
 	mulu.l	%d2,%d0
 	move.l	%d0,(%a1,%d1.l)		| the last 4 bytes, may overlap the others
-	tst.l	%d1
-	jeq	7f
 3:	move.l	%d0,(%a1)+
 	subq.l	#4,%d1
 	jgt	3b
-7:	lea	4(%a1,%d1.l),%a1
+	lea	4(%a1,%d1.l),%a1
 	jra	2b
-4:	addq.l	#4,%d1
+4:	move.b	%d0,(%a1)+		| 1 to 3 pixels
+	addq.l	#2,%d1
+	jlt	2b
+	jeq	6f
+	move.b	%d0,(%a1)+
 6:	move.b	%d0,(%a1)+
-	subq.l	#1,%d1
-	jne	6b
 	jra	2b
 5:	move.l	%a1,%d0
 	rts
@@ -395,9 +394,8 @@ gr_linear_darken:
 	move.b	(%a1,%d4.l),%d0
 	swap	%d0
 	move.w	%d5,%d0
-	subq.l	#4,%d1
 	move.l	%d0,(%a0)+
-	tst.l	%d1
+	subq.l	#4,%d1
 	jge	3b
 4:	addq.l	#4,%d1
 	jeq	6f
