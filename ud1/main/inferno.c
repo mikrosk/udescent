@@ -706,8 +706,6 @@ int Screen_mode=-1;					//game screen or menu screen?
 
 int WVIDEO_running=0;		//debugger can set to 1 if running
 
-void install_int3_handler(void);
-
 #ifndef NDEBUG
 do_heap_check()
 {
@@ -858,8 +856,6 @@ int main(int argc,char **argv)
 
 	if (!WVIDEO_running)
 		mprintf((0,"WVIDEO_running = %d\n",WVIDEO_running));
-
-	//if (!WVIDEO_running) install_int3_handler();
 
 	//lib_init("INFERNO.DAT");
 

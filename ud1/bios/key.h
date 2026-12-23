@@ -113,8 +113,6 @@ extern int key_peekkey();   // Same as inkey, but doesn't remove key from buffer
 
 extern char key_to_ascii(int keycode );
 
-extern void key_debug();    // Does an INT3
-
 //==========================================================================
 // These are the unbuffered routines. Index by the keyboard scancode.
 

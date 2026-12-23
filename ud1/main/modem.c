@@ -333,39 +333,6 @@ void modem_answer(void);
 int com_sync(int id);
 void com_sync_poll(int nitem, newmenu_item *menus, int *key, int citem);
 
-#if 0
-#define	codex(name_start, name_end)	\
-void name_start(void)	\
-{	\
-	int	a,b,i;	\
-	\
-	a = 3;	\
-	b = a + 4;	\
-	\
-	for (i=0; i<123; i++)	\
-		a += i;	\
-	\
-	if (a < b)	\
-		b += a;	\
-	else if (a == b)	\
-		a += b;	\
-	else	\
-		a += a + b;	\
-	\
-	while (a < b)	\
-		a = b;	\
-	\
-}	\
-	\
-void name_end(void)	\
-{	\
-}
-#else
-#define codex(name_start, name_end)
-#endif
-
-codex(code_01s, code_01e)
-
 int detect_UART(unsigned baseaddr, int * loc, int * code )
 {
    // this function returns 0 if no UART is installed.
@@ -412,8 +379,6 @@ int detect_UART(unsigned baseaddr, int * loc, int * code )
    return 4;
 }
 	
-codex(code_02s, code_02e)
-
 int 
 com_type_detect()
 {
@@ -469,8 +434,6 @@ com_dump_string(char *string)
 #else
 #define com_dump_string()
 #endif
-
-codex(code_03s, code_03e)
 
 int
 com_enable() 
@@ -601,8 +564,6 @@ com_disable()
 	#endif
 }
 
-codex(code_04s, code_04e)
-
 void
 com_abort(void)
 {
@@ -647,8 +608,6 @@ com_carrier_lost(void)
 	com_abort();
 }
 
-codex(code_05s, code_05e)
-
 extern ubyte cockpit_mode_save; // From object.c
 extern int old_cockpit_mode; // From game.c
 
@@ -683,8 +642,6 @@ com_reset_game(void)
 		select_cockpit(old_cockpit_mode);
 	}
 }
-
-codex(code_06s, code_06e)
 
 void
 com_save_settings(void)
@@ -733,8 +690,6 @@ error:
 	
 	return;
 }
-
-codex(code_07s, code_07e)
 
 void
 com_load_settings(void)
@@ -843,8 +798,6 @@ serial_leave_game(void)
 	Function_mode = FMODE_MENU;
 }
 
-codex(code_08s, code_08e)
-
 void
 com_send_data(char *ptr, int len, int repeat)
 {
@@ -892,8 +845,6 @@ com_send_ptr(char *ptr, int len)
 	WriteChar(com_port, 0);         // EOR
 	chars_sent += len;
 }
-
-codex(code_09s, code_09e)
 
 void
 com_flush()
@@ -969,8 +920,6 @@ com_getchar()
 }
 
 #define SERIAL_IDLE_TIMEOUT F1_0*10
-
-codex(code_10s, code_10e)
 
 void
 com_do_frame(void)
@@ -1086,8 +1035,6 @@ error:
 	return -1;
 }
 	
-codex(code_11s, code_11e)
-
 void
 com_process_menu(char *buf, int len)
 {
@@ -1247,8 +1194,6 @@ com_connect()
 #define MENU_MODEM_HANGUP			4
 #define MENU_SERIAL_GAME_START	5
 #define MENU_SEND_MESSAGE			6
-
-codex(code_12s, code_12e)
 
 void
 com_menu_poll(int nitems, newmenu_item *menus, int *key, int citem)
@@ -1470,8 +1415,6 @@ newmenu:
 	}
 }
 
-codex(code_13s, code_13e)
-
 void com_custom_param_setup(void)
 {
 	// User menu for setting up custom IRQ/Base settings for a COM port
@@ -1672,8 +1615,6 @@ setupmenu:
 
 }
 	
-codex(code_14s, code_14e)
-
 extern int opt_cinvul;
 extern int last_cinvul;
 
@@ -1836,8 +1777,6 @@ menu:
 	goto menu;
 }
 		
-codex(code_15s, code_15e)
-
 void
 com_start_game()
 {
@@ -1975,8 +1914,6 @@ edit:
 	goto menu;
 }
 
-
-codex(code_16s, code_16e)
 
 void add_phone_number( char * src, char * num )
 {
@@ -2122,8 +2059,6 @@ com_wait_for_connect(int nitems, newmenu_item *menus, int *key, int citem)
 	return;
 }
 
-codex(code_17s, code_17e)
-
 void
 com_wait_for_ring(int nitems, newmenu_item *menus, int *key, int citem)
 {
@@ -2256,8 +2191,6 @@ main:
 	}
 }
 									 	
-codex(code_18s, code_18e)
-
 void modem_answer(void)
 {
 	int choice;
@@ -2486,7 +2419,6 @@ com_level_sync(void)
 	return(0);
 }
 
-codex(code_19s, code_19e)
 	
 void
 com_send_end_sync(void)
@@ -2585,8 +2517,6 @@ com_send_sync(void)
 		com_send_end_sync();
 	}
 }
-
-codex(code_20s, code_20e)
 
 void com_sync_poll(int nitems, newmenu_item *menus, int *key, int citem)
 {
@@ -2709,8 +2639,6 @@ com_endlevel(int *secret)
 
 	return;
 }
-
-codex(code_21s, code_21e)
 
 #endif
 
