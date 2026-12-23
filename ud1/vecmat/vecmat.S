@@ -249,12 +249,22 @@ vmvs_out:
 |takes two points, returns dist
 vm_vec_dist:
 	move.l	(%a0)+,%d0
-	move.l	(%a0)+,%d1
-	move.l	(%a0),%d2
 	sub.l	(%a1)+,%d0
+	move.l	%d0,-(%sp)
+	fmove.l	(%sp),%fp0
+	move.l	(%a0)+,%d1
 	sub.l	(%a1)+,%d1
+	move.l	%d1,(%sp)
+	fmul.x	%fp0,%fp0
+	move.l	(%a0),%d2
+	fmove.l	(%sp),%fp1
 	sub.l	(%a1),%d2
-	sum_squares %d0,%d1,%d2
+	move.l	%d2,(%sp)
+	fmul.x	%fp1,%fp1
+	fadd.x	%fp1,%fp0
+	fmove.l	(%sp)+,%fp1
+	fmul.x	%fp1,%fp1
+	fadd.x	%fp1,%fp0
 	sqrt_fp0
 	rts
 
@@ -380,8 +390,7 @@ vm_vec_normalize:
 |returns mag of source vec
 vm_vec_copy_normalize:
 	sum_squares (%a1),4(%a1),8(%a1)
-	sqrt_fp0
-	tst.l	%d0	|mag
+	sqrt_fp0	|mag
 	jeq	no_div
 	div_by_mag
 no_div:	rts
@@ -394,9 +403,8 @@ vm_vec_normalize_quick:
 	move.l	(%a0),%d0
 	move.l	4(%a0),%d1
 	move.l	8(%a0),%d2
-	jbsr	mag_quick_d0_d1_d2
+	jbsr	mag_quick_d0_d1_d2	|mag, Z set if it is 0
 	move.l	%a0,%a1
-	tst.l	%d0	|mag
 	jeq	no_div_q
 	fmove.l	%d0,%fp1
 	div_by_mag
@@ -405,8 +413,8 @@ no_div_q:
 
 |d0 = fp0 >> 16, rounded down and saturated. fp0 is a sum of three products
 |adding 1.5 * 2^79 leaves the bits from 2^16 up in the 64-bit mantissa
-|changed: d1 d2 fp0
-.macro	dot_result
+|\skip: bytes to take off the stack as well	changed: d1 d2 fp0
+.macro	dot_result	skip=0
 	fsub.s	#0x46ffff00,%fp0	|32767.5, to round down
 	fadd.s	#0x67400000,%fp0
 	fmove.x	%fp0,-(%sp)
@@ -416,7 +424,7 @@ no_div_q:
 	move.l	%d0,%d2
 	add.l	%d2,%d2
 	subx.l	%d2,%d2
-	lea	12(%sp),%sp
+	lea	12+\skip(%sp),%sp
 	cmp.l	%d1,%d2	|same sign?
 	jne	dot_oflow
 	.endm
@@ -1000,18 +1008,22 @@ vm_dist_to_plane:
 	move.l	(%a0)+,%d1
 	move.l	(%a0),%d2
 	move.l	4(%sp),%a0
-	sub.l	(%a0)+,%d0
+	subq.l	#4,%sp
+	sub.l	(%a0)+,%d0	|vector plane -> point
+	move.l	%d0,(%sp)
+	fmove.l	(%sp),%fp0
 	sub.l	(%a0)+,%d1
-	sub.l	(%a0),%d2	|vector plane -> point
-	fmove.l	%d0,%fp0
+	move.l	%d1,(%sp)
 	fmul.l	(%a1)+,%fp0
-	fmove.l	%d1,%fp1
+	sub.l	(%a0),%d2
+	fmove.l	(%sp),%fp1
+	move.l	%d2,(%sp)
 	fmul.l	(%a1)+,%fp1
 	fadd.x	%fp1,%fp0
-	fmove.l	%d2,%fp1
+	fmove.l	(%sp),%fp1
 	fmul.l	(%a1),%fp1
 	fadd.x	%fp1,%fp0
-	dot_result
+	dot_result 4
 	rts
 
 	.balign	4

@@ -141,7 +141,7 @@
 	.endm
 
 |rounds the square root of a sum of squares, as the integer iteration of the PC version does.
-|in: fp0=the sum, an integer >= 0	out: d0=root, fp1=d0 as a signed number	changed: fp2
+|in: fp0=the sum, an integer >= 0	out: d0=root, Z set if it is 0, fp1=d0 as a signed number	changed: fp2
 |a sum of 2^63 or more gives 0
 .macro	sqrt_fp0
 	fsqrt.x	%fp0,%fp1

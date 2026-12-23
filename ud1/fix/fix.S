@@ -264,7 +264,6 @@ fix_atan2:
 	fmul.x	%fp1,%fp1
 	fadd.x	%fp1,%fp0
 	sqrt_fp0	|fp1 = mag
-	tst.l	%d0
 	jeq	sign_ok	|abort!
 
 |find smaller of two
