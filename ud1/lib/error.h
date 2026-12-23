@@ -70,29 +70,10 @@ void Assert(int expr);
 void Int3();
 #ifndef NDEBUG		//macros for debugging
 
-//void Int3(void);									//generate int3
-//#pragma aux Int3 = "int 3h";
-
 #define Assert(expr) _Assert(expr,#expr,__FILE__,__LINE__)
-
-//make error do int3, then call func
-#pragma aux Error aborts = \
-	"int	3"	\
-	"jmp Error";
-
-//#pragma aux Error aborts;
-
-//make assert do int3 (if expr false), then call func
-#pragma aux _Assert parm [eax] [edx] [ebx] [ecx] = \
-	"test eax,eax"		\
-	"jnz	no_int3"		\
-	"int	3"				\
-	"no_int3:"			\
-	"call _Assert";
 
 #else					//macros for real game
 
-#pragma aux Error aborts;
 //Changed Assert and Int3 because I couldn't get the macros to compile -KRB
 //#define Assert(__ignore) ((void)0)
 void Assert(int expr);

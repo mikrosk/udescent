@@ -159,22 +159,10 @@ static __inline__ fix fixmuldiv(fix a,fix b,fix c)
 #else
 
 fix fixmul(fix a,fix b);
-#pragma aux fixmul parm [eax] [edx] = \
-	"imul	edx"				\
-	"shrd	eax,edx,16";
-
 
 fix fixdiv(fix a,fix b);
-#pragma aux fixdiv parm [eax] [ebx] modify exact [eax edx] = \
-	"mov	edx,eax"	\
-	"sar	edx,16"	\
-	"shl	eax,16"	\
-	"idiv	ebx";
 
 fix fixmuldiv(fix a,fix b,fix c);
-#pragma aux fixmuldiv parm [eax] [edx] [ebx] modify exact [eax edx] = \
-	"imul	edx"	\
-	"idiv	ebx";
 
 #endif
 
@@ -202,15 +190,5 @@ fixang fix_acos(fix v);
 //need not be the actual cos & sin.  
 //NOTE: this is different from the standard C atan2, since it is left-handed.
 fixang fix_atan2(fix cos,fix sin); 
-
-#pragma aux fix_fastsincos parm [eax] [esi] [edi] modify exact [eax ebx];
-#pragma aux fix_sincos parm [eax] [esi] [edi] modify exact [eax ebx];
-
-#pragma aux fix_acos "*" parm [eax] value [ax] modify exact [eax];
-#pragma aux fix_atan2 "*" parm [eax] [ebx] value [ax] modify exact [eax ebx];
-
-#pragma aux long_sqrt "*" parm [eax] value [ax] modify [];
-#pragma aux fix_sqrt "*" parm [eax] value [eax] modify [];
-#pragma aux quad_sqrt "*" parm [eax] [edx] value [eax] modify [];
 
 #endif

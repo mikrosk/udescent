@@ -116,39 +116,11 @@ void scale_row_c( ubyte * sbits, ubyte * dbits, int width, fix u, fix du )
 	}
 }
 
-// esi, edi = source, dest	
-// ecx = width
-// ebx = u
-// edx = du
-
 void scale_row_asm_transparent( ubyte * sbits, ubyte * dbits, int width, fix u, fix du );
-#pragma aux scale_row_asm_transparent parm [esi] [edi] [ecx] [ebx] [edx] modify exact [edi eax ebx ecx] = \
-"newpixel:	mov	eax, ebx			" \
-"				shr	eax, 16			" \
-"				mov	al, [esi+eax]	" \
-"				cmp	al, 255			" \
-"				je		skip_it			" \
-"				mov	[edi], al		" \
-"skip_it:	add	ebx, edx			" \
-"				inc	edi				" \
-"				dec	ecx				" \
-"				jne	newpixel			"
 
 void scale_row_asm( ubyte * sbits, ubyte * dbits, int width, fix u, fix du );
-#pragma aux scale_row_asm parm [esi] [edi] [ecx] [ebx] [edx] modify exact [edi eax ebx ecx] = \
-"newpixel1:	mov	eax, ebx			" \
-"				shr	eax, 16			" \
-"				mov	al, [esi+eax]	" \
-"				add	ebx, edx			" \
-"				mov	[edi], al		" \
-"				inc	edi				" \
-"				dec	ecx				" \
-"				jne	newpixel1		"
-
 
 void rep_movsb( ubyte * sbits, ubyte * dbits, int width );
-#pragma aux rep_movsb parm [esi] [edi] [ecx] modify exact [esi edi ecx] = \
-"rep movsb"
 
 #define FIND_SCALED_NUM(x,x0,x1,y0,y1) (fixmuldiv((x)-(x0),(y1)-(y0),(x1)-(x0))+(y0))
 
@@ -376,10 +348,6 @@ void DrawHorizontalRun(char *ScreenPtr, int RunLength, int Color)
 }
 
 void rep_stosb(char *ScreenPtr, int RunLength, int Color);
-#pragma aux rep_stosb = \
-"				rep	stosb"	\
-parm [EDI] [ECX] [EAX]\
-modify [];
 
 void rls_stretch_scanline( char * source, char * dest, int XDelta, int YDelta )
 {

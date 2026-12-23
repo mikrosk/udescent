@@ -118,54 +118,11 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 ubyte *gr_bitblt_fade_table=NULL;
 
-// This code aligns edi so that the destination is aligned to a dword boundry before rep movsd
 void gr_linear_movsd(ubyte * src, ubyte * dest, int num_pixels );
-#pragma aux gr_linear_movsd parm [esi] [edi] [ecx] modify exact [ecx esi edi eax ebx] = \
-" cld "					\
-" mov		ebx, ecx	"	\
-" mov		eax, edi"	\
-" and		eax, 011b"	\
-" jz		d_aligned"	\
-" mov		ecx, 4"		\
-" sub		ecx, eax"	\
-" sub		ebx, ecx"	\
-" rep		movsb"		\
-" d_aligned: "			\
-" mov		ecx, ebx"	\
-" shr		ecx, 2"		\
-" rep 	movsd"		\
-" mov		ecx, ebx"	\
-" and 	ecx, 11b"	\
-" rep 	movsb";
 
 void gr_linear_rep_movsdm(ubyte * src, ubyte * dest, int num_pixels );
-#pragma aux gr_linear_rep_movsdm parm [esi] [edi] [ecx] modify exact [ecx esi edi eax] = \
-"nextpixel:"					\
-	"mov	al,[esi]"			\
-	"inc	esi"					\
-	"cmp	al, 255"				\
-	"je	skip_it"				\
-	"mov	[edi], al"			\
-"skip_it:"						\
-	"inc	edi"					\
-	"dec	ecx"					\
-	"jne	nextpixel";
 
 void gr_linear_rep_movsdm_faded(ubyte * src, ubyte * dest, int num_pixels, ubyte fade_value );
-#pragma aux gr_linear_rep_movsdm_faded parm [esi] [edi] [ecx] [ebx] modify exact [ecx esi edi eax ebx] = \
-"  xor eax, eax"	\
-"  mov ah, bl"  \
-"nextpixel:"					\
-	"mov	al,[esi]"			\
-	"inc	esi"					\
-	"cmp	al, 255"				\
-	"je	skip_it"				\
-	"mov  al, gr_fade_table[eax]"	\
-	"mov	[edi], al"			\
-"skip_it:"						\
-	"inc	edi"					\
-	"dec	ecx"					\
-	"jne	nextpixel";
 
 
 void gr_ubitmap00( int x, int y, grs_bitmap *bm )

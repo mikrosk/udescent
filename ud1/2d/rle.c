@@ -112,41 +112,6 @@ static char rcsid[] = "$Id: rle.c 1.19 1995/01/14 19:18:31 john Exp $";
 #define NOT_RLE_CODE		31
 
 int gr_rle_decode_asm( ubyte * src, ubyte * dest, ubyte * dest_end );
-#pragma aux gr_rle_decode_asm parm [esi] [edi] value [edi] modify exact [eax ebx ecx edx esi edi] = \
-"  cld					"\
-"	xor	ecx, ecx		"\
-"	cld					"\
-"	jmp	NextByte		"\
-"							"\
-"Unique:					"\
-"	mov	[edi],al		"\
-"	inc	edi			"\
-"							"\
-"NextByte:				"\
-"	mov	al,[esi]		"\
-"	inc	esi			"\
-"							"\
-"	mov	ah, al		"\
-"	and	ah, 0xE0    "\
-"  cmp	ah, 0xE0		"\
-"	jne   Unique		"\
-"							"\
-"	mov	cl, al		"\
-"	and	cl, 31  		"\
-"	je		done			"\
-"							"\
-"	mov	al,[esi]		"\
-"	inc	esi			"\
-"	mov	ah, al		"\
-"	shr	ecx,1			"\
-"	rep	stosw			"\
-"	jnc	NextByte		"\
-"	mov	[edi],al		"\
-"	inc	edi			"\
-"							"\
-"	jmp	NextByte		"\
-"							"\
-"done:					";
 
 void gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end )
 {
@@ -154,7 +119,6 @@ void gr_rle_decode( ubyte * src, ubyte * dest, ubyte * dest_end )
 }
 
 void rle_stosb(char *dest, int len, int color);
-#pragma aux rle_stosb = "cld rep	stosb" parm [edi] [ecx] [eax] modify exact [edi ecx];
 
 // Given pointer to start of one scanline of rle data, uncompress it to
 // dest, from source pixels x1 to x2.

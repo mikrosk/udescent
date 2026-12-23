@@ -238,20 +238,6 @@ extern int Physics_cheat_flag;
 
 int oflow_check(fix a,fix b);
 
-#pragma aux oflow_check parm [eax] [ebx] value [eax] modify exact [eax ebx edx] = \
-   "cdq"				\
-	"xor eax,edx"	\
-	"sub eax,edx"	\
-	"xchg eax,ebx"	\
-   "cdq"				\
-	"xor eax,edx"	\
-	"sub eax,edx"	\
-	"imul ebx"		\
-	"sar  edx,15"	\
-	"or   dx,dx"	\
-	"setnz al"		\
-	"movzx eax,al";
-
 
 //find the point on the specified plane where the line intersects
 //returns true if point found, false if line parallel to plane
@@ -731,49 +717,6 @@ int check_vector_to_sphere_1(vms_vector *intp,vms_vector *p0,vms_vector *p1,vms_
 
 //$$fix get_sphere_int_dist(vms_vector *w,fix dist,fix rad);
 //$$
-//$$#pragma aux get_sphere_int_dist parm [esi] [ebx] [ecx] value [eax] modify exact [eax ebx ecx edx] = \
-//$$	"mov eax,ebx"		\
-//$$	"imul eax"			\
-//$$							\
-//$$	"mov ebx,eax"		\
-//$$   "mov eax,ecx"		\
-//$$	"mov ecx,edx"		\
-//$$							\
-//$$	"imul eax"			\
-//$$							\
-//$$	"sub eax,ebx"		\
-//$$	"sbb edx,ecx"		\
-//$$							\
-//$$	"call quad_sqrt"	\
-//$$							\
-//$$	"push eax"			\
-//$$							\
-//$$	"push ebx"			\
-//$$	"push ecx"			\
-//$$							\
-//$$	"mov eax,[esi]"	\
-//$$	"imul eax"			\
-//$$	"mov ebx,eax"		\
-//$$	"mov ecx,edx"		\
-//$$	"mov eax,4[esi]"	\
-//$$	"imul eax"			\
-//$$	"add ebx,eax"		\
-//$$	"adc ecx,edx"		\
-//$$	"mov eax,8[esi]"	\
-//$$	"imul eax"			\
-//$$	"add eax,ebx"		\
-//$$	"adc edx,ecx"		\
-//$$							\
-//$$	"pop ecx"			\
-//$$	"pop ebx"			\
-//$$							\
-//$$	"sub eax,ebx"		\
-//$$	"sbb edx,ecx"		\
-//$$							\
-//$$	"call quad_sqrt"	\
-//$$							\
-//$$	"pop ebx"			\
-//$$	"sub eax,ebx";
 //$$
 //$$
 //$$//determine if and where a vector intersects with a sphere
@@ -1317,16 +1260,6 @@ quit_looking:
 
 //--unused-- //compute the magnitude of a 2d vector
 //--unused-- fix mag2d(vec2d *v);
-//--unused-- #pragma aux mag2d parm [esi] value [eax] modify exact [eax ebx ecx edx] = \
-//--unused-- 	"mov	eax,[esi]"		\
-//--unused-- 	"imul	eax"				\
-//--unused-- 	"mov	ebx,eax"			\
-//--unused-- 	"mov	ecx,edx"			\
-//--unused-- 	"mov	eax,4[esi]"		\
-//--unused-- 	"imul	eax"				\
-//--unused-- 	"add	eax,ebx"			\
-//--unused-- 	"adc	edx,ecx"			\
-//--unused-- 	"call	quad_sqrt";
 
 //--unused-- //returns mag
 //--unused-- fix normalize_2d(vec2d *v)

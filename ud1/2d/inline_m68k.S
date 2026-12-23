@@ -1,4 +1,4 @@
-| The instructions of the #pragma aux lines in the C files of 2d and in main/fvi.c, for the m68k.
+| Small routines of the C files in 2d and of main/fvi.c
 
 	.text
 
