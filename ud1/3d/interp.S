@@ -17,6 +17,8 @@ opcode_table:	.long	op_eof	|0 = eof
 	.long	op_defp_start	|7 = defpoints with start
 	.long	op_glow		|8 = glow value for next poly
 
+	.equ	n_opcodes,(.-opcode_table)/4
+
 |the same for morphing objects
 morph_opcode_table:	.long	op_eof
 	.long	morph_defpoints
@@ -59,6 +61,9 @@ Interp_point_list:	.skip	4
 
 	.equ	MAX_POINTS_PER_POLY,25
 
+|length of the list given to g3_set_interp_points (MAX_POLYGON_VECS)
+	.equ	MAX_INTERP_POINTS,1000
+
 point_list:	.skip	MAX_POINTS_PER_POLY*4
 
 zero_angles:	.skip	sizeof_vms_angvec	|for if no angles specified
@@ -78,6 +83,8 @@ bias63:	.long	BIAS63
 .macro	next
 	moveq	#0,%d0
 	move.w	(%a2),%d0
+	cmp.w	#n_opcodes,%d0	|unknown opcode ends the list
+	bcc	op_eof
 	move.l	(%a3,%d0.l*4),%a0
 	jmp	(%a0)
 	.endm
@@ -86,8 +93,11 @@ bias63:	.long	BIAS63
 .macro	call_next
 	moveq	#0,%d0
 	move.w	(%a2),%d0
+	cmp.w	#n_opcodes,%d0	|unknown opcode: empty list
+	bcc.s	.Lbad_opcode\@
 	move.l	(%a3,%d0.l*4),%a0
 	jsr	(%a0)
+.Lbad_opcode\@:
 	.endm
 
 |address of the point with the number at \num. \list=Interp_point_list
@@ -136,11 +146,22 @@ op_eof:	rts
 op_defpoints:
 	moveq	#0,%d3
 	move.w	2(%a2),%d3	|num points
+	moveq	#0,%d1		|starting point num
 	move.l	Interp_point_list,%a0
 	addq.l	#4,%a2
+check_points:
+	add.l	%d3,%d1		|points must fit in the list
 	move.l	%a2,%a1
+	cmp.l	#MAX_INTERP_POINTS,%d1
+	bhi.s	bad_point_list
 	bsr	rotate_points
 	move.l	%a1,%a2
+	next
+
+|bad point list: step past it
+bad_point_list:
+	lea	(%a2,%d3.l*8),%a2
+	lea	(%a2,%d3.l*4),%a2
 	next
 
 |define a list of points, with starting point num specified
@@ -148,11 +169,10 @@ op_defp_start:
 	get_point 4(%a2),Interp_point_list,%d0,%a0	|starting point num
 	moveq	#0,%d3
 	move.w	2(%a2),%d3	|num points
+	moveq	#0,%d1
+	move.w	4(%a2),%d1	|starting point num
 	addq.l	#8,%a2
-	move.l	%a2,%a1
-	bsr	rotate_points
-	move.l	%a1,%a2
-	next
+	bra.s	check_points
 
 |rotates d3 vectors from a1 to the points at a0, like g3_rotate_point.
 |a copy of the matrix as doubles is made for the loop. The stack is aligned to 8 bytes for the doubles.
@@ -203,6 +223,10 @@ rotate_loop_big:
 op_flatpoly:
 	moveq	#0,%d3
 	move.w	2(%a2),%d3	|num verts
+	moveq	#-3,%d0
+	add.l	%d3,%d0
+	cmp.l	#MAX_POINTS_PER_POLY-3,%d0	|too few or too many?
+	bhi.s	flat_not_facing
 	lea	4(%a2),%a0	|point
 	lea	16(%a2),%a1	|vector
 	jsr	g3_check_normal_facing
@@ -221,7 +245,6 @@ op_flatpoly:
 
 	bsr	make_point_list
 	move.l	%d3,%d0
-	beq.s	flat_not_facing
 	lea	point_list,%a0
 	jsr	g3_draw_poly
 
@@ -236,7 +259,6 @@ flat_not_facing:
 |changes d0 d1 a0 a1 a4
 make_point_list:
 	move.l	%d3,%d1
-	beq.s	2f
 	move.l	Interp_point_list,%a1
 	lea	point_list,%a0
 1:	moveq	#0,%d0
@@ -246,14 +268,15 @@ make_point_list:
 	move.l	%d0,(%a0)+
 	subq.l	#1,%d1
 	bne.s	1b
-2:	rts
+	rts
 
 |set the glow value for the next tmap
 op_glow:
 	tst.l	glow_values
 	beq.s	skip_glow
 	moveq	#0,%d0
-	move.w	2(%a2),%d0
+	move.w	2(%a2),%d0	|callers pass a single glow value
+	bne.s	skip_glow
 	move.l	%d0,glow_num
 skip_glow:
 	addq.l	#4,%a2
@@ -266,8 +289,12 @@ op_tmappoly:
 	move.w	2(%a2),%d3	|num verts
 	lea	4(%a2),%a0	|point
 	lea	16(%a2),%a1	|normal
+	moveq	#-3,%d0
 	moveq	#-2,%d4
+	add.l	%d3,%d0
 	and.l	%d3,%d4
+	cmp.l	#MAX_POINTS_PER_POLY-3,%d0	|too few or too many?
+	bhi	bad_tmappoly
 	jsr	g3_check_normal_facing
 	lea	32(%a2,%d4.l*2),%a5	|get uvl list
 	tst.b	%d0
@@ -292,7 +319,6 @@ no_glow:
 got_light_value:
 	move.l	%a5,%a0
 	move.l	%d3,%d1
-	beq	tmap_not_facing
 l_loop:	move.l	%d0,8(%a0)
 	lea	12(%a0),%a0
 	subq.l	#1,%d1
@@ -319,6 +345,10 @@ tmap_not_facing:
 	lea	(%a5,%d3.l*8),%a2
 	lea	(%a2,%d3.l*4),%a2	|point past uvls
 	next
+
+bad_tmappoly:
+	lea	32(%a2,%d4.l*2),%a5	|get uvl list
+	bra.s	tmap_not_facing
 
 |light of the polygon at a2 from its surface normal and the light of the model
 |returns d0. changes d1 d2 d5-d7 a0 a1 fp0-fp2
@@ -541,9 +571,11 @@ skip_points:
 	bra	init_loop
 not_defpoints_st:
 	subq.w	#8-7,%d0
-	bne	init_loop
+	bne.s	not_glow
 	addq.l	#4,%a2
 	bra	init_loop
+not_glow:
+	rts			|unknown opcode ends the list
 
 
 |;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -554,24 +586,30 @@ not_defpoints_st:
 morph_defpoints:
 	moveq	#0,%d3
 	move.w	2(%a2),%d3	|num points
+	moveq	#0,%d1		|starting point num
 	move.l	Interp_point_list,%a0
 	addq.l	#4,%a2
-morph_rotate_list:
+morph_check_points:
 	move.l	%d3,%d0
 	add.l	%d0,%d0
+	add.l	%d3,%d1		|points must fit in the list
 	add.l	%d3,%d0		|d0=npoint * 3
 	lea	(%a2,%d0.l*4),%a2	|point past points
+	cmp.l	#MAX_INTERP_POINTS,%d1
+	bhi.s	1f
 	move.l	morph_points,%a1	|get alternate points
 	bsr	rotate_points
-	next
+1:	next
 
 |define a list of points, with starting point num specified
 morph_defp_start:
 	get_point 4(%a2),Interp_point_list,%d0,%a0	|starting point num
 	moveq	#0,%d3
 	move.w	2(%a2),%d3	|num points
+	moveq	#0,%d1
+	move.w	4(%a2),%d1	|starting point num
 	addq.l	#8,%a2
-	bra.s	morph_rotate_list
+	bra.s	morph_check_points
 
 |draw a flat-shaded polygon
 morph_flatpoly:
