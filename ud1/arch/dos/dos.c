@@ -11,7 +11,6 @@
 #include <dos.h>
 #include <conio.h>
 #include "types.h"
-#include "div0.h"
 
 #undef rand
 #undef srand
@@ -19,7 +18,6 @@
 #undef remove
 #undef unlink
 #undef rename
-#undef chdir
 
 char *strlwr(char *s)
 {
@@ -231,13 +229,6 @@ int dos_rename(const char *from, const char *to)
 	return rename(dos_path(from, p1, sizeof(p1)), dos_path(to, p2, sizeof(p2)));
 }
 
-int dos_chdir(const char *name)
-{
-	char path[_MAX_PATH];
-
-	return chdir(dos_path(name, path, sizeof(path)));
-}
-
 static int find_cmp(const void *a, const void *b)
 {
 	return strcasecmp(*(const char **)a, *(const char **)b);
@@ -331,12 +322,6 @@ void _dos_getdrive(unsigned *drive)
 	*drive = 3;
 }
 
-void _dos_setdrive(unsigned drive, unsigned *total)
-{
-	(void)drive;
-	*total = 26;
-}
-
 unsigned _dos_getdiskfree(unsigned drive, struct diskfree_t *df)
 {
 	/* statvfs of mintlib needs MiNT */
@@ -370,10 +355,4 @@ void _enable(void)
 int getch(void)
 {
 	return getchar();
-}
-
-int div0_init(int mode)
-{
-	(void)mode;
-	return 1;
 }

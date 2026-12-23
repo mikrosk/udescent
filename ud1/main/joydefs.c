@@ -275,7 +275,6 @@ static char rcsid[] = "$Id: joydefs.c 2.2 1995/06/30 12:30:22 john Exp $";
 #include <conio.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include <io.h>
 #include <string.h>
 #include <dos.h>
 

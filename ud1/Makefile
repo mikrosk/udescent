@@ -19,7 +19,7 @@ endif
 
 SDL_CONFIG ?= $(shell $(CC) -print-sysroot)/usr/bin/$(shell $(CC) $(CPUFLAGS) -print-multi-directory)/sdl-config
 
-INCDIRS := arch/dos lib includes 2d 3d bios cfile div fix iff mem misc \
+INCDIRS := arch/dos lib includes 2d 3d bios cfile fix iff mem misc \
            texmap vecmat main pslib
 
 DEFS := -DNETWORK -DRELEASE -DNDEBUG

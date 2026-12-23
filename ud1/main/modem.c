@@ -201,7 +201,6 @@ static char rcsid[] = "$Id: modem.c 2.13 1995/11/28 16:25:05 john Exp $";
 #include <conio.h>
 #include <string.h>
 #include <time.h>
-#include <io.h>
 
 //#include "fast.h" // Commlib stuff //Don't have fast.h -KRB
 #include "game.h"

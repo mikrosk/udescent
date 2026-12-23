@@ -120,7 +120,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <conio.h>
 
 #include <fcntl.h>
-#include <io.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 

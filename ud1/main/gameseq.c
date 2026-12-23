@@ -252,7 +252,6 @@ static char rcsid[] = "$Id: gameseq.c 2.10 1995/12/19 15:48:25 john Exp $";
 #include <string.h>
 #include <conio.h>
 #include <stdarg.h>
-#include <io.h>
 #include <errno.h>
 #include <time.h>
 

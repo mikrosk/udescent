@@ -19,13 +19,6 @@
 #include <setjmp.h>
 #include <time.h>
 
-#define far
-#define near
-#define _far
-#define __far
-#define huge
-#define interrupt
-
 #define stricmp		strcasecmp
 #define strnicmp	strncasecmp
 #define strcmpi		strcasecmp
@@ -64,13 +57,11 @@ void dos_srand(unsigned seed);
 FILE *dos_fopen(const char *name, const char *mode);
 int dos_remove(const char *name);
 int dos_rename(const char *from, const char *to);
-int dos_chdir(const char *name);
 
 #define fopen(n,m)	dos_fopen(n,m)
 #define remove(n)	dos_remove(n)
 #define unlink(n)	dos_remove(n)
 #define rename(a,b)	dos_rename(a,b)
-#define chdir(n)	dos_chdir(n)
 
 /* Watcom packed every structure (-zp1); data files and the assembly depend on it.
    System headers must be included before this point or with the default packing restored. */

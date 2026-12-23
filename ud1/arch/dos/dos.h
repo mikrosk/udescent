@@ -1,8 +1,6 @@
 #ifndef _DOS_H
 #define _DOS_H
 
-#include <i86.h>
-
 #define _A_NORMAL	0x00
 
 struct find_t {
@@ -26,7 +24,10 @@ struct diskfree_t {
 unsigned _dos_findfirst(const char *path, unsigned attr, struct find_t *buf);
 unsigned _dos_findnext(struct find_t *buf);
 void _dos_getdrive(unsigned *drive);
-void _dos_setdrive(unsigned drive, unsigned *total);
 unsigned _dos_getdiskfree(unsigned drive, struct diskfree_t *df);
+
+void delay(unsigned ms);
+void _disable(void);
+void _enable(void);
 
 #endif

@@ -641,7 +641,6 @@ static char rcsid[] = "$Id: inferno.c 2.36 1996/01/05 16:52:16 john Exp $";
 static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE CORPORATION";
 #pragma on (unreferenced)
 
-#include <io.h>
 #include <dos.h>
 #include <stdio.h>
 #include <malloc.h>
@@ -650,7 +649,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include <conio.h>
 #include <time.h>
 #include <dos.h>
-#include <direct.h>
 
 #include "gr.h"
 #include "mono.h"
@@ -661,7 +659,6 @@ static char copyright[] = "DESCENT   COPYRIGHT (C) 1994,1995 PARALLAX SOFTWARE C
 #include "inferno.h"
 #include "error.h"
 #include "cflib.h"
-#include "div0.h"
 #include "game.h"
 #include "segment.h"		//for Side_to_verts
 #include "mem.h"
@@ -889,7 +886,6 @@ int main(int argc,char **argv)
 		if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_10);
 	}
 	if (Inferno_verbose) printf( "\n%s", TXT_VERBOSE_11);
-	div0_init(DM_ERROR);
 
 	//------------ Init sound ---------------
 	if (!FindArg( "-nosound" ))	{
