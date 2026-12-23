@@ -25,7 +25,7 @@
  * hardware surface, and in the modes it flips pages in (320x400, 640x480),
  * where showing copies the page the game has selected.
  */
-static ubyte video_memory[VIDEO_MEMORY_SIZE];
+static ubyte video_memory[VIDEO_MEMORY_SIZE] __attribute__((aligned(16)));	/* SDL's fastest blit needs it */
 unsigned char *gr_video_memory = video_memory;
 
 char gr_pal_default[768];
@@ -215,7 +215,7 @@ int gr_check_mode(int mode)
 	return mode_size(mode, &w, &h) ? 0 : 11;
 }
 
-/* Does SDL offer a w x h display mode with 8 bits? */
+/* Does SDL offer a display mode with 8 bits as wide as w and at least as high as h? */
 static int mode_offered(int w, int h, Uint32 flags)
 {
 	SDL_PixelFormat format;
@@ -228,12 +228,12 @@ static int mode_offered(int w, int h, Uint32 flags)
 	if (modes == (SDL_Rect **)-1)
 		return 1;
 	for (; modes && *modes; modes++)
-		if ((*modes)->w == w && (*modes)->h == h)
+		if ((*modes)->w == w && (*modes)->h >= h)
 			return 1;
 	return 0;
 }
 
-/* 320x400 is shown with doubled columns unless there is a fullscreen 320x400 mode */
+/* 320x400 is shown with doubled columns unless there is a fullscreen mode 320 wide and 400 or more high */
 static void set_window(int w, int h)
 {
 	Uint32 flags = SDL_HWSURFACE | VIDEO_BUFFERING | SDL_HWPALETTE | (screen ? screen->flags & SDL_FULLSCREEN : 0);
