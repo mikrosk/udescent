@@ -335,14 +335,14 @@ byte fades[64] = { 1,1,1,2,2,3,4,4,5,6,8,9,10,12,13,15,16,17,19,20,22,23,24,26,2
 //char * mousebutton_text[3] = { "Left", "Right", "Mid" };
 
 int invert_text[2] = { TNUM_N, TNUM_Y };
-int joybutton_text[28] = 
-{ TNUM_BTN_1, TNUM_BTN_2, TNUM_BTN_3, TNUM_BTN_4,
-  -1, TNUM_TRIG, TNUM_LEFT, TNUM_HAT_L,
- TNUM_RIGHT, -1, TNUM_HAT2_D, TNUM_HAT_R,
- TNUM_MID, -1, TNUM_HAT2_R, TNUM_HAT_U,
- TNUM_HAT2_L, -1, TNUM_HAT2_U, TNUM_HAT_D,
- TNUM_TRIG, TNUM_LEFT, TNUM_RIGHT, -1, 
-  TNUM_UP, TNUM_DOWN, TNUM_LEFT, TNUM_RIGHT };
+//int joybutton_text[28] = 
+//{ TNUM_BTN_1, TNUM_BTN_2, TNUM_BTN_3, TNUM_BTN_4,
+//  -1, TNUM_TRIG, TNUM_LEFT, TNUM_HAT_L,
+// TNUM_RIGHT, -1, TNUM_HAT2_D, TNUM_HAT_R,
+// TNUM_MID, -1, TNUM_HAT2_R, TNUM_HAT_U,
+// TNUM_HAT2_L, -1, TNUM_HAT2_U, TNUM_HAT_D,
+// TNUM_TRIG, TNUM_LEFT, TNUM_RIGHT, -1, 
+//  TNUM_UP, TNUM_DOWN, TNUM_LEFT, TNUM_RIGHT };
 int joyaxis_text[4] = { TNUM_X1, TNUM_Y1, TNUM_X2, TNUM_Y2 };
 int mouseaxis_text[2] = { TNUM_L_R, TNUM_F_B };
 int mousebutton_text[3] = { TNUM_LEFT, TNUM_RIGHT, TNUM_MID };
@@ -943,10 +943,7 @@ void kc_drawitem( kc_item *item, int is_current )
 			case BT_MOUSE_AXIS:
 				strncpy( btext, Text_string[mouseaxis_text[item->value]], sizeof(btext)-1 ); break;
 			case BT_JOY_BUTTON:
-				if ( joybutton_text[item->value] !=-1 )
-					strncpy( btext, Text_string[ joybutton_text[item->value]  ], sizeof(btext)-1 );
-				else
-					sprintf( btext, "BTN%d", item->value );
+				sprintf( btext, "BTN %d", item->value+1 );	// names of buttons 5-28 were those of PC sticks
 				break;
 			case BT_JOY_AXIS:
 				strncpy( btext, Text_string[joyaxis_text[item->value]], sizeof(btext)-1 ); break;
@@ -1077,7 +1074,7 @@ void kc_change_joybutton( kc_item * item )
 
 		kc_drawquestion( item );
 
-		for (i=0; i<4; i++ )	{
+		for (i=0; i<JOY_MAX_BUTTONS; i++ )	{
 			if ( joy_get_button_state(i) )
 				code = i;
 		}

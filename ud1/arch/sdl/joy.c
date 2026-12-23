@@ -1,4 +1,8 @@
-/* Joystick: the first SDL joystick read as the PC game port, with the logic of bios/joyc.c */
+/* Joystick: the stick in Atari joystick port 1 and the Jagpad in enhanced port A,
+ * read together as one PC game port stick with the logic of bios/joyc.c. Both
+ * report directions only, which become the X and Y axes. */
+
+#include <string.h>
 
 #include "sdlarch.h"
 #include "types.h"
@@ -12,8 +16,6 @@
 char joy_installed = 0;
 char joy_present = 0;
 
-#define MAX_BUTTONS 20
-
 typedef struct Button_info {
 	ubyte		state;
 	ubyte		last_state;
@@ -25,7 +27,7 @@ typedef struct Button_info {
 typedef struct Joy_info {
 	ubyte			present_mask;
 	int			max_timer;
-	Button_info	buttons[MAX_BUTTONS];
+	Button_info	buttons[JOY_MAX_BUTTONS];
 	int			axis_min[4];
 	int			axis_center[4];
 	int			axis_max[4];
@@ -33,67 +35,60 @@ typedef struct Joy_info {
 
 Joy_info joystick;
 
-static SDL_Joystick *sdl_joystick;
+// SDL's names for the two devices
+static const char *joy_sdl_names[] = { "Joystick port 1", "Joypad 0 port A" };
+#define MAX_SDL_JOYSTICKS (sizeof(joy_sdl_names)/sizeof(*joy_sdl_names))
+
+static SDL_Joystick *sdl_joysticks[MAX_SDL_JOYSTICKS];
+static int n_sdl_joysticks;
 
 extern void timer_set_joyhandler( void (*joy_handler)() );
 extern void timer_run_due_ticks(void);
 
 static Uint8 joy_sdl_hat(void)
 {
-	if (SDL_JoystickNumHats(sdl_joystick) < 1)
-		return SDL_HAT_CENTERED;
-	return SDL_JoystickGetHat(sdl_joystick, 0);
-}
-
-// The four button lines of the port
-static ubyte joy_sdl_buttons(void)
-{
-	ubyte value = 0;
+	Uint8 hat = SDL_HAT_CENTERED;
 	int i;
 
-	if (!sdl_joystick)
+	for (i = 0; i < n_sdl_joysticks; i++)
+		if (SDL_JoystickNumHats(sdl_joysticks[i]) > 0)
+			hat |= SDL_JoystickGetHat(sdl_joysticks[i], 0);
+	return hat;
+}
+
+// Button n of either device is button n
+static uint joy_sdl_buttons(void)
+{
+	uint value = 0;
+	int i, j;
+
+	if (!n_sdl_joysticks)
 		return 0;
 
 	SDL_JoystickUpdate();
-	for (i = 0; i < 4 && i < SDL_JoystickNumButtons(sdl_joystick); i++)
-		if (SDL_JoystickGetButton(sdl_joystick, i))
-			value |= 1 << i;
+	for (j = 0; j < n_sdl_joysticks; j++)
+		for (i = 0; i < JOY_MAX_BUTTONS && i < SDL_JoystickNumButtons(sdl_joysticks[j]); i++)
+			if (SDL_JoystickGetButton(sdl_joysticks[j], i))
+				value |= 1 << i;
 	return value;
 }
 
-// One axis of the port. A lone third SDL axis is a throttle, which game port
-// sticks have on Y2.
 static int joy_sdl_axis(int channel, int *value)
 {
-	int n, axis, percent;
+	int percent;
 	Uint8 hat;
 
-	n = SDL_JoystickNumAxes(sdl_joystick);
-
-	// Atari joysticks and pads have a hat only
-	if (n == 0 && channel < 2) {
-		if (SDL_JoystickNumHats(sdl_joystick) < 1)
-			return 0;
-		hat = joy_sdl_hat();
-		if (hat & (channel == 0 ? SDL_HAT_LEFT : SDL_HAT_UP))
-			percent = 0;
-		else if (hat & (channel == 0 ? SDL_HAT_RIGHT : SDL_HAT_DOWN))
-			percent = 100;
-		else
-			percent = 50;
-		*value = JOY_RAW_MIN + (JOY_RAW_MAX - JOY_RAW_MIN) * percent / 100;
-		return 1;
-	}
-
-	axis = channel;
-	if (n == 3 && channel == 2)
-		return 0;
-	if (n == 3 && channel == 3)
-		axis = 2;
-	if (axis >= n)
+	if (channel >= 2)
 		return 0;
 
-	*value = JOY_RAW_MIN + (SDL_JoystickGetAxis(sdl_joystick, axis) + 32768) * (JOY_RAW_MAX - JOY_RAW_MIN) / 65535;
+	hat = joy_sdl_hat();
+	if (hat & (channel == 0 ? SDL_HAT_LEFT : SDL_HAT_UP))
+		percent = 0;
+	else if (hat & (channel == 0 ? SDL_HAT_RIGHT : SDL_HAT_DOWN))
+		percent = 100;
+	else
+		percent = 50;
+	*value = JOY_RAW_MIN + (JOY_RAW_MAX - JOY_RAW_MIN) * percent / 100;
 	return 1;
 }
 
@@ -134,7 +129,7 @@ void joy_flush()	{
 	if (!joy_installed) return;
 
 	timer_run_due_ticks();
-	for (i=0; i<MAX_BUTTONS; i++ )	{
+	for (i=0; i<JOY_MAX_BUTTONS; i++ )	{
 		joystick.buttons[i].state = 0;
 		joystick.buttons[i].timedown = 0;
 		joystick.buttons[i].downcount = 0;
@@ -144,13 +139,13 @@ void joy_flush()	{
 }
 
 void joy_handler(int ticks_this_time)	{
-	ubyte value;
+	uint value;
 	int i, state;
 	Button_info * button;
 
 	value = joy_sdl_buttons();
 
-	for (i=0; i<MAX_BUTTONS; i++ )	{
+	for (i=0; i<JOY_MAX_BUTTONS; i++ )	{
 		button = &joystick.buttons[i];
 		state = (value >> i) & 1;
 
@@ -169,7 +164,7 @@ void joy_handler(int ticks_this_time)	{
 	}
 }
 
-ubyte joy_read_raw_buttons()	{
+uint joy_read_raw_buttons()	{
 	return joy_sdl_buttons();
 }
 
@@ -190,7 +185,7 @@ ubyte joystick_read_raw_axis( ubyte mask, int * axis )
 		return 0;		// Don't read if no stick connected.
 	}
 
-	if (!sdl_joystick) return 0;
+	if (!n_sdl_joysticks) return 0;
 
 	SDL_JoystickUpdate();
 	for (c=0; c<4; c++ )
@@ -202,21 +197,27 @@ ubyte joystick_read_raw_axis( ubyte mask, int * axis )
 
 int joy_init()
 {
-	int i;
+	int i, j;
 	int temp_axis[4];
 
 	joy_flush();
 
-	for (i=0; i<MAX_BUTTONS; i++ )
+	for (i=0; i<JOY_MAX_BUTTONS; i++ )
 		joystick.buttons[i].last_state = 0;
 
 	if ( !joy_installed )	{
 		joy_present = 0;
 		joy_installed = 1;
 
-		sdl_init_subsystem(0);
-		if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) == 0 && SDL_NumJoysticks() > 0) {
-			sdl_joystick = SDL_JoystickOpen(0);
+		sdl_init_subsystem(SDL_INIT_VIDEO);	// SDL lists joystick port 1 only after the video is up
+		if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) == 0) {
+			for (i = 0; i < SDL_NumJoysticks(); i++)	{
+				for (j = 0; j < MAX_SDL_JOYSTICKS; j++)
+					if (!strcmp(SDL_JoystickName(i), joy_sdl_names[j]))
+						break;
+				if (j < MAX_SDL_JOYSTICKS && n_sdl_joysticks < MAX_SDL_JOYSTICKS)
+					sdl_joysticks[n_sdl_joysticks++] = SDL_JoystickOpen(i);
+			}
 			SDL_JoystickEventState(SDL_IGNORE);
 		}
 
@@ -306,7 +307,7 @@ int joy_get_button_state( int btn )
 
 	if ((!joy_installed)||(!joy_present)) return 0;
 
-	if ( btn >= MAX_BUTTONS ) return 0;
+	if ( btn >= JOY_MAX_BUTTONS ) return 0;
 
 	timer_run_due_ticks();
 	count = joystick.buttons[btn].state;
@@ -319,7 +320,7 @@ int joy_get_button_down_cnt( int btn )
 	int count;
 
 	if ((!joy_installed)||(!joy_present)) return 0;
-	if ( btn >= MAX_BUTTONS ) return 0;
+	if ( btn >= JOY_MAX_BUTTONS ) return 0;
 
 	timer_run_due_ticks();
 	count = joystick.buttons[btn].downcount;
@@ -334,7 +335,7 @@ fix joy_get_button_down_time( int btn )
 	fix count;
 
 	if ((!joy_installed)||(!joy_present)) return 0;
-	if ( btn >= MAX_BUTTONS ) return 0;
+	if ( btn >= JOY_MAX_BUTTONS ) return 0;
 
 	timer_run_due_ticks();
 	count = joystick.buttons[btn].timedown;
