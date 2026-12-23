@@ -1,0 +1,339 @@
+# Byte order: places in ud1/ that depend on it
+
+The game data is little-endian, the m68k is big-endian. Line numbers are those of commit b808963. The list comes from
+reading all C files and was compared with DATAVER.md, REVIEW.md, the Mac release of Descent 1, the Descent 2 source,
+ADescent (Amiga), D1X, D2X and Rebirth.
+
+## Rules
+
+- Levels, pig, hog, pilots, scores, demos and network packets stay little-endian, as on the PC.
+- Savegames are written in the byte order of the machine. A savegame of the other byte order is refused.
+- In memory everything has the byte order of the machine: converted once after reading and once before writing.
+- 1 or 2 bytes that belong into an int or fix are read into a variable of their own size first.
+- A short that can be negative stays signed when it is converted.
+- shortpos (main/gameseg.c) is used by demos and packets: whoever reads or writes it converts it.
+- turnroll and the angles of a polygon object are 16 bit; the Mac release and Descent 2 convert them wrongly.
+- The level checksum of network games is added up in PC byte order. It contains the side normals, so the vector
+  routines must give the same bits as on the PC.
+
+## The column "Confirmed"
+
+- no: not changed yet, or changed but not tested
+- converted: the line ran on m68k with real data and the value was the same as on x86
+- yes: converted, and the code named in "Used in" ran with it in the game on m68k
+- unused: converted, but nothing in the game uses the value
+
+## Files and memory: 93 places, 0 confirmed
+
+### 2d/font.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E001 |  659 | file id 'PSFN', int                                |                         | no        |
+| E002 |  660 | font data size, int                                |                         | no        |
+| E003 |  667 | header: 5 shorts, 4 offsets                        |                         | no        |
+| E004 |  673 | character widths, short                            |                         | no        |
+
+### 2d/pcx.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E005 |   91 | PCX header, shorts                                 |                         | no        |
+| E006 |  211 | PCX header written, shorts                         |                         | no        |
+
+### cfile/cfile.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E008 |  196 | length of each file in the hog, int                |                         | no        |
+
+### iff/iff.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E009 |  269 | IFF chunk id, 4 characters as a long               |                         | no        |
+
+### main/automap.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E047 |  888 | edge search: two shorts compared as a long         |                         | no        |
+
+### main/bm.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E048 |  123 | NumTextures int                                    |                         | no        |
+| E049 |  124 | Textures[800] bitmap_index ushort                  |                         | no        |
+| E050 |  125 | TmapInfo[800]                                      |                         | no        |
+| E051 |  130 | Num_vclips int                                     |                         | no        |
+| E052 |  131 | Vclip[70]                                          |                         | no        |
+| E053 |  133 | Num_effects int                                    |                         | no        |
+| E054 |  134 | Effects[60]                                        |                         | no        |
+| E055 |  136 | Num_wall_anims int                                 |                         | no        |
+| E056 |  137 | WallAnims[30]                                      |                         | no        |
+| E057 |  139 | N_robot_types int                                  |                         | no        |
+| E058 |  140 | Robot_info[30]                                     |                         | no        |
+| E059 |  142 | N_robot_joints int                                 |                         | no        |
+| E060 |  143 | Robot_joints[600]: jointnum, angles p, b, h short  |                         | no        |
+| E061 |  145 | N_weapon_types int                                 |                         | no        |
+| E062 |  146 | Weapon_info[30]                                    |                         | no        |
+| E063 |  148 | N_powerup_types int                                |                         | no        |
+| E064 |  149 | Powerup_info[29]                                   |                         | no        |
+| E065 |  151 | N_polygon_models int                               |                         | no        |
+| E066 |  152 | polygon models: header fields                      |                         | no        |
+| E067 |  157 | polygon model data: shorts, vectors, uvls          |                         | no        |
+| E068 |  160 | Gauges[] bitmap_index ushort                       |                         | no        |
+| E069 |  162 | Dying_modelnums[85] int                            |                         | no        |
+| E070 |  163 | Dead_modelnums[85] int                             |                         | no        |
+| E071 |  165 | ObjBitmaps[210] bitmap_index ushort                |                         | no        |
+| E072 |  166 | ObjBitmapPtrs[210] ushort                          |                         | no        |
+| E073 |  168 | player ship                                        |                         | no        |
+| E074 |  170 | Num_cockpits int                                   |                         | no        |
+| E075 |  171 | cockpit_bitmap[4] bitmap_index ushort              |                         | no        |
+| E076 |  176 | Num_total_object_types int                         |                         | no        |
+| E077 |  179 | ObjStrength[100] fix                               |                         | no        |
+| E078 |  181 | First_multi_bitmap_num int                         |                         | no        |
+| E079 |  183 | N_controlcen_guns int                              |                         | no        |
+| E080 |  184 | controlcen_gun_points[] vectors                    |                         | no        |
+| E081 |  185 | controlcen_gun_dirs[] vectors                      |                         | no        |
+| E082 |  186 | exit_modelnum int                                  |                         | no        |
+| E083 |  187 | destroyed_exit_modelnum int                        |                         | no        |
+
+### main/gamemine.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E096 |  307 | Num_vertices ushort                                |                         | no        |
+| E097 |  311 | Num_segments ushort                                |                         | no        |
+| E098 |  315 | Vertices[] vectors                                 |                         | no        |
+| E099 |  324 | segment children[bit] short                        |                         | no        |
+| E100 |  330 | segment verts[8] short                             |                         | no        |
+| E101 |  339 | segment value short                                |                         | no        |
+| E102 |  347 | static_light ushort                                |                         | no        |
+| E103 |  374 | side tmap_num ushort                               |                         | no        |
+| E104 |  382 | side tmap_num2 short                               |                         | no        |
+| E105 |  387 | uvl u short                                        |                         | no        |
+| E106 |  389 | uvl v short                                        |                         | no        |
+| E107 |  391 | uvl l ushort                                       |                         | no        |
+
+### main/gamesave.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E108 |  558 | read_int(), all callers                            |                         | no        |
+| E109 |  568 | read_fix(), all callers                            |                         | no        |
+| E110 |  578 | read_short(), all callers                          |                         | no        |
+| E111 |  588 | read_fixang(), all callers                         |                         | no        |
+| E112 |  854 | file info: signature, version, size                |                         | no        |
+| E113 |  912 | N_save_pof_names, 2 bytes read into an int         |                         | no        |
+| E114 |  950 | walls                                              |                         | no        |
+| E117 | 1008 | active doors                                       |                         | no        |
+| E119 | 1066 | reactor triggers                                   |                         | no        |
+| E120 | 1088 | robot makers                                       |                         | no        |
+
+### main/newdemo.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E240 |  943 | nd_write_short(), all callers                      |                         | no        |
+| E241 |  948 | nd_write_int(), all callers                        |                         | no        |
+| E242 |  959 | nd_write_fix(), all callers                        |                         | no        |
+| E243 |  964 | nd_write_fixang(), all callers                     |                         | no        |
+| E244 | 1018 | nd_read_short(), all callers                       |                         | no        |
+| E245 | 1023 | nd_read_int(), all callers                         |                         | no        |
+| E246 | 1036 | nd_read_fix(), all callers                         |                         | no        |
+| E247 | 1041 | nd_read_fixang(), all callers                      |                         | no        |
+| E248 | 1101 | signature: short read into an int                  |                         | no        |
+| E249 | 1157 | lifeleft: byte read into a fix                     |                         | no        |
+| E250 | 1985 | N_players: byte read into an int                   |                         | no        |
+| E251 | 2964 | N_players: byte read into an int                   |                         | no        |
+| D1   | 3676 | last_frame_length short (debug builds)             |                         | no        |
+
+### main/piggy.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E252 |  618 | Pigdata_start int                                  |                         | no        |
+| E253 |  621 | GameBitmapXlat[1800] ushort                        |                         | no        |
+| E254 |  630 | N_bitmaps int                                      |                         | no        |
+| E255 |  634 | N_sounds int                                       |                         | no        |
+| E256 |  648 | offset of each bitmap, int                         |                         | no        |
+| E257 |  678 | length and offset of each sound, int               |                         | no        |
+| E258 |  795 | size of an RLE bitmap, int                         |                         | no        |
+
+### main/playsave.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E259 |  389 | pilot: header                                      |                         | no        |
+| E260 |  439 | pilot older than version 7: saved games            |                         | no        |
+| E261 |  590 | pilot: header written                              |                         | no        |
+
+### main/scores.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E270 |  354 | high scores                                        |                         | no        |
+| E271 |  377 | high scores written                                |                         | no        |
+
+### main/state.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| S1   |  357 | savegame of the other byte order refused           |                         | no        |
+
+## Network and modem: 116 places, 0 confirmed
+
+The network and modem layers are empty functions in arch/sdl, so nothing here can be confirmed yet.
+
+### main/gameseq.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E121 |  893 | level checksum over Segments[]                     |                         | no        |
+
+### main/modem.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E122 |  699 | serial.cfg: com_speed int                          |                         | no        |
+| E123 |  702 | serial.cfg: com_port_num int                       |                         | no        |
+| E124 |  716 | serial.cfg: com_custom_port int                    |                         | no        |
+| E125 |  718 | serial.cfg: com_custom_irq int                     |                         | no        |
+| E126 |  720 | serial.cfg: com_custom_base int                    |                         | no        |
+| E127 |  753 | serial.cfg: com_speed int                          |                         | no        |
+| E128 |  758 | serial.cfg: com_port_num int                       |                         | no        |
+| E129 |  790 | serial.cfg: com_custom_port int                    |                         | no        |
+| E130 |  798 | serial.cfg: com_custom_irq int                     |                         | no        |
+| E131 |  803 | serial.cfg: com_custom_base int                    |                         | no        |
+| E132 |  872 | packet checksum ushort                             |                         | no        |
+| E133 | 1059 | packet checksum read as ushort                     |                         | no        |
+| E134 | 2407 | checksum over the native Segments[]                |                         | no        |
+| E135 | 2512 | com_sync_pack                                      |                         | no        |
+| E136 | 2548 | com_sync_pack                                      |                         | no        |
+
+### main/multi.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E140 | 1188 | Network_laser_track short                          |                         | no        |
+| E141 | 1259 | shortpos                                           |                         | no        |
+| E142 | 1270 | objnum short                                       |                         | no        |
+| E143 | 1324 | vulcan ammo ushort                                 |                         | no        |
+| E144 | 1325 | player flags uint                                  |                         | no        |
+| E145 | 1348 | list of created object numbers, short (1348-1352)  |                         | no        |
+| E146 | 1402 | killer short                                       |                         | no        |
+| E147 | 1427 | objnum short                                       |                         | no        |
+| E148 | 1488 | objnum short                                       |                         | no        |
+| E149 | 1607 | segnum short                                       |                         | no        |
+| E150 | 1666 | to_target vms_vector, 3 fix                        |                         | no        |
+| E151 | 1668 | objnum short                                       |                         | no        |
+| E152 | 1689 | segnum short                                       |                         | no        |
+| E153 | 1690 | objnum short                                       |                         | no        |
+| E154 | 1698 | position vms_vector, 3 fix                         |                         | no        |
+| E155 | 1763 | score int (1763 and 1765)                          |                         | no        |
+| E156 | 1797 | wallnum short                                      |                         | no        |
+| E157 | 1798 | hps fix                                            |                         | no        |
+| E158 | 1821 | game id uint                                       |                         | no        |
+| E159 | 1834 | game id uint                                       |                         | no        |
+| E160 | 1850 | netplayer_stats                                    |                         | no        |
+| E161 | 1858 | netplayer_stats                                    |                         | no        |
+| E162 | 2090 | Network_laser_track short                          |                         | no        |
+| E163 | 2108 | objnum ushort                                      |                         | no        |
+| E164 | 2159 | vulcan ammo ushort                                 |                         | no        |
+| E165 | 2161 | player flags uint                                  |                         | no        |
+| E166 | 2180 | created object numbers short                       |                         | no        |
+| E167 | 2223 | objnum short                                       |                         | no        |
+| E168 | 2238 | shortpos                                           |                         | no        |
+| E169 | 2263 | killer objnum short                                |                         | no        |
+| E170 | 2292 | objnum short                                       |                         | no        |
+| E171 | 2358 | segnum short                                       |                         | no        |
+| E172 | 2391 | vms_vector, 3 fix                                  |                         | no        |
+| E173 | 2393 | objnum short                                       |                         | no        |
+| E174 | 2410 | segnum short                                       |                         | no        |
+| E175 | 2411 | objnum short                                       |                         | no        |
+| E176 | 2413 | position vms_vector, 3 fix                         |                         | no        |
+| E177 | 2485 | score int                                          |                         | no        |
+| E178 | 2498 | game id uint                                       |                         | no        |
+| E179 | 2511 | game id uint                                       |                         | no        |
+| E180 | 2554 | wallnum short                                      |                         | no        |
+| E181 | 2555 | hps fix                                            |                         | no        |
+| E182 | 2779 | game id from the first 4 bytes of the callsigns    |                         | no        |
+
+### main/multibot.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E183 |  345 | objnum short                                       |                         | no        |
+| E184 |  369 | objnum short                                       |                         | no        |
+| E185 |  421 | objnum short                                       |                         | no        |
+| E186 |  423 | shortpos                                           |                         | no        |
+| E187 |  471 | objnum short, also kept in robot_fire_buf          |                         | no        |
+| E188 |  474 | fire direction vms_vector, 3 fix                   |                         | no        |
+| E189 |  501 | killer short                                       |                         | no        |
+| E190 |  503 | objnum short                                       |                         | no        |
+| E191 |  520 | objnum short                                       |                         | no        |
+| E192 |  537 | boss objnum short                                  |                         | no        |
+| E193 |  540 | objnum short                                       |                         | no        |
+| E194 |  542 | segnum short                                       |                         | no        |
+| E195 |  577 | segnum short                                       |                         | no        |
+| E196 |  578 | position vms_vector, 3 fix                         |                         | no        |
+| E197 |  588 | created object numbers short                       |                         | no        |
+| E198 |  607 | objnum short                                       |                         | no        |
+| E199 |  649 | objnum short                                       |                         | no        |
+| E200 |  687 | objnum short                                       |                         | no        |
+| E201 |  724 | shortpos                                           |                         | no        |
+| E202 |  737 | objnum short                                       |                         | no        |
+| E203 |  740 | fire direction vms_vector, 3 fix                   |                         | no        |
+| E204 |  834 | killer short                                       |                         | no        |
+| E205 |  836 | objnum short                                       |                         | no        |
+| E206 |  862 | objnum short                                       |                         | no        |
+| E207 |  923 | boss objnum short                                  |                         | no        |
+| E208 |  926 | objnum short                                       |                         | no        |
+| E209 |  927 | segnum short                                       |                         | no        |
+| E210 | 1032 | segnum short                                       |                         | no        |
+| E211 | 1033 | position vms_vector, 3 fix                         |                         | no        |
+| E212 | 1051 | object numbers short (1051, 1052)                  |                         | no        |
+
+### main/network.c
+
+| ID   | Line | Data                                               | Used in                 | Confirmed |
+|------|-----:|----------------------------------------------------|-------------------------|-----------|
+| E213 |  847 | object packet                                      |                         | no        |
+| E214 |  875 | object packet: object number short                 |                         | no        |
+| E215 |  877 | object packet: remote_objnum short                 |                         | no        |
+| E216 |  878 | object packet                                      |                         | no        |
+| E217 |  915 | object packet: end marker -2, short                |                         | no        |
+| E218 |  916 | object packet: obj_count short                     |                         | no        |
+| E219 |  959 | sequence_packet                                    |                         | no        |
+| E220 |  986 | netgame_info                                       |                         | no        |
+| E221 |  988 | netgame_info                                       |                         | no        |
+| E222 | 1078 | sequence_packet                                    |                         | no        |
+| E223 | 1094 | sequence_packet                                    |                         | no        |
+| E224 | 1141 | endlevel_info                                      |                         | no        |
+| E225 | 1185 | netgame_info                                       |                         | no        |
+| E226 | 1187 | netgame_info                                       |                         | no        |
+| E227 | 1214 | sequence_packet                                    |                         | no        |
+| E228 | 1239 | netgame_info                                       |                         | no        |
+| E229 | 1336 | netgame_info                                       |                         | no        |
+| E230 | 1391 | endlevel_info                                      |                         | no        |
+| E231 | 1463 | object packet: objnum short                        |                         | no        |
+| E232 | 1465 | remote_objnum short                                |                         | no        |
+| E233 | 1533 | object packet                                      |                         | no        |
+| E234 | 1900 | level checksum, received and own                   |                         | no        |
+| E235 | 2032 | netgame_info                                       |                         | no        |
+| E236 | 2034 | netgame_info                                       |                         | no        |
+| E237 | 2435 | sequence_packet                                    |                         | no        |
+| E238 | 2827 | frame_info                                         |                         | no        |
+| E239 | 2890 | frame_info                                         |                         | no        |
+
+## Nothing to do
+
+- `2d/rle.c` 397: the size in front of RLE data is only used in memory.
+- `main/morph.c` 178, 220, 289 and `main/polyobj.c` 645: they read polygon model data, converted when loaded.
+- `main/gamemine.c` 207-257 (first mine format), `main/gamesave.c` 958, 979, 1017 (walls and doors of old levels),
+  `main/polyobj.c` 174-482 (POF files), `iff/iff.c` 274: nothing reads or writes these with the data of version 1.5,
+  the only supported one.
+- `arch/sdl/midi.c`, `arch/sdl/digi.c`: songs, WAV files and mixed samples are handled byte by byte or in the format
+  of the device.
