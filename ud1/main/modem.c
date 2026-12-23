@@ -1657,7 +1657,7 @@ setupmenu:
 		//mprintf((0, "%s\n", init_string));
 
 		if ((strnicmp("AT", init_string, 2)) && (strlen(init_string) < (INIT_STRING_LEN-2)))
-			sprintf(modem_init_string, "AT%s", init_string);
+			sprintf(modem_init_string, "AT%.17s", init_string);
 		else
 			strcpy(modem_init_string, init_string);
 
