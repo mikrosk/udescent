@@ -119,6 +119,7 @@ static char rcsid[] = "$Id: cfile.c 1.24 1995/03/15 14:20:27 john Exp $";
 #include <string.h>
 
 #include "cfile.h"
+#include "byteswap.h"
 
 typedef struct hogfile {
 	char	name[13];
@@ -194,6 +195,7 @@ void cfile_init_hogfile(char *fname, hogfile * hog_files, int * nfiles )
 			return;
 		}
 		i = fread( &len, 4, 1, fp );
+		len = INTEL_INT(len);
 		if ( i != 1 || len < 0 )	{
 			fclose(fp);
 			return;

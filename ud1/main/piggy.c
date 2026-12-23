@@ -373,6 +373,7 @@ static char rcsid[] = "$Id: piggy.c 2.10 1995/10/07 13:17:26 john Exp $";
 #include "text.h"
 #include "cfile.h"
 #include "newmenu.h"
+#include "byteswap.h"
 
 //#define NO_DUMP_SOUNDS	1		//if set, dump bitmaps but not sounds
 
@@ -617,9 +618,11 @@ int piggy_init()
 		Error( "Cannot open %s\n", filename );
 
 	cfread( &Pigdata_start, sizeof(int), 1, Piggy_fp );
+	Pigdata_start = INTEL_INT(Pigdata_start);
 	{
 		bm_read_all( Piggy_fp );	// Note connection to above if!!!
 		cfread( GameBitmapXlat, sizeof(ushort)*MAX_BITMAP_FILES, 1, Piggy_fp );
+		swap_shorts(GameBitmapXlat,MAX_BITMAP_FILES);
 	}
 
 	cfseek( Piggy_fp, Pigdata_start, SEEK_SET );
@@ -629,10 +632,12 @@ int piggy_init()
 	mprintf( (0, "\nReading data (%d KB) ", size/1024 ));
 
 	cfread( &N_bitmaps, sizeof(int), 1, Piggy_fp );
+	N_bitmaps = INTEL_INT(N_bitmaps);
 #if !(defined(NDEBUG) || defined(NMONO))
 	size -= sizeof(int);
 #endif
 	cfread( &N_sounds, sizeof(int), 1, Piggy_fp );
+	N_sounds = INTEL_INT(N_sounds);
 #if !(defined(NDEBUG) || defined(NMONO))
 	size -= sizeof(int);
 #endif
@@ -649,6 +654,7 @@ int piggy_init()
 
 	for (i=0; i<N_bitmaps; i++ )	{
 		cfread( &bmh, sizeof(DiskBitmapHeader), 1, Piggy_fp );
+		bmh.offset = INTEL_INT(bmh.offset);
 		//size -= sizeof(DiskBitmapHeader);
 		memcpy( temp_name_read, bmh.name, 8 );
 		temp_name_read[8] = 0;
@@ -679,6 +685,9 @@ int piggy_init()
 
 	for (i=0; i<N_sounds; i++ )	{
 		cfread( &sndh, sizeof(DiskSoundHeader), 1, Piggy_fp );
+		sndh.length = INTEL_INT(sndh.length);
+		sndh.data_length = INTEL_INT(sndh.data_length);
+		sndh.offset = INTEL_INT(sndh.offset);
 		//size -= sizeof(DiskSoundHeader);
 		temp_sound.length = sndh.length;
 		temp_sound.data = (ubyte *)(sndh.offset + header_size + (sizeof(int)*2)+Pigdata_start);
@@ -799,6 +808,7 @@ void piggy_bitmap_page_in( bitmap_index bitmap )
 		if ( bmp->bm_flags & BM_FLAG_RLE )	{
 			int zsize = 0;
 			cfread( &zsize, 1, sizeof(int), Piggy_fp );
+			zsize = INTEL_INT(zsize);
 			if ( zsize < 4 || zsize >= Piggy_bitmap_cache_size )
 				Error( "Bad bitmap size %d in pig file\n", zsize );
 	

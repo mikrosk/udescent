@@ -23,7 +23,7 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 - yes: converted, and the code named in "Used in" ran with it in the game on m68k
 - unused: converted, but nothing in the game uses the value
 
-## Files and memory: 93 places, 0 confirmed
+## Files and memory: 93 places, 34 confirmed
 
 ### 2d/font.c
 
@@ -45,7 +45,7 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E008 |  196 | length of each file in the hog, int                |                         | no        |
+| E008 |  196 | length of each file in the hog, int                | cfile/cfile.c:238       | yes       |
 
 ### iff/iff.c
 
@@ -63,42 +63,52 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E048 |  123 | NumTextures int                                    |                         | no        |
-| E049 |  124 | Textures[800] bitmap_index ushort                  |                         | no        |
-| E050 |  125 | TmapInfo[800]                                      |                         | no        |
-| E051 |  130 | Num_vclips int                                     |                         | no        |
-| E052 |  131 | Vclip[70]                                          |                         | no        |
-| E053 |  133 | Num_effects int                                    |                         | no        |
-| E054 |  134 | Effects[60]                                        |                         | no        |
-| E055 |  136 | Num_wall_anims int                                 |                         | no        |
-| E056 |  137 | WallAnims[30]                                      |                         | no        |
-| E057 |  139 | N_robot_types int                                  |                         | no        |
-| E058 |  140 | Robot_info[30]                                     |                         | no        |
-| E059 |  142 | N_robot_joints int                                 |                         | no        |
-| E060 |  143 | Robot_joints[600]: jointnum, angles p, b, h short  |                         | no        |
-| E061 |  145 | N_weapon_types int                                 |                         | no        |
-| E062 |  146 | Weapon_info[30]                                    |                         | no        |
-| E063 |  148 | N_powerup_types int                                |                         | no        |
-| E064 |  149 | Powerup_info[29]                                   |                         | no        |
-| E065 |  151 | N_polygon_models int                               |                         | no        |
-| E066 |  152 | polygon models: header fields                      |                         | no        |
-| E067 |  157 | polygon model data: shorts, vectors, uvls          |                         | no        |
-| E068 |  160 | Gauges[] bitmap_index ushort                       |                         | no        |
-| E069 |  162 | Dying_modelnums[85] int                            |                         | no        |
-| E070 |  163 | Dead_modelnums[85] int                             |                         | no        |
-| E071 |  165 | ObjBitmaps[210] bitmap_index ushort                |                         | no        |
-| E072 |  166 | ObjBitmapPtrs[210] ushort                          |                         | no        |
-| E073 |  168 | player ship                                        |                         | no        |
-| E074 |  170 | Num_cockpits int                                   |                         | no        |
-| E075 |  171 | cockpit_bitmap[4] bitmap_index ushort              |                         | no        |
-| E076 |  176 | Num_total_object_types int                         |                         | no        |
-| E077 |  179 | ObjStrength[100] fix                               |                         | no        |
-| E078 |  181 | First_multi_bitmap_num int                         |                         | no        |
-| E079 |  183 | N_controlcen_guns int                              |                         | no        |
-| E080 |  184 | controlcen_gun_points[] vectors                    |                         | no        |
-| E081 |  185 | controlcen_gun_dirs[] vectors                      |                         | no        |
-| E082 |  186 | exit_modelnum int                                  |                         | no        |
-| E083 |  187 | destroyed_exit_modelnum int                        |                         | no        |
+| E048 |  123 | NumTextures int                                    | main/collide.c:1279     | converted |
+| E049 |  124 | Textures[800] bitmap_index ushort                  | main/collide.c:772      | yes       |
+| E050 |  125 | TmapInfo[800]                                      | main/collide.c:660      | yes       |
+| E051 |  130 | Num_vclips int                                     |                         | unused    |
+| E052 |  131 | Vclip[70]                                          | main/fireball.c:166     | yes       |
+| E053 |  133 | Num_effects int                                    | main/effects.c:126      | yes       |
+| E054 |  134 | Effects[60]                                        | main/effects.c:161      | yes       |
+| E055 |  136 | Num_wall_anims int                                 |                         | unused    |
+| E056 |  137 | WallAnims[30]                                      | main/wall.c:547         | yes       |
+| E057 |  139 | N_robot_types int                                  | main/gamesave.c:454     | converted |
+| E058 |  140 | Robot_info[30]                                     | main/newdemo.c:1130     | yes       |
+| E059 |  142 | N_robot_joints int                                 |                         | unused    |
+| E060 |  143 | Robot_joints[600]: jointnum, angles p, b, h short  | main/ai.c:1067          | yes       |
+| E061 |  145 | N_weapon_types int                                 | main/paging.c:419       | yes       |
+| E062 |  146 | Weapon_info[30]                                    | main/laser.c:337        | yes       |
+| E063 |  148 | N_powerup_types int                                | main/paging.c:414       | yes       |
+| E064 |  149 | Powerup_info[29]                                   | main/paging.c:415       | yes       |
+| E065 |  151 | N_polygon_models int                               | main/bm.c:312           | yes       |
+| E066 |  152 | polygon models: header fields                      | main/ai.c:1071          | yes       |
+| E067 |  157 | polygon model data: shorts, vectors, uvls          | main/polyobj.c:591      | yes       |
+| E068 |  160 | Gauges[] bitmap_index ushort                       | main/gauges.c:862       | yes       |
+| E069 |  162 | Dying_modelnums[85] int                            | main/fireball.c:930     | yes       |
+| E070 |  163 | Dead_modelnums[85] int                             | main/paging.c:302       | yes       |
+| E071 |  165 | ObjBitmaps[210] bitmap_index ushort                | main/effects.c:143      | yes       |
+| E072 |  166 | ObjBitmapPtrs[210] ushort                          | main/paging.c:192       | yes       |
+| E073 |  168 | player ship                                        | main/newdemo.c:1145     | yes       |
+| E074 |  170 | Num_cockpits int                                   |                         | unused    |
+| E075 |  171 | cockpit_bitmap[4] bitmap_index ushort              | main/game.c:583         | yes       |
+| E076 |  176 | Num_total_object_types int                         | main/gamesave.c:516     | yes       |
+| E077 |  179 | ObjStrength[100] fix                               | main/gamesave.c:519     | yes       |
+| E078 |  181 | First_multi_bitmap_num int                         | main/multi.c:1930       | converted |
+| E079 |  183 | N_controlcen_guns int                              | main/cntrlcen.c:389     | yes       |
+| E080 |  184 | controlcen_gun_points[] vectors                    | main/cntrlcen.c:149     | yes       |
+| E081 |  185 | controlcen_gun_dirs[] vectors                      | main/cntrlcen.c:151     | yes       |
+| E082 |  186 | exit_modelnum int                                  | main/endlevel.c:1043    | converted |
+| E083 |  187 | destroyed_exit_modelnum int                        | main/endlevel.c:1043    | converted |
+
+E050, fields nothing uses: lighting
+
+E054, fields nothing uses: vc.play_time, vc.flags, vc.sound_num, vc.light_value
+
+E058, fields nothing uses: lighting, fire_power, shield, always_0xabcd
+
+E066, fields nothing uses: mins, maxs
+
+E073, fields nothing uses: reverse_thrust, brakes
 
 ### main/gamemine.c
 
@@ -154,13 +164,15 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E252 |  618 | Pigdata_start int                                  |                         | no        |
-| E253 |  621 | GameBitmapXlat[1800] ushort                        |                         | no        |
-| E254 |  630 | N_bitmaps int                                      |                         | no        |
-| E255 |  634 | N_sounds int                                       |                         | no        |
-| E256 |  648 | offset of each bitmap, int                         |                         | no        |
-| E257 |  678 | length and offset of each sound, int               |                         | no        |
-| E258 |  795 | size of an RLE bitmap, int                         |                         | no        |
+| E252 |  618 | Pigdata_start int                                  | main/piggy.c:627        | yes       |
+| E253 |  621 | GameBitmapXlat[1800] ushort                        | main/piggy.c:790        | converted |
+| E254 |  630 | N_bitmaps int                                      | main/piggy.c:652        | yes       |
+| E255 |  634 | N_sounds int                                       | main/piggy.c:683        | yes       |
+| E256 |  648 | offset of each bitmap, int                         | main/piggy.c:678        | yes       |
+| E257 |  678 | length and offset of each sound, int               | main/piggy.c:689        | yes       |
+| E258 |  795 | size of an RLE bitmap, int                         | main/piggy.c:815        | yes       |
+
+E257, fields nothing uses: data_length
 
 ### main/playsave.c
 

@@ -176,6 +176,13 @@ extern char Pof_names[MAX_POLYGON_MODELS][13];
 
 void init_polygon_models(void);
 
+//converts model data to the byte order of the machine
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+void swap_polygon_model_data(ubyte *data,int size);
+#else
+#define swap_polygon_model_data(data,size)
+#endif
+
 #ifndef DRIVE
 int load_polygon_model(char *filename,int n_textures,int first_texture,robot_info *r);
 #else

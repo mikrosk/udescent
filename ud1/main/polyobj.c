@@ -133,6 +133,7 @@ static char rcsid[] = "$Id: polyobj.c 2.1 1995/05/26 16:10:37 john Exp $";
 #include "lighting.h"
 #include "cfile.h"
 #include "piggy.h"
+#include "byteswap.h"
 #endif
 
 polymodel Polygon_models[MAX_POLYGON_MODELS];	// = {&bot11,&bot17,&robot_s2,&robot_b2,&bot11,&bot17,&robot_s2,&robot_b2};
@@ -632,6 +633,22 @@ void draw_polygon_model(vms_vector *pos,vms_matrix *orient,vms_angvec *anim_angl
 
 #define model_word(data,ofs) (*(ushort *)((data) + (ofs)))
 
+//length of a record, 0 for OP_EOF and for opcodes the interpreter ends the list at
+static int model_record_len(int op,int n)
+{
+	switch (op) {
+		case OP_DEFPOINTS:	return 4 + n*12;
+		case OP_DEFP_START:	return 8 + n*12;
+		case OP_FLATPOLY:		return 30 + ((n & ~1) + 1)*2;
+		case OP_TMAPPOLY:		return 30 + ((n & ~1) + 1)*2 + n*12;
+		case OP_SORTNORM:		return 32;
+		case OP_RODBM:			return 36;
+		case OP_SUBCALL:		return 20;
+		case OP_GLOW:			return 4;
+		default:					return 0;
+	}
+}
+
 //returns true if every record the interpreter reads, from the list at ofs
 //to its end, lies inside the size bytes of data
 static int model_list_ok(ubyte *data,int size,int ofs,int n_textures,int *budget)
@@ -643,18 +660,9 @@ static int model_list_ok(ubyte *data,int size,int ofs,int n_textures,int *budget
 			return 0;
 		op = model_word(data,ofs);
 		n = (ofs <= size-4) ? model_word(data,ofs+2) : 0;
-		switch (op) {
-			case OP_EOF:			return 1;
-			case OP_DEFPOINTS:	len = 4 + n*12;	break;
-			case OP_DEFP_START:	len = 8 + n*12;	break;
-			case OP_FLATPOLY:		len = 30 + ((n & ~1) + 1)*2;	break;
-			case OP_TMAPPOLY:		len = 30 + ((n & ~1) + 1)*2 + n*12;	break;
-			case OP_SORTNORM:		len = 32;	break;
-			case OP_RODBM:			len = 36;	break;
-			case OP_SUBCALL:		len = 20;	break;
-			case OP_GLOW:			len = 4;		break;
-			default:					return 1;	//the interpreter ends the list here
-		}
+		len = model_record_len(op,n);
+		if (!len)
+			return 1;
 		if (len > size-ofs)
 			return 0;
 		//vertex numbers index the point list, robot_points
@@ -701,6 +709,68 @@ int polygon_model_ok(polymodel *pm)
 			return 0;
 	return 1;
 }
+
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+
+//an opcode below 256 is OP_EOF or is converted already, with everything behind it;
+//a record that does not fit is left to polygon_model_ok
+static void swap_model_list(ubyte *p,ubyte *end)
+{
+	int op,n,len;
+
+	while (end-p >= 4 && model_word(p,0) > 255) {
+		swap_shorts(p,2);			//opcode, and the count or number most of them have
+		op = model_word(p,0);
+		n = model_word(p,2);
+		len = model_record_len(op,n);
+		if (!len || len > end-p)
+			return;
+
+		switch (op) {
+			case OP_DEFPOINTS:
+				swap_vectors(p+4,n);
+				break;
+
+			case OP_DEFP_START:
+				swap_shorts(p+4,1);
+				swap_vectors(p+8,n);
+				break;
+
+			case OP_FLATPOLY:
+			case OP_TMAPPOLY:
+				swap_vectors(p+4,2);
+				swap_shorts(p+28,1+n);
+				if (op == OP_TMAPPOLY)
+					swap_ints(p+len-n*12,n*3);	//uvls
+				break;
+
+			case OP_SORTNORM:
+				swap_vectors(p+4,2);
+				swap_shorts(p+28,2);
+				swap_model_list(p+model_word(p,28),end);
+				swap_model_list(p+model_word(p,30),end);
+				break;
+
+			case OP_RODBM:
+				swap_ints(p+4,8);			//top, top width, bottom, bottom width
+				break;
+
+			case OP_SUBCALL:
+				swap_vectors(p+4,1);
+				swap_shorts(p+16,1);
+				swap_model_list(p+model_word(p,16),end);
+				break;
+		}
+		p += len;
+	}
+}
+
+void swap_polygon_model_data(ubyte *data,int size)
+{
+	swap_model_list(data,data+size);
+}
+
+#endif
 
 void free_polygon_models(void)
 {
