@@ -3,7 +3,7 @@
 Every bug known in this tree, whatever its origin: the original Parallax source, the comparison with D1X, the comparison with DXX-Rebirth, DXX-Redux, DXX-Retro and Chocolate Descent, and our own reading. One entry per bug. "Source" names the project a repair or finding was taken from; a commit of ours that repairs such a bug names the same source in its message.
 Everything that still needs a decision (repairs that change behaviour, findings that may not be reachable, things judged not to be bugs) is in REVIEW.md.
 
-343 fixed, 1 open, 74 open and waiting for a decision.
+343 fixed, 7 open, 74 open and waiting for a decision.
 
 ## Index
 
@@ -38,6 +38,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0004 | `3d/interp.asm` op_subcall | Damaged model in the pig: SORTNORM/SUBCALL offsets followed outside the model data | DXX-Rebirth | fixed |
 | A01 | `3d/interp.asm` morph_tmappoly | Materialising robots: triangles use a memory address as light value, also written into the model |  | fixed |
 | T05 | `3d/interp.asm` morph_tmappoly | Reads 8 bytes past the texture coordinates of a materialising robot's polygon |  | open, see REVIEW.md |
+| T08 | `3d/interp.asm` morph_flatpoly | Materialising robot: flat polygon with 2 vertices loops 2^32 times |  | open |
 | A06 | `3d/points.asm` g3_project_point | Projection overflow clears the "temporary point" flag: points leak until the next frame |  | fixed |
 | C0806 | `3d/rod.asm` g3_draw_bitmap | Blob centred just in front of the eye wraps its screen width: one frame of garbage |  | fixed |
 | T02 | `3d/rod.asm` calc_rod_corners | Rod corner calculation divides without an overflow check |  | open, see REVIEW.md |
@@ -59,6 +60,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G20 | `fix/fix.asm` fix_atan2 | D1X assembly atan2 uses the wrong table for negative sines, up to 3 degrees off | D1X bugfix | open, see REVIEW.md |
 | G21 | `fix/fix.asm` fix_atan2 | C atan2 uses floating point instead of the original integer square root and divide | D1X bugfix | open, see REVIEW.md |
 | G23 | `fix/fix.asm` long_sqrt | C square roots are one unit smaller for values just below a perfect square | D1X bugfix | open, see REVIEW.md |
+| T07 | `fix/fix.asm` fix_asin | Arcsine and arccosine of 0x80000000 read outside of the table |  | open |
 | C0088 | `iff/iff.c` get_word | IFF picture 255 or 511 pixels wide or high is misread: load error or heap overflow | DXX-Rebirth | fixed |
 | W13 | `iff/iff.c` parse_body | Size unset for a picture that is neither PBM nor ILBM |  | fixed |
 | C0093 | `iff/iff.c` parse_body | ILBM picture with a width not divisible by 8 overflows the bitmap buffer |  | fixed |
@@ -207,6 +209,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0397 | `main/gameseq.c` StartNewLevelSub | Wall explosion still running when the level changes continues on the new level | DXX-Redux | fixed |
 | C0392 | `main/gameseq.c` InitPlayerPosition | Deathmatch respawn divides by zero on a level without player starts | DXX-Rebirth | fixed |
 | C0395 | `main/gameseq.c` StartLevel | Multiplayer respawn deletes all shots and explosions and disables matcens locally | DXX-Rebirth | fixed |
+| T09 | `main/gameseq.c` last_drawn_cockpit | Cockpit is marked for redrawing on only one of the two display pages |  | open |
 | C0408 | `main/gauges.c` play_homing_warning | Homing warning beeps twice in demo playback | DXX-Redux | fixed |
 | C0406 | `main/gauges.c` play_homing_warning | Homing missile warning beep stays silent after loading a game | DXX-Rebirth | fixed |
 | C0405 | `main/gauges.c` hud_show_weapons | Bad primary weapon number from a savegame prints an uninitialised string | DXX-Rebirth | fixed |
@@ -261,6 +264,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0485 | `main/mission.c` load_mission | Mission with more than 30 levels or 5 secret levels overwrites global arrays | Chocolate Descent, DXX-Rebirth | fixed |
 | C0496 | `main/mission.c` load_mission | Two num_levels or num_secrets blocks push the level count past the name arrays | DXX-Rebirth | fixed |
 | H06 | `main/modem.c` com_send_ptr | Serial link framing depends on 'char' being unsigned | D1X bugfix | left as is, see REVIEW.md |
+| T06 | `main/modem.c` com_load_settings | Interrupt number of the serial port in serial.cfg is never tested |  | open |
 | C0500 | `main/morph.c` find_morph_data | Demo playback draws a stale extra copy of a materialising robot | DXX-Rebirth | fixed |
 | C0501 | `main/morph.c` draw_morph_object | Level object with render type RT_MORPH crashes the renderer | DXX-Rebirth | fixed |
 | C0506 | `main/multi.c` map_objnum_local_to_remote | Remote object number from a packet writes outside remote_to_local |  | fixed |
@@ -398,6 +402,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | C0754 | `main/titles.c` show_briefing_message | Briefing $B picture that cannot be loaded is drawn from a NULL bitmap | DXX-Rebirth | fixed |
 | C0741 | `main/titles.c` get_briefing_message | Briefing without the requested $S screen is read past the end of its heap block | DXX-Rebirth | fixed |
 | H13 | `main/titles.c` load_screen_text | Briefing file name without an extension writes through a null pointer | D1X bugfix | fixed |
+| T10 | `main/titles.c` do_shareware_end_game | Shareware: kill list at the end of a network game is called without its argument |  | open |
 | C0760 | `main/vclip.c` draw_weapon_vclip | Weapon vclip with play_time 0 in damaged data hangs the renderer | DXX-Rebirth | fixed |
 | C0764 | `main/wall.c` check_transparency | Level side texture number of 800 or more read out of Textures[] | DXX-Rebirth | fixed |
 | C0248 | `main/wall.c` wall_damage | Shooting a one-sided blastable wall writes Walls[-1] or through Segments[-1] | DXX-Rebirth | fixed |
@@ -414,6 +419,7 @@ Everything that still needs a decision (repairs that change behaviour, findings 
 | G15 | `main/weapon.c` auto_select_weapon | Different weapon is chosen when the current one runs out | D1X bugfix | open, see REVIEW.md |
 | C0787 | `main/weapon.c` pick_up_secondary | Taking one missile from a 4-pack shows "1 ...Missiles" with the bigger flash | DXX-Rebirth | fixed |
 | W07 | `mem/mem.c` mem_malloc | Memory statistic reads before the allocated block, so it is garbage |  | fixed |
+| T11 | `misc/parsarg.c` error_exit | Error message takes its arguments from the address behind a parameter |  | open |
 | C0021 | `texmap/ntmap.c` draw_tmap | Model polygon of 21-25 vertices clipped at screen edges overruns Tmap1 and stack arrays | Chocolate Descent | fixed |
 | A14 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Textures drawn without light: the same 320 pixel span limit as A13 |  | fixed |
 | C0028 | `texmap/tmap_lin.asm` asm_tmap_scanline_lin | Unlit linear texture spans starting at x = -1 are one pixel too wide | Chocolate Descent | fixed |
@@ -449,6 +455,125 @@ Ours:
 Proposed repair:
 ```c
 Descent 2 sets the clock back 10 minutes before the limit.
+```
+
+### T07. Arcsine and arccosine of 0x80000000 read outside of the table
+
+`fix/fix.asm` fix_asin, line 1031 · crash or hang · not shown in the game
+
+The absolute value of 0x80000000 is still negative, so it passes the test against 10000h and becomes a negative table index. fix_acos has the same test. Random tests reached it through the angle between two very long vectors. fix.S takes the value as -1.0.
+
+Ours:
+```asm
+	abs_eax		;get abs value
+	push	edx	;save sign
+
+	cmp	eax,10000h
+	jle	no_asin_oflow
+	mov	eax,10000h
+```
+
+Proposed repair:
+```asm
+	jle	no_asin_oflow	->	jbe	no_asin_oflow	(the same in fix_acos)
+```
+
+### T08. Materialising robot: flat polygon with 2 vertices loops 2^32 times
+
+`3d/interp.asm` morph_flatpoly, line 781 · crash or hang · damaged or hostile file
+
+The number of triangles is the number of vertices minus 2 and the loop tests it at its end. morph_tmappoly tests for fewer than 3 vertices, morph_flatpoly does not. No model of version 1.5 has such a polygon. interp.S draws nothing.
+
+Ours:
+```asm
+	cmp	ecx,3	;3 points is good!
+	je	flat_got3
+	sub	ecx,2	;tri count
+```
+
+Proposed repair:
+```asm
+	cmp	ecx,3	;3 points is good!
+	je	flat_got3
+	jb	flat_done_draw
+	sub	ecx,2	;tri count
+```
+
+### T09. Cockpit is marked for redrawing on only one of the two display pages
+
+`main/gameseq.c` last_drawn_cockpit, line 347 · wrong drawing · not shown in the game
+
+main/game.c defines int last_drawn_cockpit[2], one entry for each display page, and main/gameseq.c declares it as one int. Its four assignments of -1 reach only the first page.
+
+Ours:
+```c
+extern int last_drawn_cockpit;
+...
+last_drawn_cockpit = -1;
+```
+
+Proposed repair:
+```c
+extern int last_drawn_cockpit[2];
+...
+last_drawn_cockpit[0] = -1;
+last_drawn_cockpit[1] = -1;
+```
+
+### T06. Interrupt number of the serial port in serial.cfg is never tested
+
+`main/modem.c` com_load_settings, line 800 · wrong behaviour · damaged or hostile file
+
+After com_custom_irq is read, the test looks at com_custom_port a second time.
+
+Ours:
+```c
+if (fread(&com_custom_irq, sizeof(int), 1, settings) != 1)
+	goto error;
+if ( (com_custom_port < -1) || (com_custom_port > IRQ15) )
+	goto error;
+```
+
+Proposed repair:
+```c
+if ( (com_custom_irq < -1) || (com_custom_irq > IRQ15) )
+	goto error;
+```
+
+### T10. Shareware: kill list at the end of a network game is called without its argument
+
+`main/titles.c` do_shareware_end_game, line 1168 · wrong behaviour · shareware only
+
+kmatrix_view(int network) is declared without parameters in main/kmatrix.h, so the compiler does not notice. Only with SHAREWARE, which is not supported here.
+
+Ours:
+```c
+kmatrix_view();
+```
+
+Proposed repair:
+```c
+kmatrix_view(1);
+```
+
+### T11. Error message takes its arguments from the address behind a parameter
+
+`misc/parsarg.c` error_exit, line 60 · wrong behaviour · nothing calls it from outside of the file
+
+verror gets the address behind the parameter s instead of a va_list. That works only where all arguments lie on the stack.
+
+Ours:
+```c
+verror(s,((char *) &s)+sizeof(s));	/* addr of next parm on stack */
+```
+
+Proposed repair:
+```c
+va_list args;
+
+va_start(args,s);
+verror(s,args);
+va_end(args);
 ```
 
 ## Fixed
