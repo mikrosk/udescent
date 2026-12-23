@@ -1,7 +1,7 @@
 | Code to draw rods (facing bitmaps).
 | Translated from 3d/rod.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.globl	blob_vertices
 

@@ -1,7 +1,7 @@
 | Perspective texture mapper inner loop
 | Translated from texmap/tmap_per.asm.
 
-#include "tmap_m68k.inc"
+#include "tmap.inc"
 
 	.equ	NBITS,4			| 2^NBITS pixels plotted per divide
 	.equ	ZSHIFT,4		| precision of u/z and v/z of the chunks

@@ -1,7 +1,7 @@
 | Source for drawing routines
 | Translated from 3d/draw.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.bss
 	.balign	4

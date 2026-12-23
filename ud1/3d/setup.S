@@ -1,7 +1,7 @@
 | Source for setup,close,start & end frame routines
 | Translated from 3d/setup.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.text
 

@@ -69,7 +69,7 @@ PLATFORM_SRCS := \
 	arch/sdl/timer.c arch/sdl/digi.c arch/sdl/midi.c arch/sdl/net.c
 
 ASM_SRCS := \
-	2d/linear.S 2d/lbitblt.S 2d/scalea.S 2d/inline_m68k.S \
+	2d/linear.S 2d/lbitblt.S 2d/scalea.S 2d/inline.S \
 	3d/globvars.S 3d/setup.S 3d/matrix.S 3d/points.S 3d/draw.S \
 	3d/clipper.S 3d/instance.S 3d/rod.S 3d/interp.S \
 	fix/fix.S vecmat/vecmat.S \

@@ -1,7 +1,7 @@
 | Code for handling instanced 3d objects
 | Translated from 3d/instance.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.equ	MAX_INSTANCE_DEPTH,5
 

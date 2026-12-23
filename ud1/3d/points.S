@@ -1,7 +1,7 @@
 | Source for point definition, rotation, etc.
 | Translated from 3d/points.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.text
 
@@ -44,7 +44,7 @@ rotate_big:
 
 
 |projects a point. takes a0=point, which is kept. changes d0-d2 a1 fp0-fp2
-|Both quotients come from one reciprocal of z, see bias31 in 3d_m68k.inc.
+|Both quotients come from one reciprocal of z, see bias31 in 3d.inc.
 g3_project_point:
 	move.w	p3_codes(%a0),%d0	|codes and flags
 	and.w	#(CC_BEHIND<<8)+PF_PROJECTED,%d0

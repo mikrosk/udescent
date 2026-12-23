@@ -1,7 +1,7 @@
 | Linear, lighted texture mapper inner loop
 | Translated from texmap/tmap_ll.asm.
 
-#include "tmap_m68k.inc"
+#include "tmap.inc"
 
 	.text
 

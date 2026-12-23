@@ -1,7 +1,7 @@
 | Pixel loops shared by the scanline renderers
 
-#ifndef TMAP_M68K_INC
-#define TMAP_M68K_INC
+#ifndef TMAP_INC
+#define TMAP_INC
 
 | d0	v:u, both as 6:10	a0	texture, 64x64
 | d1	light, level in 8-15	a1	fade table, 256 bytes per level

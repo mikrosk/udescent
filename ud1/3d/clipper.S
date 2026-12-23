@@ -1,7 +1,7 @@
 | Source for clipper
 | Translated from 3d/clipper.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.bss
 	.balign	4

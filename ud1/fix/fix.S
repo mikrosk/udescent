@@ -1,7 +1,7 @@
 | Fixed-point routines
 | Translated from fix/fix.asm.
 
-#include "fix_m68k.inc"
+#include "fix.inc"
 
 	.globl	fix_trunc,sin_table,cos_table
 	.globl	fix_fastsincos,fix_sincos,fix_acos,fix_asin,fix_atan2,long_sqrt,quad_sqrt,fix_sqrt

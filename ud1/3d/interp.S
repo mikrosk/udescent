@@ -1,7 +1,7 @@
 | Polygon object interpreter
 | Translated from 3d/interp.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.data
 	.balign	4

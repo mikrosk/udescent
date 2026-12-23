@@ -4,8 +4,8 @@
 | Arguments are registers: d.. data, a.. address, fp.. floating-point. \k holds the constant 16.
 | The fpcr must be 0 (extended precision, round to nearest), as the C startup leaves it.
 
-#ifndef FIX_M68K_INC
-#define FIX_M68K_INC
+#ifndef FIX_INC
+#define FIX_INC
 
 |Some handy constants
 

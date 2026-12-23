@@ -1,7 +1,7 @@
 | Source for vector/matrix library
 | Translated from vecmat/vecmat.asm.
 
-#include "fix_m68k.inc"
+#include "fix.inc"
 
 |offsets into vms_matrix
 

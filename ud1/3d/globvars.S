@@ -1,7 +1,7 @@
 | Global variables for 3d system
 | Translated from 3d/globvars.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.bss
 	.balign	4

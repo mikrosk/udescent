@@ -1,7 +1,7 @@
 | Source for matrix setup & manipulation routines
 | Translated from 3d/matrix.asm.
 
-#include "3d_m68k.inc"
+#include "3d.inc"
 
 	.text
 

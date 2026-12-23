@@ -3,10 +3,10 @@
 | Functions with a prototype in 3d.h are called like C functions (-mfastcall).
 | Registers of the other ones are described where they are.
 
-#ifndef _3D_M68K_INC
-#define _3D_M68K_INC
+#ifndef _3D_INC
+#define _3D_INC
 
-#include "fix_m68k.inc"
+#include "fix.inc"
 
 	.equ	MAX_POINTS_IN_POLY,100
 
