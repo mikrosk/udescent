@@ -107,7 +107,7 @@ typedef short fixang;		//angles
 //for the FPU: rounds a quotient towards zero, see fix.S
 extern const double fix_trunc[];
 
-//rounds down, like imul and shrd. the 68060 has no 64-bit product
+//rounds down, as in the PC version. the 68060 has no 64-bit product
 static __inline__ fix fixmul(fix a,fix b)
 {
 	ulong bl = (ushort) b;

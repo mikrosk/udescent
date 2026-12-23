@@ -19,7 +19,7 @@
 
 |Macros
 
-|fixed-point multiply: a = a*b >> 16, rounded down, high bits lost, like imul + shrd.
+|fixed-point multiply: a = a*b >> 16, rounded down, high bits lost, as in the PC version.
 |in: a b k=16	out: a	changed: b t1 t2
 .macro	fixmul	a,b,t1,t2,k
 	move.l	\b,\t2
@@ -57,7 +57,7 @@
 	add.l	\t1,\a
 	.endm
 
-|sum of three products, a 64-bit sum rounded down at the end like imul/add/adc + shrd:
+|sum of three products, a 64-bit sum rounded down at the end:
 |sum = (m0(ma)*n0(na) + m1(ma)*n1(na) + m2(ma)*n2(na)) >> 16, high bits lost.
 |m0-n2 are offsets of longs in memory.
 |in: ma na	out: sum	changed: lo c z t1 t2 t3
@@ -107,7 +107,7 @@
 	add.l	\lo,\sum
 	.endm
 
-|fixed-point divide: a = a*65536 / b, rounded towards zero, like shl + idiv.
+|fixed-point divide: a = a*65536 / b, rounded towards zero.
 |A quotient of more than 32 bits gives 0x7fffffff or 0x80000000.
 |b: data register, or a memory operand if a second one is no problem
 |in: a b	out: a	changed: t fp0
@@ -123,7 +123,7 @@
 	fmove.l	%fp0,\a
 	.endm
 
-|fixed-point multiply and divide: a = a*b / c, rounded towards zero, like imul + idiv.
+|fixed-point multiply and divide: a = a*b / c, rounded towards zero.
 |Overflow as in fixdiv. b, c: data registers or memory operands
 |in: a b c	out: a	changed: t fp0
 .macro	fixmuldiv	a,b,c,t

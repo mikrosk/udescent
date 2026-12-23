@@ -33,7 +33,7 @@
 
 	.text
 
-| idiv rounds towards zero, and so does the FPU here. The reciprocals of z are too
+| Quotients are rounded towards zero, as in the PC version. The reciprocals of z are too
 | large by a factor of 1+2^-40: rounding never brings the product with u or v below
 | an exact integer, and the excess is too small to reach the next one.
 	.balign	8
@@ -968,8 +968,8 @@ small_z_next:
 	move.l	%d5,Z+RET(%sp)
 	rts
 
-| QU, QV = u/z, v/z. idiv stops the program if a quotient does not fit into 32 bits.
-| Here it becomes 0.
+| QU, QV = u/z, v/z. A quotient which does not fit into 32 bits becomes 0.
+| The PC version stops with a divide error there.
 small_z_quotients:
 	move.l	RET+Z(%sp),%d5
 	bpl.s	1f
