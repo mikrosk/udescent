@@ -23,7 +23,7 @@ ADescent (Amiga), D1X, D2X and Rebirth.
 - yes: converted, and the code named in "Used in" ran with it in the game on m68k
 - unused: converted, but nothing in the game uses the value
 
-## Files and memory: 93 places, 58 confirmed
+## Files and memory: 93 places, 62 confirmed
 
 ### 2d/font.c
 
@@ -190,16 +190,26 @@ E257, fields nothing uses: data_length
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E259 |  389 | pilot: header                                      |                         | no        |
-| E260 |  439 | pilot older than version 7: saved games            |                         | no        |
-| E261 |  590 | pilot: header written                              |                         | no        |
+| E259 |  389 | pilot: header                                      | main/playsave.c:480     | yes       |
+| E260 |  439 | pilot older than version 7: saved games            | main/playsave.c:547     | no        |
+| E261 |  590 | pilot: header written                              | main/playsave.c:480     | yes       |
+
+E259, fields nothing uses: id and player_struct_version (only checked)
+
+E260, fields nothing uses: cockpit_mode, window_w, window_h, auto_leveling_on (get_saved_game() has no caller)
+
+E261, fields nothing uses: id and player_struct_version (only checked)
 
 ### main/scores.c
 
 | ID   | Line | Data                                               | Used in                 | Confirmed |
 |------|-----:|----------------------------------------------------|-------------------------|-----------|
-| E270 |  354 | high scores                                        |                         | no        |
-| E271 |  377 | high scores written                                |                         | no        |
+| E270 |  354 | high scores                                        | main/scores.c:547       | yes       |
+| E271 |  377 | high scores written                                | main/scores.c:547       | yes       |
+
+E270, fields nothing uses: kill_ratio, hostage_ratio
+
+E271, fields nothing uses: kill_ratio, hostage_ratio
 
 ### main/state.c
 

@@ -264,6 +264,7 @@ static char rcsid[] = "$Id: scores.c 2.2 1995/06/15 12:13:54 john Exp $";
 #include "timer.h"
 #include "text.h"
 #include "scores.h"
+#include "byteswap.h"
 
 #define VERSION_NUMBER 		1
 #define SCORES_FILENAME 	"DESCENT.HI"
@@ -287,6 +288,18 @@ typedef struct all_scores {
 	char			cool_saying[COOL_MESSAGE_LEN];
 	stats_info	stats[MAX_HIGH_SCORES];
 } all_scores;
+
+static void swap_all_scores(all_scores *s)
+{
+	int i;
+
+	for (i=0; i<MAX_HIGH_SCORES; i++ )	{
+		s->stats[i].score = INTEL_INT(s->stats[i].score);
+		s->stats[i].kill_ratio = INTEL_SHORT(s->stats[i].kill_ratio);
+		s->stats[i].hostage_ratio = INTEL_SHORT(s->stats[i].hostage_ratio);
+		s->stats[i].seconds = INTEL_INT(s->stats[i].seconds);
+	}
+}
 
 static all_scores Scores;
 
@@ -353,6 +366,7 @@ void scores_read()
 	}
 	// Read 'em in...
 	fread( &Scores, sizeof(all_scores),1, fp );
+	swap_all_scores( &Scores );
 	fclose(fp);
 	Scores.cool_saying[COOL_MESSAGE_LEN-1] = 0;
 	for (i=0; i<MAX_HIGH_SCORES; i++)
@@ -378,7 +392,9 @@ void scores_write()
 	Scores.signature[1]='H';
 	Scores.signature[2]='S';
 	Scores.version = VERSION_NUMBER;
+	swap_all_scores( &Scores );
 	fwrite( &Scores,sizeof(all_scores),1, fp );
+	swap_all_scores( &Scores );
 	fclose(fp);
 }
 

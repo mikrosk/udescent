@@ -245,6 +245,7 @@ static char rcsid[] = "$Id: playsave.c 2.3 1995/05/26 16:16:23 john Exp $";
 #include "text.h"
 #include "mono.h"
 #include "state.h"
+#include "byteswap.h"
 
 #define SAVE_FILE_ID			'DPLR'
 
@@ -296,6 +297,57 @@ typedef struct saved_game {
 	int		next_level_num;		//which level we're going to
 	int		auto_leveling_on;		//does player have autoleveling on?
 } saved_game;
+
+static void swap_save_info(save_info *info)
+{
+	info->id = INTEL_INT(info->id);
+	info->saved_game_version = INTEL_SHORT(info->saved_game_version);
+	info->player_struct_version = INTEL_SHORT(info->player_struct_version);
+	info->n_highest_levels = INTEL_INT(info->n_highest_levels);
+	info->default_difficulty_level = INTEL_INT(info->default_difficulty_level);
+	info->default_leveling_on = INTEL_INT(info->default_leveling_on);
+}
+
+static void swap_player(player *p)
+{
+	p->objnum = INTEL_INT(p->objnum);
+	p->n_packets_got = INTEL_INT(p->n_packets_got);
+	p->n_packets_sent = INTEL_INT(p->n_packets_sent);
+	p->flags = INTEL_INT(p->flags);
+	p->energy = INTEL_INT(p->energy);
+	p->shields = INTEL_INT(p->shields);
+	p->killer_objnum = INTEL_SHORT(p->killer_objnum);
+	swap_shorts(p->primary_ammo,MAX_PRIMARY_WEAPONS);
+	swap_shorts(p->secondary_ammo,MAX_SECONDARY_WEAPONS);
+	p->last_score = INTEL_INT(p->last_score);
+	p->score = INTEL_INT(p->score);
+	p->time_level = INTEL_INT(p->time_level);
+	p->time_total = INTEL_INT(p->time_total);
+	p->cloak_time = INTEL_INT(p->cloak_time);
+	p->invulnerable_time = INTEL_INT(p->invulnerable_time);
+	p->net_killed_total = INTEL_SHORT(p->net_killed_total);
+	p->net_kills_total = INTEL_SHORT(p->net_kills_total);
+	p->num_kills_level = INTEL_SHORT(p->num_kills_level);
+	p->num_kills_total = INTEL_SHORT(p->num_kills_total);
+	p->num_robots_level = INTEL_SHORT(p->num_robots_level);
+	p->num_robots_total = INTEL_SHORT(p->num_robots_total);
+	p->hostages_rescued_total = INTEL_SHORT(p->hostages_rescued_total);
+	p->hostages_total = INTEL_SHORT(p->hostages_total);
+	p->homing_object_dist = INTEL_INT(p->homing_object_dist);
+}
+
+static void swap_saved_game(saved_game *sg)
+{
+	swap_player(&sg->player);
+	sg->difficulty_level = INTEL_INT(sg->difficulty_level);
+	sg->primary_weapon = INTEL_INT(sg->primary_weapon);
+	sg->secondary_weapon = INTEL_INT(sg->secondary_weapon);
+	sg->cockpit_mode = INTEL_INT(sg->cockpit_mode);
+	sg->window_w = INTEL_INT(sg->window_w);
+	sg->window_h = INTEL_INT(sg->window_h);
+	sg->next_level_num = INTEL_INT(sg->next_level_num);
+	sg->auto_leveling_on = INTEL_INT(sg->auto_leveling_on);
+}
 
 saved_game saved_games[N_SAVE_SLOTS];
 
@@ -387,6 +439,8 @@ int read_player_file()
 		return errno_ret;
 	}
 
+	swap_save_info(&info);
+
 	if (info.id!=SAVE_FILE_ID) {
 		nm_messagebox(TXT_ERROR, 1, TXT_OK, "Invalid player file");
 		fclose(file);
@@ -437,11 +491,15 @@ int read_player_file()
 	Default_leveling_on = info.default_leveling_on;
 
 	if ( info.saved_game_version < 7 )	{			// Read old saved games.
+		int i;
+
 		if (fread(saved_games,sizeof(saved_games),1,file) != 1) {
 			errno_ret = errno;
 			fclose(file);
 			return errno_ret;
 		}
+		for (i=0;i<N_SAVE_SLOTS;i++)
+			swap_saved_game(&saved_games[i]);
 	}
 
 	//read taunt macros
@@ -591,6 +649,8 @@ int write_player_file()
 		return errno;
 
 	errno_ret = EZERO;
+
+	swap_save_info(&info);
 
 	if (fwrite(&info,sizeof(info),1,file) != 1) {
 		errno_ret = errno;
