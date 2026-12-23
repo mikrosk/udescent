@@ -4,11 +4,8 @@
 #pragma pack()
 #include <dirent.h>
 #include <fnmatch.h>
-#include <sys/statvfs.h>
-#ifdef __MINT__
 #include <mint/basepage.h>
 #include <mint/osbind.h>
-#endif
 #pragma pack(pop)
 
 #include <dos.h>
@@ -115,12 +112,8 @@ long filelength(int fd)
 
 size_t stackavail(void)
 {
-#ifdef __MINT__
 	/* the stack is above the bss section */
 	return (char *)__builtin_frame_address(0) - (_base->p_bbase + _base->p_blen);
-#else
-	return 64 * 1024;
-#endif
 }
 
 static unsigned long rand_next = 1;
@@ -346,23 +339,14 @@ void _dos_setdrive(unsigned drive, unsigned *total)
 
 unsigned _dos_getdiskfree(unsigned drive, struct diskfree_t *df)
 {
-	unsigned long long avail;
-#ifdef __MINT__
 	/* statvfs of mintlib needs MiNT */
 	_DISKINFO di;
+	unsigned long long avail;
 
 	(void)drive;
 	if (Dfree(&di, 0))
 		return 1;
 	avail = (unsigned long long)di.b_free * di.b_clsiz * di.b_secsiz / 32768;
-#else
-	struct statvfs sv;
-
-	(void)drive;
-	if (statvfs(".", &sv))
-		return 1;
-	avail = (unsigned long long)sv.f_bavail * sv.f_frsize / 32768;
-#endif
 	df->bytes_per_sector = 512;
 	df->sectors_per_cluster = 64;
 	df->avail_clusters = avail > 65535 ? 65535 : (unsigned)avail;

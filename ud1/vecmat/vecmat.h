@@ -194,8 +194,6 @@ typedef struct vms_matrix {
 										m->uvec.x = m->uvec.z = \
 										m->fvec.x = m->fvec.y = 0;} while (0)
 
-#ifdef __m68k__
-
 static __inline__ vms_vector *vm_vec_make(vms_vector *v,fix x,fix y,fix z)
 {
 	v->x = x;
@@ -204,12 +202,6 @@ static __inline__ vms_vector *vm_vec_make(vms_vector *v,fix x,fix y,fix z)
 
 	return v;
 }
-
-#else
-
-vms_vector *vm_vec_make(vms_vector *v,fix x,fix y,fix z);
-
-#endif
 
 vms_angvec *vm_angvec_make(vms_angvec *v,fixang p,fixang b,fixang h);
 

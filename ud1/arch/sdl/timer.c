@@ -1,9 +1,6 @@
 /* Timer: the PC timer chip as bios/timer.asm programs it, counted from the host clock */
 
-#include <time.h>
-#ifdef __MINT__
 #include <mint/sysvars.h>
-#endif
 
 #include "sdlarch.h"
 #include "types.h"
@@ -21,18 +18,8 @@ static struct {
 
 static unsigned long long timer_host_pulses(void)
 {
-#if defined(__MINT__)
 	/* clock_gettime of mintlib jumps by up to 2 s on TOS */
 	return (unsigned long long)(unsigned long)get_sysvar(_hz_200) * TIMER_FREQUENCY / 200;
-#elif defined(CLOCK_MONOTONIC)
-	struct timespec ts;
-
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (unsigned long long)ts.tv_sec * TIMER_FREQUENCY +
-		(unsigned long long)ts.tv_nsec * TIMER_FREQUENCY / 1000000000;
-#else
-	return (unsigned long long)SDL_GetTicks() * TIMER_FREQUENCY / 1000;
-#endif
 }
 
 static void timer_load_count(int count_val)

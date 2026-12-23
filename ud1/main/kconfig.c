@@ -766,7 +766,7 @@ void kconfig_sub(kc_item * items,int nitems, char * title)
 	kc_drawitem( &items[citem], 1 );
 
 	while(1)		{
-		gr_show_screen_paced();
+		gr_show_screen();
 		k = key_inkey();
 		if ( !time_stopped ) {
 			#ifdef NETWORK
@@ -1014,7 +1014,7 @@ void kc_change_key( kc_item * item )
 		#endif
 //		if ( Game_mode & GM_MULTI )
 //			GameLoop( 0, 0 );				// Continue
-		gr_show_screen_paced();
+		gr_show_screen();
 		k = key_inkey();
 		delay(10);
 		kc_drawquestion( item );
@@ -1069,7 +1069,7 @@ void kc_change_joybutton( kc_item * item )
 		#endif
 //		if ( Game_mode & GM_MULTI )
 //			GameLoop( 0, 0 );				// Continue
-		gr_show_screen_paced();
+		gr_show_screen();
 		k = key_inkey();
 		delay(10);
 
@@ -1117,7 +1117,7 @@ void kc_change_mousebutton( kc_item * item )
 		#endif
 //		if ( Game_mode & GM_MULTI )
 //			GameLoop( 0, 0 );				// Continue
-		gr_show_screen_paced();
+		gr_show_screen();
 		k = key_inkey();
 		delay(10);
 
@@ -1172,7 +1172,7 @@ void kc_change_joyaxis( kc_item * item )
 		#endif
 //		if ( Game_mode & GM_MULTI )
 //			GameLoop( 0, 0 );				// Continue
-		gr_show_screen_paced();
+		gr_show_screen();
 		k = key_inkey();
 		delay(10);
 
@@ -1230,7 +1230,7 @@ void kc_change_mouseaxis( kc_item * item )
 		#endif
 //		if ( Game_mode & GM_MULTI )
 //			GameLoop( 0, 0 );				// Continue
-		gr_show_screen_paced();
+		gr_show_screen();
 		k = key_inkey();
 		delay(10);
 

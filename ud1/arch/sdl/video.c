@@ -64,63 +64,6 @@ static void video_dump(SDL_Surface *s)
 }
 #endif
 
-#ifndef __MINT__
-/*
- * SDL_Flip returns at once on a surface without double or triple buffering
- * (X11, Wayland). There gr_sync_display waits for the next 1/70 s, the
- * vertical retrace rate of the VGA modes the fades and the automap were
- * made for, and loops that wait for input show at most once per 1/70 s.
- * On the Atari the flip always waits for the display: none of this exists.
- */
-static int flip_waits;			/* SDL_Flip waits for the display */
-static Uint32 paced_period;		/* period of the last paced show */
-
-static void note_flip_waits(void)
-{
-	flip_waits = (screen->flags & SDL_DOUBLEBUF) == SDL_DOUBLEBUF;
-}
-
-/* 1/70 s periods since SDL started */
-static Uint32 period_count(void)
-{
-	Uint32 t = SDL_GetTicks();
-
-	return t / 100 * 7 + t % 100 * 7 / 100;
-}
-
-/* Has the paced show already flipped in this 1/70 s? */
-static int shown_this_period(void)
-{
-	Uint32 n;
-
-	if (flip_waits)
-		return 0;
-	n = period_count();
-	if (n == paced_period)
-		return 1;
-	paced_period = n;
-	return 0;
-}
-
-/* Waits for the next 1/70 s unless the flip waits for the display */
-static void wait_period(void)
-{
-	Uint32 n, next;
-	Sint32 left;
-
-	if (flip_waits)
-		return;
-	n = period_count() + 1;
-	next = n / 7 * 100 + (n % 7 * 100 + 6) / 7;
-	while ((left = (Sint32)(next - SDL_GetTicks())) > 0)
-		SDL_Delay(left);
-}
-#else
-static void note_flip_waits(void) {}
-static int shown_this_period(void) { return 0; }
-static void wait_period(void) {}
-#endif
-
 /* Copies the shown page into the screen surface, with doubled columns if that is twice as wide */
 static void copy_page(void)
 {
@@ -178,18 +121,10 @@ void gr_show_screen(void)
 	SDL_Flip(screen);
 }
 
-/* For loops that wait for input */
-void gr_show_screen_paced(void)
-{
-	if (screen && !shown_this_period())
-		gr_show_screen();
-}
-
 /* Shows the screen and waits for the display */
 void gr_sync_display()
 {
 	gr_show_screen();
-	wait_period();
 	sdl_pump_events();
 }
 
@@ -251,7 +186,6 @@ static void set_window(int w, int h)
 		SDL_WM_SetCaption("Descent", "Descent");
 		dac_dirty = 1;
 	}
-	note_flip_waits();
 
 	need_shadow = !paged && ((screen->flags & SDL_HWSURFACE) || SDL_MUSTLOCK(screen));
 #ifdef DEBUG

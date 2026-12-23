@@ -104,8 +104,6 @@ typedef short fixang;		//angles
 #define F0_5 	f0_5
 #define F0_1 	f0_1
 
-#ifdef __m68k__
-
 //for the FPU: rounds a quotient towards zero, see fix.S
 extern const double fix_trunc[];
 
@@ -155,16 +153,6 @@ static __inline__ fix fixmuldiv(fix a,fix b,fix c)
 
 	return a;
 }
-
-#else
-
-fix fixmul(fix a,fix b);
-
-fix fixdiv(fix a,fix b);
-
-fix fixmuldiv(fix a,fix b,fix c);
-
-#endif
 
 //computes the square root of a long, returning a short
 ushort long_sqrt(long a);

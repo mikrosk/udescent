@@ -306,13 +306,11 @@ static void key_handler(unsigned char scancode, unsigned char breakbit)
 	}
 }
 
-#ifdef __MINT__
 // SDL gives the keypad the symbols of the main keys, only the Atari scan codes differ
 static const ubyte atari_keypad[] = {		// 0x65 to 0x72
 	KEY_PADDIVIDE, KEY_PADMULTIPLY, KEY_PAD7, KEY_PAD8, KEY_PAD9, KEY_PAD4, KEY_PAD5, KEY_PAD6,
 	KEY_PAD1, KEY_PAD2, KEY_PAD3, KEY_PAD0, KEY_PADPERIOD, KEY_PADENTER,
 };
-#endif
 
 static void key_sdl_event(SDL_Event *ev)
 {
@@ -329,13 +327,11 @@ static void key_sdl_event(SDL_Event *ev)
 		return;
 	}
 
-#ifdef __MINT__
 	i = ev->key.keysym.scancode;
 	if (i == KEY_PADMINUS || i == KEY_PADPLUS || (i >= 0x65 && i <= 0x72)) {
 		key_handler(i < 0x65 ? i : atari_keypad[i - 0x65], ev->type == SDL_KEYUP);
 		return;
 	}
-#endif
 
 	for (i = 0; i < sizeof(key_map) / sizeof(key_map[0]); i++)
 		if (key_map[i].sym == ev->key.keysym.sym) {
