@@ -109,8 +109,9 @@
 	rol.l	%d2,%d7
 	cmp.b	#255,%d5
 	beq.s	.Lskip1\@
+	move.b	(%a1,%d5.w),%d5
 	add.l	%a3,%d1
-	move.b	(%a1,%d5.w),(%a2)
+	move.b	%d5,(%a2)
 .Lskip1\@:
 	move.l	%d1,%d5
 	rol.l	#6,%d4
@@ -118,8 +119,9 @@
 	lsr.w	%d6,%d7
 	cmp.b	#255,%d3
 	beq.s	.Lskip2\@
+	move.b	(%a1,%d5.w),%d5
 	add.l	%a3,%d1
-	move.b	(%a1,%d5.w),1(%a2)
+	move.b	%d5,1(%a2)
 .Lskip2\@:
 	add.l	%a4,%d0
 	rol.l	#6,%d7
@@ -142,16 +144,18 @@
 	rol.l	%d2,%d7
 	cmp.b	#255,%d5
 	beq.s	.Lskip1\@
-	move.b	(%a1,%d5.w),(%a2)
+	move.b	(%a1,%d5.w),%d5
+	move.b	%d5,(%a2)
 .Lskip1\@:
 	rol.l	#6,%d4
+	addq.l	#2,%a2
 	lsr.w	%d6,%d7
 	cmp.b	#255,%d3
 	beq.s	.Lskip2\@
-	move.b	(%a1,%d3.w),1(%a2)
+	move.b	(%a1,%d3.w),%d3
+	move.b	%d3,-1(%a2)
 .Lskip2\@:
 	rol.l	#6,%d7
-	addq.l	#2,%a2
 	.endm
 
 	.macro	PAIR_trans

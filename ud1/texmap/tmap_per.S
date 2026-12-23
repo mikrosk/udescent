@@ -46,10 +46,9 @@ c1_16:	.single	0r0.0625
 | of the reciprocal again, from the last to the first:
 |	r = 1/(z0*z1*z2);  1/z2 = r*(z0*z1);  r *= z2;  1/z1 = r*z0;  r *= z1;  1/z0 = r
 |
-| fp0 = product of d2 z. Enter with fp0 = Z. Z moves from the first pixel to the last.
-| d6 = dz_dx.
+| fp0 = product of d2+1 z. Enter with fp0 = Z and the flags of d2. Z moves from the first
+| pixel to the last. d6 = dz_dx.
 	.macro	PRODUCT
-	subq.l	#1,%d2
 	beq.s	.Ldone\@
 .Lloop\@:
 	add.l	%d6,Z(%sp)
@@ -58,6 +57,21 @@ c1_16:	.single	0r0.0625
 	subq.l	#1,%d2
 	bne.s	.Lloop\@
 .Ldone\@:
+	.endm
+
+| z must also be large enough at the end of the last chunk, even if that is a full one.
+| Leaves d2 = # of pixels. This runs beside the division.
+	.macro	CHECK_LAST_Z
+	move.l	%d4,%d2
+	moveq	#1<<NBITS,%d0
+	add.l	%d5,%d2
+	add.l	%d2,%d0
+	muls.l	fx_dz_dx,%d0
+	bvs	small_z
+	moveq	#ZMIN,%d1
+	add.l	fx_z,%d0
+	cmp.l	%d1,%d0
+	blt	small_z
 	.endm
 
 | Move U or V by \count pixels, d0 = U or V.
@@ -120,9 +134,9 @@ c1_16:	.single	0r0.0625
 	.endif
 	or.l	%d4,%d0			| v*64+u
 	subq.l	#1,%a5
+	move.b	(%a0,%d0.l),%d5		| get pixel from source bitmap
 	fmove.x	%fp0,%fp2
 	fmul.l	U(%sp),%fp0
-	move.b	(%a0,%d0.l),%d5		| get pixel from source bitmap
 	.ifc	\kind,shaded
 	move.b	(%a1,%d5.w),%d5		| xlat pixel thru lighting tables
 	.endif
@@ -164,7 +178,7 @@ c1_16:	.single	0r0.0625
 	move.l	%d7,%a4
 	.endm
 
-| Move U1, V1, Z1 to the end of the next chunk.
+| Move U1, V1, Z1 to the end of the next chunk. For the first chunk the setup does this.
 	.macro	NEXT_UVZ
 	move.l	DU1(%sp),%d3
 	add.l	%d3,U1(%sp)
@@ -207,8 +221,9 @@ c1_16:	.single	0r0.0625
 	lsl.l	#2,%d7
 	cmp.b	#255,%d5
 	beq.s	.Lskip1\@
+	move.b	(%a1,%d5.w),%d5
 	add.l	%a3,%d1
-	move.b	(%a1,%d5.w),(%a2)
+	move.b	%d5,(%a2)
 .Lskip1\@:
 	move.l	%d1,%d5
 	lsl.l	%d2,%d0
@@ -216,8 +231,9 @@ c1_16:	.single	0r0.0625
 	lsl.l	%d2,%d7
 	cmp.b	#255,%d3
 	beq.s	.Lskip2\@
+	move.b	(%a1,%d5.w),%d5
 	add.l	%a3,%d1
-	move.b	(%a1,%d5.w),1(%a2)
+	move.b	%d5,1(%a2)
 .Lskip2\@:
 	move.l	%a5,%d3
 	sub.l	%d4,%d3
@@ -360,25 +376,19 @@ c1_16:	.single	0r0.0625
 	moveq	#10,%d6
 	move.w	%d4,%d0
 	move.w	%d3,%d7
-	move.l	DU1(%sp),%d3
+	add.l	%d1,%d5
 	move.l	%d7,%a4
 	move.l	%d0,%d4
 	rol.l	%d2,%d4
-	add.l	%d1,%d5
+	add.l	%a4,%d0
 	lsr.w	%d6,%d4
-	rol.l	#6,%d4
-	add.l	%a4,%d0
 	move.l	%d0,%d7
-	add.l	%d3,U1(%sp)
+	rol.l	#6,%d4
 	rol.l	%d2,%d7
-	move.l	DV1(%sp),%d3
-	lsr.w	%d6,%d7
-	add.l	%d3,V1(%sp)
-	rol.l	#6,%d7
-	move.l	DZ1(%sp),%d3
-	eor.l	%d1,%d5
-	add.l	%d3,Z1(%sp)
 	add.l	%a4,%d0
+	lsr.w	%d6,%d7
+	eor.l	%d1,%d5
+	rol.l	#6,%d7
 	.endm
 
 | Draw 2^NBITS pixels. Meanwhile the FPU works on u/z and v/z for the end of the next
@@ -461,27 +471,20 @@ z_ok:	movem.l	%d3-%d7/%a2-%a6,-(%sp)
 	move.l	(%a2,%d5.l*4),%a2
 	addq.l	#1,%d2			| # of iterations
 	add.l	write_buffer,%a2
+	lea	products+4(%sp),%a4
 	add.l	%d0,%a2
 
 	move.l	%d1,Z(%sp)
 	fmove.d	one(%pc),%fp1
-	lea	products+4(%sp),%a4
+	move.l	%a4,%d7
+	moveq	#ZMIN,%d5
 	move.l	fx_dz_dx,%d6
-	move.l	%a4,%d4
 	fmove.l	Z(%sp),%fp0
-	and.l	#-8,%d4
-	moveq	#ZMIN,%d7
-	move.l	%d4,%a4
+	and.l	#-8,%d7
+	move.l	%d7,%a4
 
-| z must be large enough at both ends, also if the last chunk is a full one
-	moveq	#1<<NBITS,%d5
-	cmp.l	%d7,%d1
-	blt	small_z
-	add.l	%d2,%d5
-	muls.l	%d6,%d5
-	bvs	small_z
-	add.l	%d1,%d5
-	cmp.l	%d7,%d5
+| z must be large enough at both ends
+	cmp.l	%d5,%d1
 	blt	small_z
 
 |-------------------------- PER/4 TMAPPER ----------------
@@ -511,18 +514,17 @@ z_ok:	movem.l	%d3-%d7/%a2-%a6,-(%sp)
 
 | set d4 = # of pixels up to a dword address
 	move.l	%a2,%d4
+	neg.l	%d4
 	move.l	%d2,%d5
 	fmove.d	%fp1,(%a4)+
-	neg.l	%d4
-	moveq	#1<<NBITS,%d0
-	fmove.d	%fp1,(%a4)+
 	and.l	#3,%d4
+	fmove.d	%fp1,(%a4)+
 	sub.l	%d4,%d5
+	moveq	#1<<NBITS,%d0
 	cmp.l	%d0,%d5
 	blt	no_chunks
 
 	move.l	%d4,%d2
-	addq.l	#1,%d2
 	PRODUCT
 
 | Set deltas to NPIXS pixel increments
@@ -533,10 +535,11 @@ z_ok:	movem.l	%d3-%d7/%a2-%a6,-(%sp)
 	move.l	%d6,Z1(%sp)
 	fmul.l	Z1(%sp),%fp0
 	fmove.d	recip16(%pc),%fp1
-	add.l	%d4,%a2
 	fdiv.x	%fp0,%fp1
+	CHECK_LAST_Z
 
 	move.l	fx_du_dx,%d3
+	add.l	%d4,%a2
 	move.l	%d3,%d1
 	muls.l	%d4,%d1
 	move.l	fx_dv_dx,%d7
@@ -583,7 +586,13 @@ z_ok:	movem.l	%d3-%d7/%a2-%a6,-(%sp)
 	fmul.d	-(%a4),%fp0
 	fmove.x	%fp0,%fp2
 	fmul.l	U(%sp),%fp0
+	move.l	DU1(%sp),%d0
+	add.l	%d0,U1(%sp)
+	move.l	DV1(%sp),%d0
+	add.l	%d0,V1(%sp)
 	fmul.l	V(%sp),%fp2
+	move.l	DZ1(%sp),%d0
+	add.l	%d0,Z1(%sp)
 	fmove.l	%fp0,QU0(%sp)
 	fmove.l	%fp2,QV0(%sp)
 
@@ -642,13 +651,15 @@ EndOfLoop4:
 
 | ----------------------------------------- Start of LeftOver Pixels ------------------------------------------
 | U1, V1, Z1 are one chunk ahead.
-	move.l	Z1(%sp),%a5
-	sub.l	DZ1(%sp),%a5
-	move.l	%a5,%a6
-	sub.l	DZ1(%sp),%a6
-	move.l	%a5,%d3
+	move.l	Z1(%sp),%d3
+	move.l	DZ1(%sp),%a5
+	sub.l	%a5,%d3
+	move.l	%d3,%a6
+	sub.l	%a5,%a6
+	move.l	%a6,%a5
+	add.l	%a6,%a5
+	add.l	%a6,%a5
 	lsl.l	#2,%d3
-	lea	(%a6,%a6.l*2),%a5
 	cmp.l	%d3,%a5
 	bge.s	NewDoEndPixels
 draw_left_over:
@@ -674,14 +685,25 @@ NewDoEndPixels:
 	lea	products+4+16(%sp),%a4
 	move.l	%a4,%d4
 	and.l	#-8,%d4
-	move.l	%d5,%d2
+	lea	(%a2,%d5.l),%a5
 	move.l	%d4,%a4
 	move.l	%d5,%d4
+	subq.l	#1,%d5
+	move.l	%d5,%d2
+	PRODUCT
+	fmove.d	recip1(%pc),%fp1
+	fdiv.x	%fp0,%fp1
 	bra.s	do_end_pixels
 
 | There are no 2^NBITS chunks, do divide/pixel for whole scanline. d2 = # of pixels, the
 | first d4 of them are the ones up to a dword address.
 no_chunks:
+	lea	(%a2,%d2.l),%a5
+	subq.l	#1,%d2
+	PRODUCT
+	fmove.d	recip1(%pc),%fp1
+	fdiv.x	%fp0,%fp1
+	CHECK_LAST_Z
 	move.l	fx_u,%d3
 	move.l	fx_v,%d7
 	move.l	%d3,U(%sp)
@@ -689,11 +711,7 @@ no_chunks:
 	move.l	fx_l,%d1
 	asr.l	#8,%d1
 do_end_pixels:
-	lea	(%a2,%d2.l),%a5
-	PRODUCT
-	fmove.d	recip1(%pc),%fp1
 	sub.l	%a5,%a2
-	fdiv.x	%fp0,%fp1
 	move.l	%a2,%d2
 	not.l	%d2			| # of pixels - 1
 	move.l	fx_du_dx,%d3
@@ -751,7 +769,11 @@ draw_left_over_nolight:
 
 | ================================================= z close to 0 or negative =================================================
 | The same without any overlap: z is checked before each division.
+| Enter with d2 = # of pixels, a2 = address of the first one.
 small_z:
+	move.l	fx_z,%d1
+	move.l	fx_dz_dx,%d6
+	move.l	%d1,Z(%sp)
 	move.l	fx_u,%d3
 	move.l	fx_v,%d7
 	move.l	%d3,U(%sp)

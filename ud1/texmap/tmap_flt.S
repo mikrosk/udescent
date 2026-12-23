@@ -77,12 +77,8 @@ long_align:
 	and.l	#3,%d2
 	bne.s	align_loop
 
-	move.b	%d0,%d2
-	lsl.l	#8,%d0
-	move.b	%d2,%d0
-	move.w	%d0,%d2
-	swap	%d0
-	move.w	%d2,%d0
+	and.l	#0xff,%d0
+	mulu.l	#0x01010101,%d0
 
 	subq.l	#8,%d1			| at least 9 pixels are left
 longs:	move.l	%d0,(%a0)+
