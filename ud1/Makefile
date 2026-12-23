@@ -1,23 +1,36 @@
 # udescent: Descent 1
 #
+#   make CC=m68k-atari-mintelf-gcc
+#                        Atari, 68020 to 68060 with FPU; SDL comes from the sys-root of the compiler
 #   make                 needs gcc -m32; builds JWasm on first use
 #   make DEBUG=1         -O0 -g, frame dumps with UD1_DUMP=dir [UD1_DUMP_EVERY=n]
 #   make SANITIZE=1      ASAN + UBSAN (implies DEBUG=1)
 #   make SDL_CONFIG=...  sdl-config of a 32-bit SDL 1.2 (tools/build-sdl.sh makes one)
 
-JWASM      ?= ../tools/build/jwasm/build/GccUnixR/jwasm
-OBJCOPY    ?= objcopy
-SDL_CONFIG ?= $(firstword $(wildcard ../tools/build/sdl/bin/sdl-config) sdl-config)
 DEBUG      ?= 0
-SANITIZE   ?= 0
-
-ifeq ($(origin CC),default)
-CC := gcc -m32
-endif
 
 OBJDIR := obj
 
-TARGET := udescent
+TARGET := udescent.prg
+
+CPUFLAGS := -m68020-60 -mtune=68060 -mfastcall -fomit-frame-pointer
+
+# x86, part 1 of 3
+ifeq ($(origin CC),default)
+CC := gcc -m32
+endif
+X86 := $(if $(filter m68k-%,$(shell $(CC) -dumpmachine)),,1)
+ifeq ($(X86),1)
+JWASM      ?= ../tools/build/jwasm/build/GccUnixR/jwasm
+OBJCOPY    ?= objcopy
+SDL_CONFIG ?= $(firstword $(wildcard ../tools/build/sdl/bin/sdl-config) sdl-config)
+SANITIZE   ?= 0
+OBJDIR     := obj/x86
+TARGET     := udescent
+CPUFLAGS   :=
+endif
+
+SDL_CONFIG ?= $(shell $(CC) -print-sysroot)/usr/bin/$(shell $(CC) $(CPUFLAGS) -print-multi-directory)/sdl-config
 
 INCDIRS := arch/dos lib includes 2d 3d bios cfile div fix iff mem misc \
            texmap vecmat main pslib
@@ -36,12 +49,12 @@ else
 OPT := -O2
 endif
 
-CFLAGS := -std=gnu89 -funsigned-char -fno-strict-aliasing -fwrapv \
+CFLAGS := $(CPUFLAGS) -std=gnu89 -funsigned-char -fno-strict-aliasing -fwrapv \
           -Wall -Wno-unused-result -Wno-multichar -Wno-unknown-pragmas -Wno-pragmas \
-          -Wno-comment -Wno-unused-variable $(OPT) $(SANFLAGS) $(DEFS) \
+          -Wno-comment -Wno-unused-variable -Werror=implicit-function-declaration $(OPT) $(SANFLAGS) $(DEFS) \
           $(addprefix -I,$(INCDIRS)) -include arch/dos/watcom.h
-LDFLAGS := $(SANFLAGS)
-LIBS     = $(shell $(SDL_CONFIG) --libs) -lSDL_mixer -lm
+LDFLAGS := $(CPUFLAGS) -Wl,--stack,512k
+LIBS     = -lSDL_mixer $(shell $(SDL_CONFIG) --libs) -lm
 SDL_CFLAGS = $(shell $(SDL_CONFIG) --cflags)
 
 GAME_SRCS := \
@@ -69,31 +82,29 @@ LIB_SRCS := \
 	texmap/ntmap.c texmap/tmapflat.c
 
 PLATFORM_SRCS := \
-	arch/dos/dos.c arch/x86/x86.c \
+	arch/dos/dos.c \
 	arch/sdl/main.c arch/sdl/video.c arch/sdl/key.c arch/sdl/mouse.c arch/sdl/joy.c \
 	arch/sdl/timer.c arch/sdl/digi.c arch/sdl/midi.c arch/sdl/net.c
 
 ASM_SRCS := \
-	2d/linear.asm 2d/lbitblt.asm 2d/scalea.asm \
-	3d/globvars.asm 3d/setup.asm 3d/matrix.asm 3d/points.asm 3d/draw.asm \
-	3d/clipper.asm 3d/instance.asm 3d/rod.asm 3d/interp.asm \
-	fix/fix.asm vecmat/vecmat.asm \
-	texmap/tmap_per.asm texmap/tmap_lin.asm texmap/tmap_ll.asm \
-	texmap/tmap_flt.asm texmap/tmapfade.asm \
-	arch/x86/glue.asm arch/x86/inline.asm
+	2d/linear.S 2d/lbitblt.S 2d/scalea.S 2d/inline_m68k.S \
+	3d/globvars.S 3d/setup.S 3d/matrix.S 3d/points.S 3d/draw.S \
+	3d/clipper.S 3d/instance.S 3d/rod.S 3d/interp.S \
+	fix/fix.S vecmat/vecmat.S \
+	texmap/tmap_per.S texmap/tmap_lin.S texmap/tmap_ll.S \
+	texmap/tmap_flt.S texmap/tmapfade.S
 
+# x86, part 2 of 3
+ifeq ($(X86),1)
+PLATFORM_SRCS += arch/x86/x86.c
+ASM_SRCS := $(patsubst %.S,%.asm,$(filter-out 2d/inline_m68k.S,$(ASM_SRCS))) arch/x86/glue.asm arch/x86/inline.asm
 # the assembly has absolute relocations in .text and no .note.GNU-stack
-LDFLAGS += -no-pie -Wl,-z,noexecstack
+LDFLAGS := $(SANFLAGS) -no-pie -Wl,-z,noexecstack
+endif
 
 SRCS := $(GAME_SRCS) $(LIB_SRCS) $(PLATFORM_SRCS)
-OBJS := $(addprefix $(OBJDIR)/,$(SRCS:.c=.o) $(ASM_SRCS:.asm=.o))
-
-# JWasm takes extra options from an environment variable of the same name
-unexport JWASM
-JWASMFLAGS := -q -elf -Zm -DNETWORK -DRELEASE -DNDEBUG \
-              $(addprefix -I,$(INCDIRS)) -I$(OBJDIR)/inc
-ASM_OBJS   := $(addprefix $(OBJDIR)/,$(ASM_SRCS:.asm=.o))
-GLUE_OBJS  := $(filter $(OBJDIR)/arch/x86/%,$(ASM_OBJS))
+ASM_OBJS := $(patsubst %,$(OBJDIR)/%.o,$(basename $(ASM_SRCS)))
+OBJS := $(addprefix $(OBJDIR)/,$(SRCS:.c=.o)) $(ASM_OBJS)
 
 $(TARGET): $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS)
@@ -103,6 +114,18 @@ $(OBJDIR)/%.o: %.c
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(OBJDIR)/arch/sdl/%.o: CFLAGS += $(SDL_CFLAGS)
+
+$(OBJDIR)/%.o: %.S $(wildcard $(addsuffix /*.inc,$(INCDIRS)))
+	@mkdir -p $(@D)
+	$(CC) $(CPUFLAGS) $(DEFS) $(addprefix -I,$(INCDIRS)) -MMD -MP -c $< -o $@
+
+# x86, part 3 of 3
+ifeq ($(X86),1)
+# JWasm takes extra options from an environment variable of the same name
+unexport JWASM
+JWASMFLAGS := -q -elf -Zm -DNETWORK -DRELEASE -DNDEBUG \
+              $(addprefix -I,$(INCDIRS)) -I$(OBJDIR)/inc
+GLUE_OBJS  := $(filter $(OBJDIR)/arch/x86/%,$(ASM_OBJS))
 
 $(GLUE_OBJS): $(OBJDIR)/%.o: %.asm
 	@mkdir -p $(@D)
@@ -123,6 +146,7 @@ $(OBJDIR)/inc/VGAREGS.INC: 2d/vgaregs.inc
 
 ../tools/build/jwasm/build/GccUnixR/jwasm:
 	../tools/jwasm/build.sh
+endif
 
 clean:
 	rm -rf obj $(TARGET)
