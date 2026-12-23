@@ -12,6 +12,7 @@
 // Axis time of a 100 kohm game port stick in timer counts: 24.2 us + 0.011 us/ohm
 #define JOY_RAW_MIN	29
 #define JOY_RAW_MAX	1341
+#define JOY_RAW_CEN	((JOY_RAW_MIN + JOY_RAW_MAX) / 2)
 
 char joy_installed = 0;
 char joy_present = 0;
@@ -28,9 +29,6 @@ typedef struct Joy_info {
 	ubyte			present_mask;
 	int			max_timer;
 	Button_info	buttons[JOY_MAX_BUTTONS];
-	int			axis_min[4];
-	int			axis_center[4];
-	int			axis_max[4];
 } Joy_info;
 
 Joy_info joystick;
@@ -75,7 +73,6 @@ static uint joy_sdl_buttons(void)
 
 static int joy_sdl_axis(int channel, int *value)
 {
-	int percent;
 	Uint8 hat;
 
 	if (channel >= 2)
@@ -83,40 +80,12 @@ static int joy_sdl_axis(int channel, int *value)
 
 	hat = joy_sdl_hat();
 	if (hat & (channel == 0 ? SDL_HAT_LEFT : SDL_HAT_UP))
-		percent = 0;
+		*value = JOY_RAW_MIN;
 	else if (hat & (channel == 0 ? SDL_HAT_RIGHT : SDL_HAT_DOWN))
-		percent = 100;
+		*value = JOY_RAW_MAX;
 	else
-		percent = 50;
-	*value = JOY_RAW_MIN + (JOY_RAW_MAX - JOY_RAW_MIN) * percent / 100;
+		*value = JOY_RAW_CEN;
 	return 1;
-}
-
-void joy_get_cal_vals(int *axis_min, int *axis_center, int *axis_max)
-{
-	int i;
-
-	for (i=0; i<4; i++)		{
-		axis_min[i] = joystick.axis_min[i];
-		axis_center[i] = joystick.axis_center[i];
-		axis_max[i] = joystick.axis_max[i];
-	}
-}
-
-void joy_set_cal_vals(int *axis_min, int *axis_center, int *axis_max)
-{
-	int i;
-
-	for (i=0; i<4; i++)		{
-		joystick.axis_min[i] = axis_min[i];
-		joystick.axis_center[i] = axis_center[i];
-		joystick.axis_max[i] = axis_max[i];
-	}
-}
-
-
-ubyte joy_get_present_mask()	{
-	return joystick.present_mask;
 }
 
 void joy_set_timer_rate(int max_value )	{
@@ -224,7 +193,6 @@ int joy_init()
 		timer_set_joyhandler(joy_handler);
 	}
 
-	// Do initial cheapy calibration...
 	joystick.present_mask = JOY_ALL_AXIS;		// Assume they're all present
 	joystick.present_mask = joystick_read_raw_axis( JOY_ALL_AXIS, temp_axis );
 
@@ -236,42 +204,12 @@ int joy_init()
 	return joy_present;
 }
 
-void joy_set_cen()
-{
-	joystick.present_mask = JOY_ALL_AXIS;		// Assume they're all present
-	joystick.present_mask = joystick_read_raw_axis( JOY_ALL_AXIS, joystick.axis_center );
-
-	if ( joystick.present_mask & 3 )
-		joy_present = 1;
-	else
-		joy_present = 0;
-}
-
+// The axes have three positions only, which need no calibration
 int joy_get_scaled_reading( int raw, int axn )
 {
-	int x, d;
-
-	// Make sure it's calibrated properly.
-	if ( joystick.axis_center[axn] - joystick.axis_min[axn] < 5 ) return 0;
-	if ( joystick.axis_max[axn] - joystick.axis_center[axn] < 5 ) return 0;
-
-	raw -= joystick.axis_center[axn];
-
-	if ( raw < 0 )	{
-		d = joystick.axis_center[axn]-joystick.axis_min[axn];
-	} else {
-		d = joystick.axis_max[axn]-joystick.axis_center[axn];
-	}
-
-	if ( d )
-		x = (raw << 7) / d;
-	else
-		x = 0;
-
-	if ( x < -128 ) x = -128;
-	if ( x > 127 ) x = 127;
-
-	return x;
+	if ( raw < JOY_RAW_CEN ) return -128;
+	if ( raw > JOY_RAW_CEN ) return 127;
+	return 0;
 }
 
 void joy_get_pos( int *x, int *y )

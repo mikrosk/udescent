@@ -68,9 +68,6 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #ifndef _JOYDEFS_H
 #define _JOYDEFS_H
 
-void joydefs_calibrate();
 void joydefs_config();
-
-extern int joydefs_calibrate_flag;
 
 #endif

@@ -109,9 +109,6 @@ static char *detail_level_str = "DetailLevel";
 static char *gamma_level_str = "GammaLevel";
 static char *stereo_rev_str = "StereoReverse";
 static char *digi_rate_str = "DigiRate";
-static char *joystick_min_str = "JoystickMin";
-static char *joystick_max_str = "JoystickMax";
-static char *joystick_cen_str = "JoystickCen";
 static char *last_player_str = "LastPlayer";
 static char *last_mission_str = "LastMission";
 
@@ -129,17 +126,9 @@ int ReadConfigFile()
 	FILE *infile;
 	char line[80], *token, *value, *ptr;
 	ubyte gamma;
-	int joy_axis_min[4];
-	int joy_axis_center[4];
-	int joy_axis_max[4];
 	int i;
 
 	strcpy( config_last_player, "" );
-
-	joy_axis_min[0] = joy_axis_min[1] = joy_axis_min[2] = joy_axis_min[3] = 0;
-	joy_axis_max[0] = joy_axis_max[1] = joy_axis_max[2] = joy_axis_max[3] = 0;
-	joy_axis_center[0] = joy_axis_center[1] = joy_axis_center[2] = joy_axis_center[3] = 0;
-	joy_set_cal_vals(joy_axis_min, joy_axis_center, joy_axis_max);
 
 	Config_digi_volume = 4;
 	Config_midi_volume = 4;
@@ -197,15 +186,6 @@ int ReadConfigFile()
 					}
 				}
 			}
-			else if (!strcmp(token, joystick_min_str))	{
-				sscanf( value, "%d,%d,%d,%d", &joy_axis_min[0], &joy_axis_min[1], &joy_axis_min[2], &joy_axis_min[3] );
-			} 
-			else if (!strcmp(token, joystick_max_str))	{
-				sscanf( value, "%d,%d,%d,%d", &joy_axis_max[0], &joy_axis_max[1], &joy_axis_max[2], &joy_axis_max[3] );
-			}
-			else if (!strcmp(token, joystick_cen_str))	{
-				sscanf( value, "%d,%d,%d,%d", &joy_axis_center[0], &joy_axis_center[1], &joy_axis_center[2], &joy_axis_center[3] );
-			}
 			else if (!strcmp(token, last_player_str))	{
 				char * p;
 				strncpy( config_last_player, value, CALLSIGN_LEN );
@@ -240,7 +220,6 @@ int ReadConfigFile()
 	// The rate asked from SDL: the sounds are 11025 Hz, the music may want more
 	if ( digi_device_rate < 8000 || digi_device_rate > 48000 ) digi_device_rate = 11025;
 
-	joy_set_cal_vals(joy_axis_min, joy_axis_center, joy_axis_max);
 	digi_set_volume( (Config_digi_volume*32768)/8, (Config_midi_volume*128)/8 );
 
 	return 0;
@@ -250,12 +229,7 @@ int WriteConfigFile()
 {
 	FILE *infile;
 	char str[256];
-	int joy_axis_min[4];
-	int joy_axis_center[4];
-	int joy_axis_max[4];
 	ubyte gamma = gr_palette_get_gamma();
-	
-	joy_get_cal_vals(joy_axis_min, joy_axis_center, joy_axis_max);
 
 	infile = fopen("descent.cfg", "wt");
 	if (infile == NULL) {
@@ -276,12 +250,6 @@ int WriteConfigFile()
 				Object_complexity,Object_detail,Wall_detail,Wall_render_depth,Debris_amount,SoundChannels);
 	else
 		sprintf (str, "%s=%d\n", detail_level_str, Detail_level);
-	fputs(str, infile);
-	sprintf (str, "%s=%d,%d,%d,%d\n", joystick_min_str, joy_axis_min[0], joy_axis_min[1], joy_axis_min[2], joy_axis_min[3] );
-	fputs(str, infile);
-	sprintf (str, "%s=%d,%d,%d,%d\n", joystick_cen_str, joy_axis_center[0], joy_axis_center[1], joy_axis_center[2], joy_axis_center[3] );
-	fputs(str, infile);
-	sprintf (str, "%s=%d,%d,%d,%d\n", joystick_max_str, joy_axis_max[0], joy_axis_max[1], joy_axis_max[2], joy_axis_max[3] );
 	fputs(str, infile);
 	sprintf (str, "%s=%s\n", last_player_str, Players[Player_num].callsign );
 	fputs(str, infile);

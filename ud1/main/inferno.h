@@ -49,7 +49,6 @@ extern int Function_mode;			//in game or menu?
 extern int Screen_mode;				//game screen or menu screen?
 extern char Menu_pcx_name[13];
 
-void check_joystick_calibration(void);
 void show_order_form(void);
 
 #endif

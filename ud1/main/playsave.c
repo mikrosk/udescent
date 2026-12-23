@@ -385,10 +385,6 @@ int new_player_config()
 
 	Config_control_type = types[control_choice];
 
-	if ( Config_control_type==CONTROL_JOYSTICK )	{
-		joydefs_calibrate();
-	}
-
 	Player_default_difficulty = 1;
 	Auto_leveling_on = Default_leveling_on = 1;
 	n_highest_levels = 1;

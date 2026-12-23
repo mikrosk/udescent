@@ -101,33 +101,14 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define JOY_MAX_BUTTONS	20
 
 //==========================================================================
-// This initializes the joy and does a "quick" calibration which
-// assumes the stick is centered and sets the minimum value to 0 and
-// the maximum value to 2 times the centered reading. Returns 0 if no
-// joystick was detected, 1 if everything is ok.
-// joy_init() is called.
+// This initializes the joy. Returns 0 if no joystick was detected, 1 if
+// everything is ok.
 
 extern int joy_init();
 extern void joy_close();
 
 extern char joy_installed;
 extern char joy_present;
-
-//==========================================================================
-// The following 3 routines can be used to zero in on better joy
-// calibration factors. To use them, ask the user to hold the stick
-// in either the upper left, lower right, or center and then have them
-// press a key or button and then call the appropriate one of these
-// routines, and it will read the stick and update the calibration factors.
-// Usually, assuming that the stick was centered when joy_init was
-// called, you really only need to call joy_set_lr, since the upper
-// left position is usually always 0,0 on most joys.  But, the safest
-// bet is to do all three, or let the user choose which ones to set.
-
-extern void joy_set_ul();
-extern void joy_set_lr();
-extern void joy_set_cen();
-
 
 //==========================================================================
 // This reads the joystick. X and Y will be between -128 and 127.
@@ -158,15 +139,12 @@ extern fix joy_get_button_down_time( int btn );
 extern uint joy_read_raw_buttons();
 extern ubyte joystick_read_raw_axis( ubyte mask, int * axis );
 extern void joy_flush();
-extern ubyte joy_get_present_mask();
 extern void joy_set_timer_rate(int max_value );
 extern int joy_get_timer_rate();
 
 extern int joy_get_button_state( int btn );
 extern void joy_set_cen_fake(int channel);
 extern ubyte joy_read_stick( ubyte masks, int *axis );
-extern void joy_get_cal_vals(int *axis_min, int *axis_center, int *axis_max);
-extern void joy_set_cal_vals(int *axis_min, int *axis_center, int *axis_max);
 extern int joy_get_scaled_reading( int raw, int axn );
 
 
