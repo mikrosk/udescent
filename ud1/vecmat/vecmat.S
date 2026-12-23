@@ -118,19 +118,19 @@ vm_vec_sub2:
 	.balign	4
 |averages two vectors. takes dest, two sources, returns dest
 vm_vec_avg:
+	move.l	%a2,-(%sp)
+	move.l	8(%sp),%a2
+	.irp	ofs,0,4,8	|(a and b) + (a xor b)/2, which cannot overflow
 	move.l	(%a1)+,%d0
-	move.l	(%a1)+,%d1
-	move.l	(%a1),%d2
-	move.l	4(%sp),%a1
-	add.l	(%a1)+,%d0
-	add.l	(%a1)+,%d1
+	move.l	%d0,%d1
+	move.l	(%a2)+,%d2
+	eor.l	%d2,%d0
+	and.l	%d2,%d1
 	asr.l	#1,%d0
-	add.l	(%a1),%d2
-	asr.l	#1,%d1
-	move.l	%d0,(%a0)
-	asr.l	#1,%d2
-	move.l	%d1,4(%a0)
-	move.l	%d2,8(%a0)
+	add.l	%d1,%d0
+	move.l	%d0,\ofs(%a0)
+	.endr
+	move.l	(%sp)+,%a2
 	rts
 
 |one element of the scale routines: d3 + d5 = (\src) * scale >> 16
