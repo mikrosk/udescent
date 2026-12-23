@@ -70,6 +70,21 @@ static int joy_sdl_axis(int channel, int *value)
 
 	n = SDL_JoystickNumAxes(sdl_joystick);
 
+	// Atari joysticks and pads have a hat only
+	if (n == 0 && channel < 2) {
+		if (SDL_JoystickNumHats(sdl_joystick) < 1)
+			return 0;
+		hat = joy_sdl_hat();
+		if (hat & (channel == 0 ? SDL_HAT_LEFT : SDL_HAT_UP))
+			percent = 0;
+		else if (hat & (channel == 0 ? SDL_HAT_RIGHT : SDL_HAT_DOWN))
+			percent = 100;
+		else
+			percent = 50;
+		*value = JOY_RAW_MIN + (JOY_RAW_MAX - JOY_RAW_MIN) * percent / 100;
+		return 1;
+	}
+
 	axis = channel;
 	if (n == 3 && channel == 2)
 		return 0;
