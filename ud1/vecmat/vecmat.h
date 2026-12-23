@@ -194,12 +194,27 @@ typedef struct vms_matrix {
 										m->uvec.x = m->uvec.z = \
 										m->fvec.x = m->fvec.y = 0;} while (0)
 
+#ifdef __m68k__
+
+static __inline__ vms_vector *vm_vec_make(vms_vector *v,fix x,fix y,fix z)
+{
+	v->x = x;
+	v->y = y;
+	v->z = z;
+
+	return v;
+}
+
+#else
+
 vms_vector *vm_vec_make(vms_vector *v,fix x,fix y,fix z);
 
 #pragma aux vm_vec_make "*_" parm [eax] [edx] [ebx] [ecx] value [eax] modify exact [] = \
 	"mov 0[eax],edx"	\
 	"mov 4[eax],ebx"	\
 	"mov 8[eax],ecx";
+
+#endif
 
 vms_angvec *vm_angvec_make(vms_angvec *v,fixang p,fixang b,fixang h);
 

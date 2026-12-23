@@ -104,6 +104,60 @@ typedef short fixang;		//angles
 #define F0_5 	f0_5
 #define F0_1 	f0_1
 
+#ifdef __m68k__
+
+//for the FPU: rounds a quotient towards zero, see fix.S
+extern const double fix_trunc[];
+
+//rounds down, like imul and shrd. the 68060 has no 64-bit product
+static __inline__ fix fixmul(fix a,fix b)
+{
+	ulong bl = (ushort) b;
+
+	return (ulong) a * (b>>16) + (a>>16) * bl + (((ushort) a * bl) >> 16);
+}
+
+//a quotient which does not fit gives 0x7fffffff or 0x80000000
+static __inline__ fix fixdiv(fix a,fix b)
+{
+	fix t;
+
+	__asm__("fmove.l	%0,%%fp0\n\t"
+		"move.l	%2,%1\n\t"
+		"fdiv.l	%2,%%fp0\n\t"
+		"eor.l	%0,%1\n\t"
+		"add.l	%1,%1\n\t"
+		"subx.l	%1,%1\n\t"
+		"fmul.s	#0x47800000,%%fp0\n\t"
+		"fadd.d	fix_trunc(%1.l*8),%%fp0\n\t"
+		"fmove.l	%%fp0,%0"
+		: "+d" (a), "=&d" (t) : "dmi" (b) : "fp0", "cc");
+
+	return a;
+}
+
+static __inline__ fix fixmuldiv(fix a,fix b,fix c)
+{
+	fix t;
+
+	__asm__("fmove.l	%0,%%fp0\n\t"
+		"fmul.l	%2,%%fp0\n\t"
+		"move.l	%2,%1\n\t"
+		"fdiv.l	%3,%%fp0\n\t"
+		"eor.l	%0,%1\n\t"
+		"move.l	%3,%0\n\t"
+		"eor.l	%0,%1\n\t"
+		"add.l	%1,%1\n\t"
+		"subx.l	%1,%1\n\t"
+		"fadd.d	fix_trunc(%1.l*8),%%fp0\n\t"
+		"fmove.l	%%fp0,%0"
+		: "+d" (a), "=&d" (t) : "dmi" (b), "dmi" (c) : "fp0", "cc");
+
+	return a;
+}
+
+#else
+
 fix fixmul(fix a,fix b);
 #pragma aux fixmul parm [eax] [edx] = \
 	"imul	edx"				\
@@ -121,6 +175,8 @@ fix fixmuldiv(fix a,fix b,fix c);
 #pragma aux fixmuldiv parm [eax] [edx] [ebx] modify exact [eax edx] = \
 	"imul	edx"	\
 	"idiv	ebx";
+
+#endif
 
 //computes the square root of a long, returning a short
 ushort long_sqrt(long a);
